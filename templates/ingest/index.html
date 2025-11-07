@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Local DB AI</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+        background: #f4f6f8;
+      }
+      header {
+        background: #1f2937;
+        color: white;
+        padding: 1rem 2rem;
+      }
+      main {
+        padding: 2rem;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2rem;
+      }
+      .card {
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        padding: 1.5rem;
+      }
+      #drop-zone {
+        border: 2px dashed #4f46e5;
+        border-radius: 8px;
+        padding: 2rem;
+        text-align: center;
+        color: #4f46e5;
+        cursor: pointer;
+      }
+      #drop-zone.dragover {
+        background: rgba(79, 70, 229, 0.1);
+      }
+      #datastore-list {
+        max-height: 250px;
+        overflow-y: auto;
+      }
+      .datastore-item {
+        padding: 0.75rem 1rem;
+        border-radius: 10px;
+        margin-bottom: 0.75rem;
+        cursor: pointer;
+        border: 1px solid #e5e7eb;
+        background: #ffffff;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      }
+      .datastore-item.active {
+        border-color: #4f46e5;
+        box-shadow: 0 8px 16px rgba(79, 70, 229, 0.12);
+        transform: translateY(-2px);
+      }
+      .datastore-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 0.5rem;
+      }
+      .datastore-title {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+      }
+      .datastore-title strong {
+        font-size: 1rem;
+        color: #111827;
+      }
+      .datastore-title small {
+        color: #6b7280;
+      }
+      .datastore-controls {
+        display: flex;
+        gap: 1rem;
+        margin-top: 0.5rem;
+        font-size: 0.85rem;
+      }
+      .datastore-controls label {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        cursor: pointer;
+      }
+      textarea {
+        width: 100%;
+        min-height: 120px;
+        resize: vertical;
+      }
+      button {
+        background: #4f46e5;
+        border: none;
+        color: white;
+        padding: 0.75rem 1.5rem;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .datastore-actions {
+        margin-top: 0.25rem;
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
+      .datastore-actions a {
+        color: #2563eb;
+        text-decoration: none;
+        font-size: 0.85rem;
+      }
+      .datastore-actions a:hover {
+        text-decoration: underline;
+      }
+      .datastore-actions button {
+        background: transparent;
+        border: none;
+        color: #dc2626;
+        font-size: 0.85rem;
+        padding: 0;
+        cursor: pointer;
+      }
+      .datastore-actions button:hover {
+        text-decoration: underline;
+      }
+      .datastore-meta {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-top: 0.5rem;
+      }
+      .meta-pill {
+        background: #f3f4f6;
+        color: #1f2937;
+        border-radius: 999px;
+        padding: 0.25rem 0.65rem;
+        font-size: 0.75rem;
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+      }
+      .meta-pill svg {
+        width: 12px;
+        height: 12px;
+      }
+      .list-actions {
+        margin-top: 0.75rem;
+        display: flex;
+        gap: 0.75rem;
+      }
+      .list-actions button {
+        background: #e5e7eb;
+        border: none;
+        padding: 0.5rem 0.75rem;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 0.85rem;
+      }
+      .list-actions button:hover {
+        background: #d1d5db;
+      }
+      pre {
+        white-space: pre-wrap;
+        background: #111827;
+        color: #d1d5db;
+        padding: 1rem;
+        border-radius: 6px;
+        overflow-x: auto;
+      }
+      @media (max-width: 900px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Local-First SQLite Explorer</h1>
+    </header>
+    <main>
+      <section class="card">
+        <h2>Upload Databases</h2>
+        <div id="drop-zone">
+          <p>Drag & drop SQLite files here or click to browse</p>
+          <input id="file-input" type="file" accept=".db,.sqlite,.sqlite3" multiple hidden />
+        </div>
+        <div id="upload-status"></div>
+      </section>
+      <section class="card">
+        <h2>Datastores</h2>
+        <div id="datastore-list"></div>
+      </section>
+      <section class="card" style="grid-column: span 2">
+        <h2>Ask a Question</h2>
+        <form id="query-form">
+          {% csrf_token %}
+          <textarea id="question" placeholder="Ask about your data..." required></textarea>
+          <button type="submit">Run Query</button>
+        </form>
+        <div id="query-result" style="margin-top: 1.5rem"></div>
+      </section>
+    </main>
+
+    <script>
+      function getCookie(name) {
+        const value = `; ${document.cookie}`;
+        const parts = value.split(`; ${name}=`);
+        if (parts.length === 2) return parts.pop().split(';').shift();
+        return null;
+      }
+
+      let csrftoken = getCookie('csrftoken');
+
+      function ensureCSRFToken() {
+        if (!csrftoken) {
+          const tokenInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+          if (tokenInput) {
+            csrftoken = tokenInput.value;
+          }
+        }
+        return csrftoken;
+      }
+
+      const dropZone = document.getElementById('drop-zone');
+      const fileInput = document.getElementById('file-input');
+      const datastoreList = document.getElementById('datastore-list');
+      const uploadStatus = document.getElementById('upload-status');
+      const queryForm = document.getElementById('query-form');
+      const queryResult = document.getElementById('query-result');
+      const clearSelectionsBtn = document.createElement('button');
+      clearSelectionsBtn.id = 'clear-selections';
+      clearSelectionsBtn.type = 'button';
+      clearSelectionsBtn.textContent = 'Clear selections';
+      const listActionsWrapper = document.createElement('div');
+      listActionsWrapper.className = 'list-actions';
+      listActionsWrapper.appendChild(clearSelectionsBtn);
+
+      let selectedDatastore = null;
+      const relatedSelections = new Set();
+
+      dropZone.addEventListener('click', () => fileInput.click());
+      dropZone.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        dropZone.classList.add('dragover');
+      });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+      dropZone.addEventListener('drop', (event) => {
+        event.preventDefault();
+        dropZone.classList.remove('dragover');
+        handleFiles(event.dataTransfer.files);
+      });
+      fileInput.addEventListener('change', (event) => handleFiles(event.target.files));
+
+      async function handleFiles(fileList) {
+        if (!fileList.length) return;
+        const formData = new FormData();
+        for (const file of fileList) {
+          formData.append('files', file);
+        }
+        setUploadStatus('Uploading...', true);
+        try {
+          const token = ensureCSRFToken();
+          const response = await fetch('/api/datastores/upload/', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: token ? { 'X-CSRFToken': token } : {},
+            body: formData,
+          });
+          if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(errorText || 'Upload failed');
+          }
+          const data = await response.json();
+          if (data.errors && data.errors.length) {
+            const messages = data.errors
+              .map((item) => `${item.filename || 'file'}: ${item.error}`)
+              .join('; ');
+            setUploadStatus('Upload completed with warnings: ' + messages, false);
+          } else {
+            setUploadStatus('Upload successful', false);
+          }
+          if (data.datastores && data.datastores.length) {
+            selectedDatastore = data.datastores[0].id;
+          }
+          loadDatastores();
+        } catch (error) {
+          console.error(error);
+          setUploadStatus('Upload error: ' + error.message, false);
+        }
+      }
+
+      function setUploadStatus(message, loading) {
+        uploadStatus.textContent = message;
+        uploadStatus.style.color = loading ? '#4f46e5' : '#374151';
+      }
+
+      async function loadDatastores() {
+        const response = await fetch('/api/datastores/', { credentials: 'same-origin' });
+        if (!response.ok) {
+          datastoreList.innerHTML = '<p>Failed to load datastores.</p>';
+          return;
+        }
+        const data = await response.json();
+        const records = data.results || data;
+        const availableIds = new Set(records.map((ds) => ds.id));
+        if (selectedDatastore && !availableIds.has(selectedDatastore)) {
+          selectedDatastore = null;
+        }
+        for (const id of Array.from(relatedSelections)) {
+          if (!availableIds.has(id)) {
+            relatedSelections.delete(id);
+          }
+        }
+        renderDatastores(records);
+      }
+
+      function renderDatastores(datastores) {
+        if (!datastores.length) {
+          datastoreList.innerHTML = '<p>No datastores yet.</p>';
+          if (!datastoreList.nextSibling) {
+            datastoreList.parentElement.appendChild(listActionsWrapper);
+          }
+          return;
+        }
+        datastoreList.innerHTML = '';
+        datastores.forEach((ds) => {
+          const item = document.createElement('div');
+          item.className = 'datastore-item' + (selectedDatastore === ds.id ? ' active' : '');
+          const downloadLink = ds.download_url
+            ? `<a href="${ds.download_url}" download>Download SQLite</a>`
+            : '';
+          const tableCount = ds.metadata?.table_count ?? (ds.tables ? ds.tables.length : null);
+          const totalRows = ds.metadata?.total_rows;
+          const fileSize = ds.file_size ? formatBytes(ds.file_size) : null;
+          item.innerHTML = `
+            <div class="datastore-header">
+              <div class="datastore-title">
+                <strong>${ds.name}</strong>
+                <small>${ds.original_filename}</small>
+                <div class="datastore-meta">
+                  ${tableCount !== null ? metaPill('#6366f1', 'M12 4v16m8-8H4', `${tableCount} tables`) : ''}
+                  ${typeof totalRows === 'number' ? metaPill('#14b8a6', 'M4 6h16M4 12h16M4 18h16', `${totalRows} rows`) : ''}
+                  ${fileSize ? metaPill('#f97316', 'M6 2h9l5 5v15H6z', fileSize) : ''}
+                </div>
+              </div>
+            </div>
+            <div class="datastore-controls">
+              <label>
+                <input type="radio" name="primary-datastore" value="${ds.id}" ${selectedDatastore === ds.id ? 'checked' : ''} />
+                Primary
+              </label>
+              <label>
+                <input type="checkbox" data-related value="${ds.id}" ${relatedSelections.has(ds.id) ? 'checked' : ''} />
+                Include
+              </label>
+            </div>
+            <div class="datastore-actions">
+              ${downloadLink}
+              <button type="button" data-datastore="${ds.id}">Delete</button>
+            </div>
+          `;
+          const radio = item.querySelector('input[type="radio"]');
+          radio.addEventListener('change', () => {
+            selectedDatastore = radio.checked ? radio.value : null;
+            if (selectedDatastore) {
+              relatedSelections.delete(selectedDatastore);
+            }
+            renderDatastores(datastores);
+          });
+          const checkbox = item.querySelector('input[data-related]');
+          checkbox.addEventListener('change', (event) => {
+            if (event.target.checked) {
+              if (event.target.value === selectedDatastore) {
+                event.target.checked = false;
+                return;
+              }
+              relatedSelections.add(event.target.value);
+            } else {
+              relatedSelections.delete(event.target.value);
+            }
+          });
+          const deleteButton = item.querySelector('button[data-datastore]');
+          deleteButton.addEventListener('click', async (event) => {
+            event.stopPropagation();
+            if (!confirm('Delete this datastore and its file?')) {
+              return;
+            }
+            const token = ensureCSRFToken();
+            try {
+              const response = await fetch(`/api/datastores/${ds.id}/delete/`, {
+                method: 'DELETE',
+                headers: token ? { 'X-CSRFToken': token } : {},
+                credentials: 'same-origin',
+              });
+              if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(errorText || 'Delete failed');
+              }
+              if (selectedDatastore === ds.id) {
+                selectedDatastore = null;
+              }
+              relatedSelections.delete(ds.id);
+              loadDatastores();
+            } catch (error) {
+              alert(`Failed to delete datastore: ${error.message}`);
+            }
+          });
+          datastoreList.appendChild(item);
+        });
+        if (!datastoreList.nextSibling) {
+          datastoreList.parentElement.appendChild(listActionsWrapper);
+        }
+      }
+
+      function metaPill(color, pathD, text) {
+        return `
+          <span class="meta-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="${pathD}" />
+            </svg>
+            ${text}
+          </span>
+        `;
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes && bytes !== 0) return '';
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        if (bytes === 0) return '0 B';
+        const i = Math.floor(Math.log(bytes) / Math.log(1024));
+        const value = bytes / Math.pow(1024, i);
+        return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${sizes[i]}`;
+      }
+
+      clearSelectionsBtn.addEventListener('click', () => {
+        selectedDatastore = null;
+        relatedSelections.clear();
+        loadDatastores();
+      });
+
+      queryForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!selectedDatastore) {
+          alert('Select a datastore first.');
+          return;
+        }
+        const token = ensureCSRFToken();
+        const question = document.getElementById('question').value;
+        const relatedIds = Array.from(relatedSelections);
+
+        queryResult.innerHTML = '<p>Running query...</p>';
+
+        try {
+          const response = await fetch(`/api/datastores/${selectedDatastore}/query/`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { 'X-CSRFToken': token } : {}),
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({ question, related_datastores: relatedIds }),
+          });
+          if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(errorText || 'Query failed');
+          }
+          const data = await response.json();
+          renderQueryResult(data);
+        } catch (error) {
+          queryResult.innerHTML = `<p style="color: #b91c1c">${error.message}</p>`;
+        }
+      });
+
+      function renderQueryResult(data) {
+        queryResult.innerHTML = `
+          <h3>Plan</h3>
+          <pre>${JSON.stringify(data.plan, null, 2)}</pre>
+          <h3>Results</h3>
+          <pre>${JSON.stringify(data.results, null, 2)}</pre>
+        `;
+      }
+
+      loadDatastores();
+    </script>
+  </body>
+</html>
+
