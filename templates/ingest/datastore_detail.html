@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Datastore Explorer</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            boxShadow: {
+              elevated: '0 24px 45px -12px rgba(79, 70, 229, 0.25)',
+              surface: '0 20px 35px -20px rgba(15, 23, 42, 0.45)',
+            },
+            colors: {
+              brand: {
+                50: '#eef2ff',
+                500: '#6366f1',
+                600: '#4f46e5',
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+      .spinner {
+        width: 50px;
+        height: 50px;
+        border: 4px solid #e5e7eb;
+        border-top: 4px solid #6366f1;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      .dark .spinner {
+        border-color: #1e293b;
+        border-top-color: #6366f1;
+      }
+      
+      /* Custom scrollbar for table list */
+      .table-list-scroll::-webkit-scrollbar {
+        width: 6px;
+      }
+      .table-list-scroll::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 10px;
+      }
+      .table-list-scroll::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 10px;
+      }
+      .table-list-scroll::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+      }
+      .dark .table-list-scroll::-webkit-scrollbar-track {
+        background: #1e293b;
+      }
+      .dark .table-list-scroll::-webkit-scrollbar-thumb {
+        background: #475569;
+      }
+      
+      /* Custom scrollbar for table wrapper */
+      .table-wrapper::-webkit-scrollbar {
+        width: 14px;
+        height: 14px;
+      }
+      .table-wrapper::-webkit-scrollbar-track {
+        background: #f1f5f9;
+      }
+      .table-wrapper::-webkit-scrollbar-thumb {
+        background: #475569;
+        border-radius: 7px;
+        border: 3px solid #f1f5f9;
+      }
+      .table-wrapper::-webkit-scrollbar-thumb:hover {
+        background: #334155;
+      }
+      .table-wrapper::-webkit-scrollbar-corner {
+        background: #f1f5f9;
+      }
+      .dark .table-wrapper::-webkit-scrollbar-track {
+        background: #1e293b;
+      }
+      .dark .table-wrapper::-webkit-scrollbar-thumb {
+        background: #475569;
+        border-color: #1e293b;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-slate-100/90 text-slate-900 antialiased transition-colors duration-300 dark:bg-slate-950 dark:text-slate-100">
+    <header class="border-b border-slate-200/60 bg-slate-900 text-white shadow-lg dark:border-slate-800 dark:bg-slate-950">
+      <div class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-6 py-6 md:flex-row md:items-center md:justify-between md:px-10">
+        <h1 class="text-2xl font-semibold tracking-tight md:text-3xl">Datastore Explorer</h1>
+        <button
+          id="theme-toggle"
+          type="button"
+          aria-label="Toggle color theme"
+          class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium backdrop-blur-md transition hover:border-white/40 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-slate-500 dark:hover:bg-slate-900/80"
+        >
+          🌙 Dark Theme
+        </button>
+      </div>
+    </header>
+
+    <main class="mx-auto w-full max-w-[1600px] px-6 py-10 md:px-10" data-datastore-id="{{ datastore_id }}">
+      <a href="{% url 'home' %}" class="inline-flex items-center gap-2 text-base font-medium text-brand-600 transition hover:text-brand-500 dark:text-brand-300 dark:hover:text-brand-200 mb-6">
+        ← Back to datastores
+      </a>
+
+      <!-- Datastore Header -->
+      <section class="mb-8 rounded-3xl border-2 border-slate-300/90 bg-white/90 p-8 shadow-xl shadow-slate-200/60 backdrop-blur dark:border-slate-800 dark:bg-slate-900/70 dark:shadow-slate-900/30">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div class="space-y-2">
+            <h2 id="ds-name" class="text-2xl font-semibold text-slate-900 dark:text-slate-100">Loading datastore...</h2>
+            <p id="ds-meta" class="text-sm text-slate-500 dark:text-slate-400">Fetching metadata.</p>
+          </div>
+          <div id="ds-actions" class="flex flex-wrap items-center gap-4"></div>
+        </div>
+      </section>
+
+      <!-- Tables and Viewer -->
+      <section class="rounded-3xl border-2 border-slate-300/90 bg-white/90 p-8 shadow-xl shadow-slate-200/60 backdrop-blur dark:border-slate-800 dark:bg-slate-900/70 dark:shadow-slate-900/30">
+        <div class="grid grid-cols-1 gap-8 xl:grid-cols-[280px_minmax(0,1fr)]">
+          
+          <!-- Sidebar -->
+          <aside class="space-y-6">
+            <!-- Header Section -->
+            <div class="space-y-4">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-lg font-semibold text-slate-900 dark:text-slate-100">Tables</h3>
+                  <span id="table-count" class="hidden items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600 dark:bg-brand-500/10 dark:text-brand-300"></span>
+                </div>
+                <button
+                  id="refresh-tables-btn"
+                  type="button"
+                  title="Refresh table list"
+                  class="rounded-lg border-2 border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:border-brand-500 hover:bg-brand-50 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:bg-brand-500/10 dark:hover:text-brand-300 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  ↻ Refresh
+                </button>
+              </div>
+
+              <!-- Search Bar -->
+              <div class="relative">
+                <input
+                  type="text"
+                  id="table-search"
+                  placeholder="Search tables..."
+                  class="w-full rounded-lg border-2 border-slate-300 bg-slate-50/80 px-4 py-2.5 text-sm text-slate-700 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-400/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-brand-500/30"
+                />
+                <svg class="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Table List -->
+            <div id="table-list" class="table-list-scroll max-h-[500px] space-y-2 overflow-y-auto pr-1">
+              <p class="text-sm italic text-slate-500 dark:text-slate-400">Loading tables...</p>
+            </div>
+          </aside>
+
+          <!-- Viewer -->
+          <div>
+            <div id="table-viewer" class="relative min-h-[400px] rounded-2xl border-2 border-slate-300 bg-slate-50/60 p-6 dark:border-slate-700 dark:bg-slate-900/40">
+              <p class="text-sm italic text-slate-500 dark:text-slate-400">Select a table to see its records.</p>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const THEME_KEY = 'ldai-theme';
+      const themeToggle = document.getElementById('theme-toggle');
+
+      function applyTheme(theme) {
+        const isDark = theme === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        if (themeToggle) {
+          themeToggle.textContent = isDark ? '☀️ Light Theme' : '🌙 Dark Theme';
+          themeToggle.setAttribute('aria-pressed', String(isDark));
+        }
+      }
+
+      const storedTheme = localStorage.getItem(THEME_KEY) || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      applyTheme(storedTheme);
+
+      if (themeToggle) {
+        themeToggle.addEventListener('click', () => {
+          const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+          localStorage.setItem(THEME_KEY, nextTheme);
+          applyTheme(nextTheme);
+        });
+      }
+
+      const root = document.querySelector('main');
+      const datastoreId = root?.dataset.datastoreId;
+      const nameEl = document.getElementById('ds-name');
+      const metaEl = document.getElementById('ds-meta');
+      const actionsEl = document.getElementById('ds-actions');
+      const tableCountEl = document.getElementById('table-count');
+      const tableListEl = document.getElementById('table-list');
+      const tableViewerEl = document.getElementById('table-viewer');
+
+      const tableProfiles = new Map();
+      const tableState = {
+        activeTable: null,
+        datastoreId: null,
+        page: 1,
+        pageSize: 50,
+        total: 0,
+      };
+
+      if (!datastoreId) {
+        renderError('Missing datastore identifier.');
+      } else {
+        loadDatastore(datastoreId);
+      }
+
+      function showLoadingOverlay(container, text = 'Loading...') {
+        const overlay = $('<div class="absolute inset-0 z-50 flex items-center justify-center rounded-2xl bg-white/85 backdrop-blur-sm dark:bg-slate-900/85"></div>');
+        const content = $('<div class="flex flex-col items-center gap-4"></div>');
+        const spinner = $('<div class="spinner"></div>');
+        const loadingText = $('<div class="text-sm font-medium text-slate-600 dark:text-slate-300"></div>').text(text);
+        
+        content.append(spinner, loadingText);
+        overlay.append(content);
+        $(container).css('position', 'relative').append(overlay);
+      }
+
+      function hideLoadingOverlay(container) {
+        $(container).find('.absolute.inset-0.z-50').fadeOut(200, function() {
+          $(this).remove();
+        });
+      }
+
+      async function loadDatastore(id) {
+        renderLoadingState();
+        try {
+          const [detailResponse, tablesResponse] = await Promise.all([
+            $.ajax({
+              url: `/api/datastores/${id}/`,
+              method: 'GET',
+              dataType: 'json'
+            }),
+            $.ajax({
+              url: `/api/datastores/${id}/tables/`,
+              method: 'GET',
+              dataType: 'json'
+            })
+          ]);
+          
+          renderDetail(detailResponse, tablesResponse);
+        } catch (error) {
+          console.error('Error loading datastore:', error);
+          renderError(error.responseText || error.message || 'Failed to load datastore');
+        }
+      }
+
+      async function refreshTableList() {
+        if (!datastoreId) return;
+        try {
+          const tablesResponse = await $.ajax({
+            url: `/api/datastores/${datastoreId}/tables/`,
+            method: 'GET',
+            data: { refresh: 'true' },
+            dataType: 'json'
+          });
+          
+          renderTableList(datastoreId, tablesResponse);
+          
+          if (tableState.activeTable) {
+            await loadTableRows(datastoreId, tableState.activeTable, tableState.page);
+          }
+        } catch (error) {
+          console.error('Error refreshing table list:', error);
+        }
+      }
+
+      function renderLoadingState() {
+        if (nameEl) nameEl.textContent = 'Loading datastore...';
+        if (metaEl) metaEl.textContent = 'Fetching metadata and tables.';
+        if (actionsEl) actionsEl.innerHTML = '';
+        if (tableCountEl) tableCountEl.classList.add('hidden');
+        if (tableListEl) tableListEl.innerHTML = '<p class="text-sm italic text-slate-500 dark:text-slate-400">Loading tables...</p>';
+        if (tableViewerEl) tableViewerEl.innerHTML = '<p class="text-sm italic text-slate-500 dark:text-slate-400">Select a table to see its records.</p>';
+        tableProfiles.clear();
+        tableState.activeTable = null;
+        tableState.datastoreId = null;
+        tableState.page = 1;
+        tableState.total = 0;
+      }
+
+      function renderDetail(detail, tables) {
+        const displayName = detail.original_filename || detail.name || 'Untitled datastore';
+        if (nameEl) nameEl.textContent = displayName;
+        
+        const fileSize = detail.file_size ? formatBytes(detail.file_size) : null;
+        const uploadedAt = formatDateTime(detail.uploaded_at);
+        const totalRows = detail.metadata?.total_rows;
+        const parts = [];
+        if (uploadedAt) parts.push(`Uploaded ${uploadedAt}`);
+        if (fileSize) parts.push(fileSize);
+        if (typeof totalRows === 'number') parts.push(`${totalRows} rows indexed`);
+        if (metaEl) metaEl.textContent = parts.length ? parts.join(' · ') : 'Datastore metadata unavailable.';
+
+        if (actionsEl) {
+          actionsEl.innerHTML = '';
+          if (detail.download_url) {
+            const anchor = document.createElement('a');
+            anchor.href = detail.download_url;
+            anchor.textContent = 'Download SQLite file';
+            anchor.download = detail.original_filename || `${detail.name || 'datastore'}.sqlite`;
+            anchor.className = 'font-medium text-brand-600 hover:text-brand-500 dark:text-brand-300 dark:hover:text-brand-200 transition';
+            actionsEl.appendChild(anchor);
+          }
+        }
+
+        if (Array.isArray(tables) && tables.length) {
+          tableCountEl.textContent = `${tables.length}`;
+          tableCountEl.classList.remove('hidden');
+          tableCountEl.classList.add('inline-flex');
+        } else {
+          tableCountEl.classList.add('hidden');
+        }
+
+        tableState.datastoreId = detail.id;
+        tableState.activeTable = null;
+        tableState.page = 1;
+        tableState.total = 0;
+
+        renderTableList(detail.id, tables || []);
+      }
+
+      function renderTableList(id, tables) {
+        tableProfiles.clear();
+        if (!tableListEl) return;
+        if (!tables.length) {
+          tableListEl.innerHTML = '<p class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-400">No tables found in this datastore.</p>';
+          return;
+        }
+        
+        $(tableListEl).empty();
+        
+        tables.forEach((table) => {
+          tableProfiles.set(table.table_name, table);
+          const columnCount = Array.isArray(table.column_details) ? table.column_details.length : null;
+          const infoParts = [`${table.row_count ?? 0} rows`];
+          if (columnCount !== null) infoParts.push(`${columnCount} cols`);
+          
+          const item = $('<div></div>')
+            .addClass('table-item group cursor-pointer rounded-lg border-2 border-slate-300 bg-white p-4 transition hover:border-brand-500 hover:bg-brand-50/50 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-brand-500 dark:hover:bg-brand-500/10')
+            .attr('data-table-name', table.table_name)
+            .html(`
+              <div class="flex flex-col gap-1">
+                <strong class="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">${table.table_name}</strong>
+                <small class="text-xs text-slate-500 dark:text-slate-400">${infoParts.join(' · ')}</small>
+              </div>
+            `)
+            .on('click', function() {
+              if (!$(this).hasClass('loading')) {
+                loadTableRows(id, table.table_name, 1);
+              }
+            });
+          
+          $(tableListEl).append(item);
+        });
+        
+        if (tableState.activeTable) {
+          highlightActiveTable(tableState.activeTable);
+        }
+      }
+
+      function highlightActiveTable(name) {
+        $('.table-item').removeClass('ring-2 ring-brand-500 bg-brand-50 dark:bg-brand-500/20 dark:ring-brand-400');
+        $(`.table-item[data-table-name="${name}"]`).addClass('ring-2 ring-brand-500 bg-brand-50 dark:bg-brand-500/20 dark:ring-brand-400');
+      }
+
+      async function loadTableRows(id, tableName, page = 1) {
+        if (!tableViewerEl) return;
+        
+        tableState.datastoreId = id;
+        tableState.activeTable = tableName;
+        tableState.page = page;
+        
+        highlightActiveTable(tableName);
+        
+        showLoadingOverlay(tableViewerEl, 'Loading table data...');
+        
+        $(`.table-item[data-table-name="${tableName}"]`).addClass('loading opacity-60 pointer-events-none');
+        
+        try {
+          const limit = tableState.pageSize;
+          const offset = limit * (page - 1);
+          
+          const data = await $.ajax({
+            url: `/api/datastores/${id}/tables/${encodeURIComponent(tableName)}/rows/`,
+            method: 'GET',
+            data: { limit: limit, offset: offset },
+            dataType: 'json'
+          });
+          
+          const totalCount = typeof data.total_count === 'number' ? data.total_count : (Array.isArray(data.rows) ? data.rows.length : 0);
+          tableState.total = totalCount >= 0 ? totalCount : 0;
+          
+          const totalPages = tableState.pageSize > 0 && tableState.total ? Math.max(1, Math.ceil(tableState.total / tableState.pageSize)) : 1;
+            
+          if (page > totalPages) {
+            await loadTableRows(id, tableName, totalPages);
+            return;
+          }
+          
+          renderTableRows(tableName, data);
+          
+        } catch (error) {
+          console.error('Error loading table rows:', error);
+          $(tableViewerEl).html(`<p class="text-sm text-rose-500 dark:text-rose-400">${error.responseText || error.message || 'Failed to load table rows'}</p>`);
+        } finally {
+          hideLoadingOverlay(tableViewerEl);
+          $(`.table-item[data-table-name="${tableName}"]`).removeClass('loading opacity-60 pointer-events-none');
+        }
+      }
+
+      function renderTableRows(tableName, payload) {
+        if (!tableViewerEl) return;
+        
+        $(tableViewerEl).empty();
+        
+        const profile = tableProfiles.get(tableName) || {};
+        let columns = Array.isArray(profile.column_details) ? profile.column_details.map((col) => col.name).filter(Boolean) : [];
+        const rows = Array.isArray(payload.rows) ? payload.rows : [];
+        if (!columns.length && rows.length) {
+          columns = Object.keys(rows[0]);
+        }
+        const returned = typeof payload.returned_count === 'number' ? payload.returned_count : rows.length;
+        const total = typeof tableState.total === 'number' ? tableState.total : rows.length;
+
+        const header = $('<div class="mb-4 flex flex-wrap items-center justify-between gap-4 border-b-2 border-slate-300 pb-4 dark:border-slate-700"></div>');
+        
+        const summary = $('<p class="text-sm font-medium text-slate-600 dark:text-slate-300"></p>');
+        const summaryParts = [];
+        if (total > 0 && returned > 0) {
+          const start = Math.min((tableState.page - 1) * tableState.pageSize + 1, total);
+          const end = Math.min(start + returned - 1, total);
+          summaryParts.push(`Rows ${start}-${end} of ${total}`);
+        } else if (returned > 0) {
+          const start = (tableState.page - 1) * tableState.pageSize + 1;
+          const end = start + returned - 1;
+          summaryParts.push(`Rows ${start}-${end}`);
+        } else {
+          summaryParts.push(`${total} ${total === 1 ? 'row' : 'rows'}`);
+        }
+        summaryParts.push(`${columns.length} ${columns.length === 1 ? 'column' : 'columns'}`);
+        summary.text(summaryParts.join(' · '));
+        header.append(summary);
+
+        const paginationControls = createPaginationControls();
+        if (paginationControls) {
+          header.append(paginationControls);
+        }
+        $(tableViewerEl).append(header);
+
+        if (!columns.length) {
+          const emptyWrapper = $('<div class="rounded-lg border-2 border-slate-300 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"></div>');
+          emptyWrapper.html('<p class="text-sm italic text-slate-500 dark:text-slate-400">No columns discovered for this table.</p>');
+          $(tableViewerEl).append(emptyWrapper);
+          return;
+        }
+
+        const wrapper = $('<div class="table-wrapper max-h-[calc(100vh-400px)] min-h-[300px] overflow-auto rounded-lg border-2 border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900"></div>');
+        const table = $('<table class="w-full border-collapse"></table>');
+        const caption = $('<caption class="bg-slate-100 px-4 py-3 text-left text-base font-semibold text-slate-900 dark:bg-slate-950 dark:text-slate-100"></caption>').text(tableName);
+        table.append(caption);
+
+        const thead = $('<thead class="sticky top-0 z-10 bg-slate-900 text-slate-100 dark:bg-slate-950"></thead>');
+        const headerRow = $('<tr></tr>');
+        columns.forEach((column) => {
+          headerRow.append($('<th class="border-2 border-slate-400 px-4 py-3 text-left text-sm font-semibold dark:border-slate-700"></th>').text(column));
+        });
+        thead.append(headerRow);
+        table.append(thead);
+
+        const tbody = $('<tbody></tbody>');
+        if (!rows.length) {
+          const emptyRow = $('<tr></tr>');
+          const td = $('<td class="border-2 border-slate-300 p-4 text-center italic text-slate-500 dark:border-slate-700 dark:text-slate-400"></td>')
+            .attr('colspan', columns.length)
+            .text('This table has no rows.');
+          emptyRow.append(td);
+          tbody.append(emptyRow);
+        } else {
+          rows.forEach((row, index) => {
+            const tr = $('<tr class="transition hover:bg-slate-50 dark:hover:bg-slate-800/50"></tr>');
+            if (index % 2 === 0) {
+              tr.addClass('bg-white dark:bg-slate-900');
+            } else {
+              tr.addClass('bg-slate-50/50 dark:bg-slate-900/50');
+            }
+            
+            columns.forEach((column) => {
+              const rawValue = row[column];
+              const value = formatValue(rawValue);
+              const td = $('<td class="border-2 border-slate-300 px-4 py-2.5 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-300"></td>');
+              
+              if (rawValue !== null && typeof rawValue === 'object' && rawValue._type === 'binary' && rawValue._base64) {
+                td.addClass('bg-amber-50 font-mono text-xs text-amber-900 dark:bg-amber-900/10 dark:text-amber-300');
+                
+                const base64 = rawValue._base64;
+                if (base64.startsWith('iVBORw0KG') || base64.startsWith('/9j/') || base64.startsWith('R0lGOD') || base64.startsWith('UklGR')) {
+                  const mimeType = base64.startsWith('iVBORw0KG') ? 'image/png' :
+                                   base64.startsWith('/9j/') ? 'image/jpeg' :
+                                   base64.startsWith('R0lGOD') ? 'image/gif' : 'image/webp';
+                  const img = $('<img>')
+                    .attr('src', `data:${mimeType};base64,${base64}`)
+                    .attr('alt', 'Binary image data')
+                    .addClass('max-h-24 max-w-24 cursor-pointer rounded border border-amber-200 dark:border-amber-700')
+                    .on('click', function() {
+                      window.open($(this).attr('src'), '_blank');
+                    });
+                  td.append(img);
+                  td.append($('<span class="ml-2"></span>').text(` ${value}`));
+                } else {
+                  td.text(value);
+                }
+                td.attr('title', value);
+              } else {
+                td.text(value).attr('title', value);
+                
+                if (value && value.length > 100) {
+                  td.addClass('min-w-[200px] max-w-[450px]');
+                } else if (value && value.length < 30) {
+                  td.addClass('min-w-[80px] max-w-[150px]');
+                }
+              }
+              
+              tr.append(td);
+            });
+            tbody.append(tr);
+          });
+        }
+        table.append(tbody);
+        wrapper.append(table);
+        $(tableViewerEl).append(wrapper);
+      }
+
+      function createPaginationControls() {
+        if (!tableState.datastoreId || !tableState.activeTable) return null;
+        const total = tableState.total ?? 0;
+        const pageSize = tableState.pageSize || 50;
+        const totalPages = total && pageSize ? Math.max(1, Math.ceil(total / pageSize)) : 1;
+        
+        const controls = $('<div class="flex flex-wrap items-center gap-3"></div>');
+
+        const prevButton = $('<button type="button" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-600">← Previous</button>')
+          .prop('disabled', tableState.page <= 1)
+          .on('click', function() {
+            if (!$(this).prop('disabled')) {
+              loadTableRows(tableState.datastoreId, tableState.activeTable, tableState.page - 1);
+            }
+          });
+
+        const nextButton = $('<button type="button" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-600">Next →</button>')
+          .prop('disabled', tableState.page >= totalPages)
+          .on('click', function() {
+            if (!$(this).prop('disabled')) {
+              loadTableRows(tableState.datastoreId, tableState.activeTable, tableState.page + 1);
+            }
+          });
+
+        const pageInfo = $('<span class="text-sm text-slate-600 dark:text-slate-300"></span>')
+          .text(`Page ${Math.min(tableState.page, totalPages)} of ${totalPages}`);
+
+        const sizeLabel = $('<span class="text-sm font-medium text-slate-700 dark:text-slate-300">Per page:</span>');
+
+        const sizeSelect = $('<select class="min-w-[80px] cursor-pointer rounded-lg border-2 border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:border-brand-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-400/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-brand-500"></select>');
+        [25, 50, 100, 250].forEach((size) => {
+          const option = $('<option></option>')
+            .val(size)
+            .text(size);
+          if (size === pageSize) {
+            option.prop('selected', true);
+          }
+          sizeSelect.append(option);
+        });
+        
+        sizeSelect.on('change', function() {
+          const value = Number($(this).val()) || pageSize;
+          if (value !== tableState.pageSize) {
+            tableState.pageSize = value;
+            loadTableRows(tableState.datastoreId, tableState.activeTable, 1);
+          }
+        });
+
+        controls.append(prevButton, nextButton, pageInfo, sizeLabel, sizeSelect);
+        return controls;
+      }
+
+      function renderError(message) {
+        if (nameEl) nameEl.textContent = 'Unable to load datastore';
+        if (metaEl) metaEl.textContent = message || 'Please try again.';
+        if (actionsEl) actionsEl.innerHTML = '';
+        if (tableCountEl) tableCountEl.classList.add('hidden');
+        if (tableListEl) tableListEl.innerHTML = '<p class="text-sm italic text-slate-500 dark:text-slate-400">No tables available.</p>';
+        if (tableViewerEl) tableViewerEl.innerHTML = '<p class="text-sm italic text-slate-500 dark:text-slate-400">No records to display.</p>';
+        tableState.activeTable = null;
+        tableState.datastoreId = datastoreId || null;
+        tableState.page = 1;
+        tableState.total = 0;
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes && bytes !== 0) return '';
+        const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+        if (bytes === 0) return '0 B';
+        const i = Math.floor(Math.log(bytes) / Math.log(1024));
+        const value = bytes / Math.pow(1024, i);
+        return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${sizes[i]}`;
+      }
+
+      function formatDateTime(value) {
+        if (!value) return '';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) {
+          return value;
+        }
+        return date.toLocaleString();
+      }
+
+      function formatValue(value) {
+        if (value === null || value === undefined) {
+          return 'NULL';
+        }
+        if (typeof value === 'object') {
+          if (value._type === 'binary' && value._base64) {
+            const sizeStr = value._size ? ` (${formatBytes(value._size)})` : '';
+            return `[BINARY DATA${sizeStr}]`;
+          }
+          try {
+            return JSON.stringify(value);
+          } catch (error) {
+            return String(value);
+          }
+        }
+        return String(value);
+      }
+
+      // Refresh button handler
+      const refreshBtn = document.getElementById('refresh-tables-btn');
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', async () => {
+          refreshBtn.disabled = true;
+          refreshBtn.textContent = '↻ Refreshing...';
+          await refreshTableList();
+          refreshBtn.disabled = false;
+          refreshBtn.textContent = '↻ Refresh';
+        });
+      }
+
+      // Auto-refresh when page gains focus
+      let lastFocusTime = Date.now();
+      window.addEventListener('focus', () => {
+        const now = Date.now();
+        if (now - lastFocusTime > 5000 && datastoreId) {
+          refreshTableList();
+        }
+        lastFocusTime = now;
+      });
+
+      // Table search functionality
+      const tableSearchInput = document.getElementById('table-search');
+      if (tableSearchInput) {
+        tableSearchInput.addEventListener('input', function(e) {
+          const searchTerm = e.target.value.toLowerCase().trim();
+          const tableItems = document.querySelectorAll('.table-item');
+          
+          let visibleCount = 0;
+          tableItems.forEach(item => {
+            const tableName = item.querySelector('strong')?.textContent.toLowerCase() || '';
+            const tableInfo = item.querySelector('small')?.textContent.toLowerCase() || '';
+            
+            if (tableName.includes(searchTerm) || tableInfo.includes(searchTerm)) {
+              item.classList.remove('hidden');
+              visibleCount++;
+            } else {
+              item.classList.add('hidden');
+            }
+          });
+          
+          // Update table count badge
+          if (tableCountEl) {
+            const totalTables = tableItems.length;
+            if (searchTerm) {
+              tableCountEl.textContent = `${visibleCount}/${totalTables}`;
+            } else {
+              tableCountEl.textContent = `${totalTables}`;
+            }
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

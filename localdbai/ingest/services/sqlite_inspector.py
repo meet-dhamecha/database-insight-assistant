@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -51,13 +52,53 @@ def count_rows(conn: sqlite3.Connection, table_name: str) -> int:
     return row["count"] if row else 0
 
 
+def _serialize_row(row: sqlite3.Row) -> Dict[str, Any]:
+    """Convert a SQLite row to a dictionary, encoding binary data as base64."""
+    result = {}
+    for key in row.keys():
+        value = row[key]
+        if isinstance(value, bytes):
+            # Encode binary data as base64 with a marker
+            result[key] = {
+                "_type": "binary",
+                "_base64": base64.b64encode(value).decode('ascii'),
+                "_size": len(value)
+            }
+        else:
+            result[key] = value
+    return result
+
+
 def sample_rows(
     conn: sqlite3.Connection, table_name: str, limit: int = 5, order_by: str | None = None
 ) -> List[Dict[str, Any]]:
     order_clause = f" ORDER BY {order_by}" if order_by else ""
     sql = f"SELECT * FROM '{table_name}'{order_clause} LIMIT {limit}"
     cursor = conn.execute(sql)
-    return [dict(row) for row in cursor.fetchall()]
+    return [_serialize_row(row) for row in cursor.fetchall()]
+
+
+def fetch_table_rows(
+    conn: sqlite3.Connection,
+    table_name: str,
+    limit: int | None = None,
+    offset: int = 0,
+    order_by: str | None = None,
+) -> List[Dict[str, Any]]:
+    order_clause = f" ORDER BY {order_by}" if order_by else ""
+    sql = f"SELECT * FROM '{table_name}'{order_clause}"
+    params: List[Any] = []
+    if limit is not None:
+        sql += " LIMIT ?"
+        params.append(limit)
+        if offset:
+            sql += " OFFSET ?"
+            params.append(offset)
+    elif offset:
+        sql += " LIMIT -1 OFFSET ?"
+        params.append(offset)
+    cursor = conn.execute(sql, params)
+    return [_serialize_row(row) for row in cursor.fetchall()]
 
 
 def describe_database(conn: sqlite3.Connection) -> Dict[str, Any]:
@@ -91,7 +132,7 @@ def execute_safe_sql(
 ) -> Dict[str, Any]:
     cursor = conn.execute(sql, params or ())
     if fetch:
-        rows = [dict(row) for row in cursor.fetchall()]
+        rows = [_serialize_row(row) for row in cursor.fetchall()]
     else:
         rows = []
     affected = cursor.rowcount

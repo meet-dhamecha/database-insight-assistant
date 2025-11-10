@@ -25,5 +25,15 @@ urlpatterns = [
         api_views.DataStoreQueryView.as_view(),
         name="datastore-query",
     ),
+    path(
+        "datastores/<uuid:id>/tables/",
+        api_views.DataStoreTableListView.as_view(),
+        name="datastore-table-list",
+    ),
+    path(
+        "datastores/<uuid:id>/tables/<str:table_name>/rows/",
+        api_views.DataStoreTableRowsView.as_view(),
+        name="datastore-table-rows",
+    ),
 ]
 
