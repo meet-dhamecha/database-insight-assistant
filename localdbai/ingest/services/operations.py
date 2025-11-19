@@ -15,6 +15,7 @@ from ..models import DataStore, OperationLog, TableProfile
 
 from . import storage
 from .embedding_manager import EmbeddingEntry, embedding_manager
+from .file_converter import csv_to_sqlite, json_to_sqlite, xml_to_sqlite, sql_to_sqlite
 from .llm_client import GeminiClient
 from .sandbox import execute_statements
 from .sqlite_inspector import (
@@ -30,22 +31,62 @@ logger = logging.getLogger(__name__)
 def ingest_sqlite(uploaded_file) -> DataStore:
     storage.ensure_storage_dirs()
     name = Path(uploaded_file.name).stem
+    file_ext = Path(uploaded_file.name).suffix.lower().lstrip('.')
+    
+    # Determine file type
+    file_type_map = {
+        'db': 'sqlite',
+        'sqlite': 'sqlite',
+        'sqlite3': 'sqlite',
+        'csv': 'csv',
+        'json': 'json',
+        'xml': 'xml',
+        'sql': 'sql',
+    }
+    file_type = file_type_map.get(file_ext, 'sqlite')
+    
     datastore = DataStore(
         name=name,
         original_filename=uploaded_file.name,
+        file_type=file_type,
         embedding_collection=f"datastore-{uploaded_file.name}-{uploaded_file.size}",
     )
-    temp_path = Path(settings.MEDIA_ROOT) / "databases" / f"{datastore.id}.sqlite"
-    size = storage.write_uploaded_file(temp_path, uploaded_file)
-    checksum = storage.compute_checksum(temp_path)
+    
+    # Create temporary paths
+    temp_upload_path = Path(settings.MEDIA_ROOT) / "databases" / f"temp_{datastore.id}.{file_ext}"
+    temp_db_path = Path(settings.MEDIA_ROOT) / "databases" / f"{datastore.id}.sqlite"
+    
+    # Write uploaded file to temp location
+    size = storage.write_uploaded_file(temp_upload_path, uploaded_file)
+    
+    # Convert to SQLite if necessary
+    table_name = Path(uploaded_file.name).stem.replace('-', '_').replace(' ', '_').replace('.', '_')
+    
+    if file_type == 'csv':
+        csv_to_sqlite(temp_upload_path, temp_db_path, table_name=table_name)
+        temp_upload_path.unlink()  # Delete temp CSV
+    elif file_type == 'json':
+        json_to_sqlite(temp_upload_path, temp_db_path, table_name=table_name)
+        temp_upload_path.unlink()  # Delete temp JSON
+    elif file_type == 'xml':
+        xml_to_sqlite(temp_upload_path, temp_db_path, table_name=table_name)
+        temp_upload_path.unlink()  # Delete temp XML
+    elif file_type == 'sql':
+        sql_to_sqlite(temp_upload_path, temp_db_path)
+        temp_upload_path.unlink()  # Delete temp SQL
+    else:
+        # For SQLite files, just rename
+        temp_upload_path.rename(temp_db_path)
+    
+    checksum = storage.compute_checksum(temp_db_path)
 
     with transaction.atomic():
         datastore.file_size = size
-        datastore.db_file.name = f"databases/{temp_path.name}"
+        datastore.db_file.name = f"databases/{temp_db_path.name}"
         datastore.checksum = checksum
         datastore.embedding_collection = f"datastore-{datastore.id}"
         datastore.save()
-        _index_datastore(datastore, temp_path)
+        _index_datastore(datastore, temp_db_path)
     return datastore
 
 
@@ -145,6 +186,10 @@ def ask_datastore(
     try:
         plan = _plan_operation(context)
         operation.llm_plan = plan
+        
+        # Validate that referenced tables exist before execution
+        _validate_plan_tables(datastore, plan, related_ids)
+        
         results = _execute_plan(datastore, plan, related_ids)
         operation.response_payload = results
         operation.status = OperationLog.STATUS_SUCCESS
@@ -159,6 +204,70 @@ def ask_datastore(
         operation.error_message = str(exc)
         operation.save(update_fields=["status", "error_message"])
         raise
+
+
+def _validate_plan_tables(
+    datastore: DataStore, plan: Dict[str, object], related_ids: Sequence[str]
+) -> None:
+    """Validate that all tables referenced in the plan actually exist."""
+    import re
+    
+    # Get available tables in the primary datastore
+    db_path = Path(datastore.db_file.path)
+    available_tables = set()
+    
+    with sqlite_connection(db_path) as conn:
+        from .sqlite_inspector import list_tables
+        available_tables = set(list_tables(conn))
+    
+    # Get available tables in related datastores
+    related_tables = {}
+    for related_id in related_ids:
+        try:
+            related = DataStore.objects.get(id=related_id)
+            related_path = Path(related.db_file.path)
+            with sqlite_connection(related_path) as conn:
+                from .sqlite_inspector import list_tables
+                related_tables[str(related.id)] = set(list_tables(conn))
+        except DataStore.DoesNotExist:
+            continue
+    
+    # Extract table names from SQL statements
+    sql_statements = plan.get("sql")
+    if isinstance(sql_statements, str):
+        sql_statements = [sql_statements]
+    
+    if sql_statements:
+        for sql in sql_statements:
+            # Simple regex to find table references (FROM, JOIN, INSERT INTO, UPDATE, DELETE FROM)
+            table_patterns = [
+                r'FROM\s+["\']?([a-zA-Z_][a-zA-Z0-9_]*)["\']?',
+                r'JOIN\s+["\']?([a-zA-Z_][a-zA-Z0-9_]*)["\']?',
+                r'INTO\s+["\']?([a-zA-Z_][a-zA-Z0-9_]*)["\']?',
+                r'UPDATE\s+["\']?([a-zA-Z_][a-zA-Z0-9_]*)["\']?',
+                r'DELETE\s+FROM\s+["\']?([a-zA-Z_][a-zA-Z0-9_]*)["\']?',
+            ]
+            
+            found_tables = set()
+            for pattern in table_patterns:
+                matches = re.findall(pattern, sql, re.IGNORECASE)
+                found_tables.update(matches)
+            
+            # Filter out SQL keywords and CTEs
+            sql_keywords = {'SELECT', 'WHERE', 'AND', 'OR', 'NOT', 'IN', 'IS', 'NULL'}
+            found_tables = {t for t in found_tables if t.upper() not in sql_keywords}
+            
+            # Check if all found tables exist (excluding temp tables/CTEs)
+            for table in found_tables:
+                if table.upper() in {'VALUES'}:
+                    continue
+                if table not in available_tables:
+                    # Check if it's a known CTE or temporary table pattern
+                    if not any(cte in sql.upper() for cte in ['WITH', 'AS (']):
+                        raise ValueError(
+                            f"Table '{table}' referenced in SQL does not exist in the database. "
+                            f"Available tables: {', '.join(sorted(available_tables))}"
+                        )
 
 
 def _build_context(

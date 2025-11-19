@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Database Explorer - AI-Powered Insights</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'glow': '0 0 40px rgba(99, 102, 241, 0.3)',
+                        'glow-lg': '0 0 60px rgba(99, 102, 241, 0.4)',
+                        'elevated': '0 24px 45px -12px rgba(79, 70, 229, 0.25)',
+                        'surface': '0 20px 35px -20px rgba(15, 23, 42, 0.45)',
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            300: '#a5b4fc',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            800: '#3730a3',
+                            900: '#312e81',
+                        },
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        },
+                    },
+                },
+            },
+        };
+    </script>
+    <style>
+        @keyframes gradient-shift {
+
+            0%,
+            100% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+        }
+
+        .animate-gradient {
+            background-size: 200% 200%;
+            animation: gradient-shift 8s ease infinite;
+        }
+
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .dark .glass-effect {
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .hover-lift {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .hover-lift:hover {
+            transform: translateY(-4px);
+        }
+    </style>
+</head>
+
+<body
+    class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 text-slate-900 antialiased transition-all duration-500 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 dark:text-slate-50">
+    <!-- Animated Background Orbs -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-80 h-80 bg-brand-400/20 rounded-full blur-3xl animate-pulse-slow">
+        </div>
+        <div class="absolute top-1/2 -left-40 w-96 h-96 bg-purple-400/20 rounded-full blur-3xl animate-float"></div>
+        <div class="absolute -bottom-40 right-1/3 w-80 h-80 bg-cyan-400/20 rounded-full blur-3xl animate-pulse-slow">
+        </div>
+    </div>
+
+    <header
+        class="relative border-b border-white/20 bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-900 text-white shadow-2xl backdrop-blur-xl dark:border-slate-800 dark:from-slate-950 dark:via-indigo-950 dark:to-slate-950 animate-gradient">
+        <div
+            class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-6 py-6 md:flex-row md:items-center md:justify-between md:px-10">
+            <div class="flex items-center gap-3">
+                <div
+                    class="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 shadow-glow">
+                    <svg class="h-7 w-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+                    </svg>
+                </div>
+                <h1
+                    class="text-2xl font-bold tracking-tight md:text-3xl bg-gradient-to-r from-white to-blue-200 bg-clip-text text-transparent">
+                    Database Explorer</h1>
+            </div>
+            <button id="theme-toggle" type="button" aria-label="Toggle color theme"
+                class="group inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-semibold backdrop-blur-md transition-all hover:border-white/40 hover:bg-white/20 hover:shadow-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-slate-500 dark:hover:bg-slate-900/80">
+                <span class="text-lg">🌙</span>
+                <span>Dark Theme</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="relative mx-auto w-full max-w-[1600px] px-6 py-10 md:px-10">
+        <div class="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,2.6fr)]">
+            <!-- Upload Section -->
+            <section
+                class="group hover-lift rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl transition-all hover:shadow-glow dark:border-slate-700/50">
+                <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2">
+                            <div
+                                class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-400 to-brand-600">
+                                <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                                </svg>
+                            </div>
+                            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Upload Databases</h2>
+                        </div>
+                        <p class="text-sm text-slate-600 dark:text-slate-300">Drop in multiple SQLite files to explore
+                            them
+                            instantly.</p>
+                    </div>
+                </div>
+                <div id="drop-zone"
+                    class="mt-6 flex cursor-pointer flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-brand-500/70 bg-gradient-to-br from-brand-50/60 to-indigo-50/60 px-8 py-24 text-center text-brand-700 shadow-inner transition-all duration-300 hover:border-brand-500 hover:bg-gradient-to-br hover:from-brand-100/80 hover:to-indigo-100/80 hover:shadow-glow dark:border-brand-400/70 dark:from-brand-900/30 dark:to-indigo-900/30 dark:text-brand-200 dark:hover:from-brand-800/40 dark:hover:to-indigo-800/40">
+                    <div
+                        class="flex h-16 w-16 items-center justify-center rounded-full bg-brand-500/10 dark:bg-brand-400/20">
+                        <svg class="h-8 w-8 text-brand-600 dark:text-brand-400" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                    </div>
+                    <p class="text-base font-bold dark:text-white">Drag &amp; drop SQLite files here or click to browse
+                    </p>
+                    <p class="text-sm text-brand-600 dark:text-brand-300">Supports .db, .sqlite, .sqlite3, .csv, .json,
+                        .xml,
+                        .sql</p>
+                    <input id="file-input" type="file" accept=".db,.sqlite,.sqlite3,.csv,.json,.xml,.sql" multiple
+                        hidden />
+                </div>
+                <div id="upload-status" class="mt-4 text-sm text-slate-500 dark:text-slate-300" aria-live="polite">
+                </div>
+            </section>
+
+            <!-- Datastores Section -->
+            <section
+                class="group hover-lift rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl transition-all hover:shadow-glow dark:border-slate-700/50">
+                <div class="flex flex-col gap-3">
+                    <div class="flex items-center gap-2">
+                        <div
+                            class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-emerald-600">
+                            <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2 2v5a2 2 0 01-2 2z" />
+                            </svg>
+                        </div>
+                        <h2 class="text-xl font-bold text-slate-900 dark:text-white">Datastores</h2>
+                    </div>
+                    <p class="text-sm text-slate-600 dark:text-slate-300">Choose a primary datastore and optionally
+                        include
+                        related ones.</p>
+                </div>
+                <div id="datastore-list"
+                    class="mt-6 max-h-[350px] space-y-4 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-brand-400 scrollbar-track-transparent">
+                    <p class="text-sm font-medium text-slate-500 dark:text-slate-300">Loading datastores...</p>
+                </div>
+            </section>
+        </div>
+
+        <!-- Query Section -->
+        <section
+            class="group hover-lift mt-8 rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl transition-all hover:shadow-glow dark:border-slate-700/50">
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center gap-2">
+                    <div
+                        class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-purple-400 to-purple-600">
+                        <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                        </svg>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-900 dark:text-white">Ask a Question</h2>
+                </div>
+                <p class="text-sm text-slate-600 dark:text-slate-300">We run a semantic analysis against your selected
+                    datastores.</p>
+            </div>
+            <form id="query-form" class="mt-6 space-y-6">
+                {% csrf_token %}
+                <textarea id="question" placeholder="Ask about your data..." required
+                    class="min-h-[140px] w-full rounded-2xl border-2 border-slate-200/80 bg-white/80 p-4 text-base text-slate-700 shadow-inner backdrop-blur-sm transition-all focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-400/30 dark:border-slate-600/80 dark:bg-slate-800/80 dark:text-slate-50 dark:focus:bg-slate-800 dark:focus:ring-brand-500/30 dark:placeholder-slate-400"></textarea>
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <button type="submit"
+                        class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-600 to-brand-500 px-8 py-3.5 text-sm font-bold text-white shadow-glow transition-all hover:from-brand-500 hover:to-brand-400 hover:shadow-glow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-100 dark:focus-visible:ring-offset-slate-950">
+                        <svg class="h-5 w-5 transition-transform group-hover:scale-110" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        Run Query
+                    </button>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">💡 Tip: reference columns or tables to get
+                        more
+                        accurate answers.</p>
+                </div>
+            </form>
+            <div id="query-result" class="mt-6 space-y-4 text-sm text-slate-600 dark:text-slate-100"></div>
+        </section>
+    </main>
+
+    <script>
+        const THEME_KEY = 'ldai-theme';
+        const themeToggle = document.getElementById('theme-toggle');
+
+        function applyTheme(theme) {
+            const isDark = theme === 'dark';
+            document.documentElement.classList.toggle('dark', isDark);
+            if (themeToggle) {
+                const icon = isDark ? '☀️' : '🌙';
+                const text = isDark ? 'Light Theme' : 'Dark Theme';
+                themeToggle.innerHTML = `<span class="text-lg">${icon}</span><span>${text}</span>`;
+                themeToggle.setAttribute('aria-pressed', String(isDark));
+            }
+        }
+
+        const storedTheme = localStorage.getItem(THEME_KEY) || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        applyTheme(storedTheme);
+
+        if (themeToggle) {
+            themeToggle.addEventListener('click', () => {
+                const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+                localStorage.setItem(THEME_KEY, nextTheme);
+                applyTheme(nextTheme);
+            });
+        }
+
+        function getCookie(name) {
+            const value = `; ${document.cookie}`;
+            const parts = value.split(`; ${name}=`);
+            if (parts.length === 2) return parts.pop().split(';').shift();
+            return null;
+        }
+
+        let csrftoken = getCookie('csrftoken');
+
+        function ensureCSRFToken() {
+            if (!csrftoken) {
+                const tokenInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+                if (tokenInput) {
+                    csrftoken = tokenInput.value;
+                }
+            }
+            return csrftoken;
+        }
+
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const datastoreList = document.getElementById('datastore-list');
+        const uploadStatus = document.getElementById('upload-status');
+        const queryForm = document.getElementById('query-form');
+        const queryResult = document.getElementById('query-result');
+
+        const dropHighlightClasses = ['ring-4', 'ring-brand-500/50', 'scale-[1.02]', 'shadow-glow-lg'];
+
+        const clearSelectionsBtn = document.createElement('button');
+        clearSelectionsBtn.id = 'clear-selections';
+        clearSelectionsBtn.type = 'button';
+        clearSelectionsBtn.textContent = 'Clear selections';
+        clearSelectionsBtn.className =
+            'inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-slate-200 to-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 shadow-md transition-all hover:from-slate-300 hover:to-slate-400 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 dark:from-slate-700 dark:to-slate-600 dark:text-slate-100 dark:hover:from-slate-600 dark:hover:to-slate-500';
+
+        const listActionsWrapper = document.createElement('div');
+        listActionsWrapper.className = 'mt-6 flex flex-wrap gap-3';
+        listActionsWrapper.appendChild(clearSelectionsBtn);
+
+        let selectedDatastore = null;
+        const relatedSelections = new Set();
+
+        if (dropZone) {
+            dropZone.addEventListener('click', () => fileInput?.click());
+            dropZone.addEventListener('dragover', (event) => {
+                event.preventDefault();
+                dropZone.classList.add(...dropHighlightClasses);
+            });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove(...dropHighlightClasses));
+            dropZone.addEventListener('drop', (event) => {
+                event.preventDefault();
+                dropZone.classList.remove(...dropHighlightClasses);
+                if (event.dataTransfer) {
+                    handleFiles(event.dataTransfer.files);
+                }
+            });
+        }
+        if (fileInput) {
+            fileInput.addEventListener('change', (event) => handleFiles(event.target.files));
+        }
+
+        async function handleFiles(fileList) {
+            if (!fileList || !fileList.length) return;
+            const formData = new FormData();
+            for (const file of fileList) {
+                formData.append('files', file);
+            }
+            setUploadStatus('Uploading...', true);
+            try {
+                const token = ensureCSRFToken();
+                const response = await fetch('/api/datastores/upload/', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: token ? { 'X-CSRFToken': token } : {},
+                    body: formData,
+                });
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(errorText || 'Upload failed');
+                }
+                const data = await response.json();
+                if (data.errors && data.errors.length) {
+                    const messages = data.errors
+                        .map((item) => `${item.filename || 'file'}: ${item.error}`)
+                        .join('; ');
+                    setUploadStatus('Upload completed with warnings: ' + messages, false);
+                } else {
+                    setUploadStatus('✅ Upload successful', false);
+                }
+                if (data.datastores && data.datastores.length) {
+                    selectedDatastore = data.datastores[0].id;
+                }
+                await loadDatastores();
+            } catch (error) {
+                console.error(error);
+                setUploadStatus('❌ Upload error: ' + error.message, false);
+            }
+        }
+
+        function setUploadStatus(message, loading) {
+            if (!uploadStatus) return;
+            uploadStatus.textContent = message;
+            uploadStatus.className =
+                'mt-4 text-sm font-semibold ' +
+                (loading
+                    ? 'text-brand-600 dark:text-brand-300'
+                    : 'text-slate-600 dark:text-slate-300');
+        }
+
+        async function loadDatastores(refresh = false) {
+            if (!datastoreList) return;
+            const url = refresh ? '/api/datastores/?refresh=true' : '/api/datastores/';
+            const response = await fetch(url, { credentials: 'same-origin' });
+            if (!response.ok) {
+                datastoreList.innerHTML = '<p class="text-sm text-rose-500 dark:text-rose-300">Failed to load datastores.</p>';
+                return;
+            }
+            const data = await response.json();
+            const records = data.results || data;
+            const datastores = Array.isArray(records) ? records : [];
+            const availableIds = new Set(datastores.map((ds) => ds.id));
+            if (selectedDatastore && !availableIds.has(selectedDatastore)) {
+                selectedDatastore = null;
+            }
+            for (const id of Array.from(relatedSelections)) {
+                if (!availableIds.has(id)) {
+                    relatedSelections.delete(id);
+                }
+            }
+            renderDatastores(datastores);
+        }
+
+        function renderDatastores(datastores) {
+            if (!datastoreList) return;
+            if (!datastores.length) {
+                datastoreList.innerHTML =
+                    '<p class="rounded-2xl border border-dashed border-slate-300/80 bg-slate-50/60 p-6 text-center text-sm font-medium text-slate-500 dark:border-slate-700/60 dark:bg-slate-800/40 dark:text-slate-100">No datastores yet. Upload a SQLite database to get started.</p>';
+                if (datastoreList.parentElement && !datastoreList.parentElement.contains(listActionsWrapper)) {
+                    datastoreList.parentElement.appendChild(listActionsWrapper);
+                }
+                return;
+            }
+            datastoreList.innerHTML = '';
+            datastores.forEach((ds) => {
+                const item = document.createElement('div');
+                const isActive = selectedDatastore === ds.id;
+                item.className =
+                    'flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white/90 p-5 shadow-slate-200/40 transition duration-150 hover:border-brand-500/60 hover:shadow-lg dark:border-slate-700/90 dark:bg-slate-800/30 dark:hover:border-brand-500/50 dark:hover:shadow-surface ' +
+                    (isActive ? 'ring-2 ring-brand-500/70 shadow-elevated dark:ring-brand-400/60' : '');
+
+                const tableCount = ds.metadata?.table_count ?? (ds.tables ? ds.tables.length : null);
+                const totalRows = ds.metadata?.total_rows;
+                const fileSize = ds.file_size ? formatBytes(ds.file_size) : null;
+
+                // Use original_filename as the main display name
+                const displayName = ds.original_filename || ds.name;
+
+                item.innerHTML = `
+            <div class="flex flex-col gap-3">
+              <div class="flex items-start justify-between gap-4">
+                <div class="flex-1 min-w-0">
+                  <strong class="text-base font-semibold text-slate-900 dark:text-white block truncate" title="${displayName}">${displayName}</strong>
+                </div>
+                <div class="flex items-center gap-3 flex-shrink-0">
+                  <label class="inline-flex items-center gap-2 text-sm text-slate-600 dark:text-slate-100">
+                    <input type="radio" name="primary-datastore" value="${ds.id}" ${isActive ? 'checked' : ''} class="h-4 w-4 text-brand-600 focus:ring-brand-400" />
+                    Primary
+                  </label>
+                  <label class="inline-flex items-center gap-2 text-sm text-slate-600 dark:text-slate-100">
+                    <input type="checkbox" data-related value="${ds.id}" ${relatedSelections.has(ds.id) ? 'checked' : ''} class="h-4 w-4 rounded text-brand-600 focus:ring-brand-400" />
+                    Include
+                  </label>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                ${tableCount !== null ? metaPill('Tables', tableCount, 'M12 4v16m8-8H4') : ''}
+                ${typeof totalRows === 'number' ? metaPill('Rows', totalRows, 'M4 6h16M4 12h16M4 18h16') : ''}
+                ${fileSize ? metaPill('Size', fileSize, 'M6 2h9l5 5v15H6z') : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-sm">
+                <button type="button" data-view-datastore="${ds.id}" class="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 font-medium text-white transition hover:bg-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 dark:bg-brand-500 dark:hover:bg-brand-400">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                  View data
+                </button>
+                ${ds.download_url ? `<button type="button" data-download-url="${ds.download_url}" data-filename="${displayName}" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white transition hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 dark:bg-emerald-500 dark:hover:bg-emerald-400">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  Download
+                </button>` : ''}
+                <button type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 font-medium text-white transition hover:bg-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 dark:bg-rose-500 dark:hover:bg-rose-400" data-datastore="${ds.id}">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                  Delete
+                </button>
+              </div>
+            </div>
+          `;
+                const radio = item.querySelector('input[type="radio"]');
+                if (radio) {
+                    radio.addEventListener('change', () => {
+                        if (radio.checked) {
+                            selectedDatastore = radio.value;
+                            relatedSelections.delete(selectedDatastore);
+                            renderDatastores(datastores);
+                        }
+                    });
+                }
+                const checkbox = item.querySelector('input[data-related]');
+                if (checkbox) {
+                    checkbox.addEventListener('change', (event) => {
+                        if (event.target.checked) {
+                            if (event.target.value === selectedDatastore) {
+                                event.target.checked = false;
+                                return;
+                            }
+                            relatedSelections.add(event.target.value);
+                        } else {
+                            relatedSelections.delete(event.target.value);
+                        }
+                    });
+                }
+
+                // View data button handler
+                const viewButton = item.querySelector('button[data-view-datastore]');
+                if (viewButton) {
+                    viewButton.addEventListener('click', (event) => {
+                        event.stopPropagation();
+                        window.location.href = `/datastores/${ds.id}/`;
+                    });
+                }
+
+                // Download button handler
+                const downloadButton = item.querySelector('button[data-download-url]');
+                if (downloadButton) {
+                    downloadButton.addEventListener('click', (event) => {
+                        event.stopPropagation();
+                        const url = downloadButton.getAttribute('data-download-url');
+                        const filename = downloadButton.getAttribute('data-filename');
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = filename || 'datastore.sqlite';
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                    });
+                }
+
+                const deleteButton = item.querySelector('button[data-datastore]');
+                if (deleteButton) {
+                    deleteButton.addEventListener('click', async (event) => {
+                        event.stopPropagation();
+                        if (!confirm('Delete this datastore and its file?')) {
+                            return;
+                        }
+                        const token = ensureCSRFToken();
+                        try {
+                            const response = await fetch(`/api/datastores/${ds.id}/delete/`, {
+                                method: 'DELETE',
+                                headers: token ? { 'X-CSRFToken': token } : {},
+                                credentials: 'same-origin',
+                            });
+                            if (!response.ok) {
+                                const errorText = await response.text();
+                                throw new Error(errorText || 'Delete failed');
+                            }
+                            if (selectedDatastore === ds.id) {
+                                selectedDatastore = null;
+                            }
+                            relatedSelections.delete(ds.id);
+                            await loadDatastores();
+                        } catch (error) {
+                            alert(`Failed to delete datastore: ${error.message}`);
+                        }
+                    });
+                }
+                datastoreList.appendChild(item);
+            });
+            if (datastoreList.parentElement && !datastoreList.parentElement.contains(listActionsWrapper)) {
+                datastoreList.parentElement.appendChild(listActionsWrapper);
+            }
+        }
+
+        function metaPill(label, value, pathD) {
+            return `
+          <span class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-100/80 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-500 shadow-sm dark:border-slate-600 dark:bg-slate-700/60 dark:text-slate-100">
+            <svg viewBox="0 0 24 24" fill="none" class="h-4 w-4 text-brand-500 dark:text-brand-400" aria-hidden="true" role="img">
+              <path d="${pathD}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="font-bold text-slate-700 dark:text-white">${value}</span>
+            <span class="text-[10px] font-medium text-slate-400 dark:text-slate-300">${label}</span>
+          </span>
+        `;
+        }
+
+        function formatBytes(bytes) {
+            if (!bytes && bytes !== 0) return '';
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            if (bytes === 0) return '0 B';
+            const i = Math.floor(Math.log(bytes) / Math.log(1024));
+            const value = bytes / Math.pow(1024, i);
+            return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${sizes[i]}`;
+        }
+
+        clearSelectionsBtn.addEventListener('click', () => {
+            selectedDatastore = null;
+            relatedSelections.clear();
+            document.querySelectorAll('input[name="primary-datastore"]').forEach((input) => {
+                input.checked = false;
+            });
+            document.querySelectorAll('input[data-related]').forEach((checkbox) => {
+                checkbox.checked = false;
+            });
+            document.querySelectorAll('[data-datastore-item-active]').forEach((item) => item.removeAttribute('data-datastore-item-active'));
+            loadDatastores();
+        });
+
+        if (queryForm) {
+            queryForm.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                if (!selectedDatastore) {
+                    alert('Select a datastore first.');
+                    return;
+                }
+                const token = ensureCSRFToken();
+                const question = document.getElementById('question').value;
+                const relatedIds = Array.from(relatedSelections);
+
+                if (queryResult) {
+                    queryResult.innerHTML = '<p class="text-brand-500 dark:text-brand-300">Running query...</p>';
+                }
+
+                try {
+                    const response = await fetch(`/api/datastores/${selectedDatastore}/query/`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...(token ? { 'X-CSRFToken': token } : {}),
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ question, related_datastores: relatedIds }),
+                    });
+                    if (!response.ok) {
+                        const errorText = await response.text();
+                        throw new Error(errorText || 'Query failed');
+                    }
+                    const data = await response.json();
+                    renderQueryResult(data);
+                } catch (error) {
+                    if (queryResult) {
+                        queryResult.innerHTML = `<p class="text-rose-500 dark:text-rose-300">${error.message}</p>`;
+                    }
+                }
+            });
+        }
+
+        function renderQueryResult(data) {
+            if (!queryResult) return;
+            const plan = JSON.stringify(data.plan, null, 2);
+            const results = JSON.stringify(data.results, null, 2);
+            queryResult.innerHTML = `
+          <div>
+            <h3 class="text-base font-semibold text-slate-900 dark:text-white">Plan</h3>
+            <pre class="mt-2 max-h-72 overflow-x-auto overflow-y-auto rounded-2xl bg-slate-900/90 p-4 text-xs text-slate-200 shadow-inner dark:bg-slate-800 dark:text-slate-50">${plan}</pre>
+          </div>
+          <div>
+            <h3 class="text-base font-semibold text-slate-900 dark:text-white">Results</h3>
+            <pre class="mt-2 max-h-96 overflow-x-auto overflow-y-auto rounded-2xl bg-slate-900/90 p-4 text-xs text-slate-200 shadow-inner dark:bg-slate-800 dark:text-slate-50">${results}</pre>
+          </div>
+        `;
+        }
+
+        loadDatastores();
+
+        // Auto-refresh datastores when page gains focus (user returns from another tab/window)
+        let lastFocusTime = Date.now();
+        window.addEventListener('focus', () => {
+            const now = Date.now();
+            // Only refresh if more than 5 seconds have passed since last focus
+            if (now - lastFocusTime > 5000) {
+                loadDatastores(true);  // Pass true to refresh row counts from database
+            }
+            lastFocusTime = now;
+        });
+    </script>
+</body>
+
+</html>

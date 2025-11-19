@@ -4,6 +4,7 @@ import logging
 from pathlib import Path
 from typing import Optional
 
+from django.http import FileResponse
 from rest_framework import generics, status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
@@ -63,11 +64,44 @@ class DataStoreDetailView(generics.RetrieveAPIView):
 
 
 class DataStoreDeleteView(APIView):
+    """
+    Delete a datastore and all associated resources.
+    
+    The pre_delete signal (in signals.py) automatically handles:
+    - Physical database file deletion
+    - ChromaDB embedding collection cleanup
+    - Orphaned operation log removal
+    """
     def delete(self, request, *args, **kwargs):
         datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
-        datastore.db_file.delete(save=False)
-        datastore.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        
+        # Log the deletion request
+        datastore_name = datastore.name
+        datastore_id = str(datastore.id)
+        logger.info(f"Delete request received for DataStore: {datastore_name} (ID: {datastore_id})")
+        
+        try:
+            # The actual cleanup happens in the pre_delete signal
+            # We just need to call delete() and Django handles the rest
+            datastore.delete()
+            
+            logger.info(f"Successfully deleted DataStore: {datastore_name} (ID: {datastore_id})")
+            return Response(
+                {
+                    "message": f"DataStore '{datastore_name}' and all associated resources have been deleted.",
+                    "deleted_id": datastore_id
+                },
+                status=status.HTTP_200_OK
+            )
+        except Exception as exc:
+            logger.exception(f"Failed to delete DataStore: {datastore_name} (ID: {datastore_id})")
+            return Response(
+                {
+                    "error": "Failed to delete datastore",
+                    "detail": str(exc)
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 class DataStoreUploadView(APIView):
@@ -202,3 +236,23 @@ class DataStoreTableRowsView(APIView):
         if parsed < 0:
             return default
         return parsed
+
+
+class DataStoreDownloadView(APIView):
+    def get(self, request, *args, **kwargs):
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        try:
+            file_path = datastore.db_file.path
+            filename = datastore.original_filename
+            
+            response = FileResponse(
+                open(file_path, 'rb'),
+                content_type='application/octet-stream'
+            )
+            response['Content-Disposition'] = f'attachment; filename="{filename}"'
+            return response
+        except Exception as exc:
+            logger.exception("Download failed")
+            raise NotFound("File not found") from exc
+

@@ -9,6 +9,13 @@ class DataStore(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=255)
     original_filename = models.CharField(max_length=255)
+    file_type = models.CharField(max_length=10, default='sqlite', choices=[
+        ('sqlite', 'SQLite Database'),
+        ('csv', 'CSV File'),
+        ('json', 'JSON File'),
+        ('xml', 'XML File'),
+        ('sql', 'SQL File'),
+    ])
     db_file = models.FileField(upload_to="databases/")
     file_size = models.BigIntegerField()
     uploaded_at = models.DateTimeField(auto_now_add=True)

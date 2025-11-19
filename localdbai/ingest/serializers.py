@@ -26,6 +26,7 @@ class DataStoreSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "original_filename",
+            "file_type",
             "file_size",
             "uploaded_at",
             "metadata",
@@ -36,8 +37,8 @@ class DataStoreSerializer(serializers.ModelSerializer):
     def get_download_url(self, obj) -> str:
         request = self.context.get("request") if hasattr(self, "context") else None
         if request:
-            return request.build_absolute_uri(obj.db_file.url)
-        return obj.db_file.url
+            return request.build_absolute_uri(f'/api/datastores/{obj.id}/download/')
+        return f'/api/datastores/{obj.id}/download/'
 
 
 class UploadSerializer(serializers.Serializer):

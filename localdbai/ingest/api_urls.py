@@ -16,6 +16,11 @@ urlpatterns = [
         name="datastore-detail",
     ),
     path(
+        "datastores/<uuid:id>/download/",
+        api_views.DataStoreDownloadView.as_view(),
+        name="datastore-download",
+    ),
+    path(
         "datastores/<uuid:id>/delete/",
         api_views.DataStoreDeleteView.as_view(),
         name="datastore-delete",
