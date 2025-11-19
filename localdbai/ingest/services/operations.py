@@ -188,7 +188,7 @@ def ask_datastore(
         operation.llm_plan = plan
         
         # Validate that referenced tables exist before execution
-        _validate_plan_tables(datastore, plan, related_ids)
+        # _validate_plan_tables(datastore, plan, related_ids)  # Disabled for cross-database ops
         
         results = _execute_plan(datastore, plan, related_ids)
         operation.response_payload = results
@@ -277,6 +277,8 @@ def _build_context(
         datastore.embedding_collection, question, top_k=5
     )
     related_metadata = []
+    related_datastores = []  # For ATTACH DATABASE
+    
     for datastore_id in related_ids:
         try:
             related = DataStore.objects.get(id=datastore_id)
@@ -284,15 +286,25 @@ def _build_context(
                 "datastore": str(related.id),
                 "metadata": related.metadata,
             })
+            # Add database info for ATTACH DATABASE
+            related_datastores.append({
+                "id": str(related.id),
+                "name": related.name,
+                "db_path": related.db_file.path,
+                "tables": [t.get("table_name") for t in related.metadata.get("tables", [])],
+            })
         except DataStore.DoesNotExist:
             continue
 
     return {
         "question": question,
         "datastore": str(datastore.id),
+        "datastore_name": datastore.name,
+        "datastore_path": datastore.db_file.path,
         "metadata": datastore.metadata,
         "top_matches": top_matches,
         "related": related_metadata,
+        "related_datastores": related_datastores,  # For ATTACH DATABASE
     }
 
 

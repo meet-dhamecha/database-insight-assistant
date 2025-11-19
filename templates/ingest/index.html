@@ -165,20 +165,7 @@
                         .xml,
                         .sql</p>
                     <input id="file-input" type="file" accept=".db,.sqlite,.sqlite3,.csv,.json,.xml,.sql" multiple
-                        hidden />              
-                        </div>
-                <!-- Progress Bar -->
-                <div id="upload-progress-container" class="mt-4 hidden">
-                    <div class="rounded-2xl border border-slate-200 bg-white/90 p-4 shadow-lg dark:border-slate-700 dark:bg-slate-800/90">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">Uploading...</span>
-                            <span id="upload-percentage" class="text-sm font-bold text-brand-600 dark:text-brand-400">0%</span>
-                        </div>
-                        <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden dark:bg-slate-700">
-                            <div id="upload-progress-bar" class="h-full bg-gradient-to-r from-brand-600 to-brand-500 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
-                        </div>
-                        <p id="upload-file-info" class="mt-2 text-xs text-slate-500 dark:text-slate-400"></p>
-                    </div>
+                        hidden />
                 </div>
                 <div id="upload-status" class="mt-4 text-sm text-slate-500 dark:text-slate-300" aria-live="polite">
                 </div>
@@ -308,7 +295,7 @@
         clearSelectionsBtn.type = 'button';
         clearSelectionsBtn.textContent = 'Clear selections';
         clearSelectionsBtn.className =
-            'inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-slate-200 to-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 shadow-md transition-all hover:from-slate-300 hover:to-slate-400 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 dark:from-slate-700 dark:to-slate-600 dark:text-slate-100 dark:hover:from-slate-600 dark:hover:to-slate-500';
+          'inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-slate-200 to-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 shadow-md transition-all hover:from-slate-300 hover:to-slate-400 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 dark:from-slate-700 dark:to-slate-600 dark:text-slate-100 dark:hover:from-slate-600 dark:hover:to-slate-500';
 
         const listActionsWrapper = document.createElement('div');
         listActionsWrapper.className = 'mt-6 flex flex-wrap gap-3';
@@ -336,43 +323,106 @@
             fileInput.addEventListener('change', (event) => handleFiles(event.target.files));
         }
 
-        async function handleFiles(fileList) {
-            if (!fileList || !fileList.length) return;
-            const formData = new FormData();
-            for (const file of fileList) {
-                formData.append('files', file);
-            }
-            setUploadStatus('Uploading...', true);
-            try {
-                const token = ensureCSRFToken();
-                const response = await fetch('/api/datastores/upload/', {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: token ? { 'X-CSRFToken': token } : {},
-                    body: formData,
-                });
-                if (!response.ok) {
-                    const errorText = await response.text();
-                    throw new Error(errorText || 'Upload failed');
-                }
-                const data = await response.json();
-                if (data.errors && data.errors.length) {
-                    const messages = data.errors
-                        .map((item) => `${item.filename || 'file'}: ${item.error}`)
-                        .join('; ');
-                    setUploadStatus('Upload completed with warnings: ' + messages, false);
-                } else {
-                    setUploadStatus('✅ Upload successful', false);
-                }
-                if (data.datastores && data.datastores.length) {
-                    selectedDatastore = data.datastores[0].id;
-                }
-                await loadDatastores();
-            } catch (error) {
-                console.error(error);
-                setUploadStatus('❌ Upload error: ' + error.message, false);
-            }
+        function handleFiles(fileList) {
+  if (!fileList || !fileList.length) return;
+  
+  const formData = new FormData();
+  let totalSize = 0;
+  
+  for (const file of fileList) {
+    formData.append('files', file);
+    totalSize += file.size;
+  }
+  
+  const progressContainer = document.getElementById('upload-progress-container');
+  const progressBar = document.getElementById('upload-progress-bar');
+  const progressPercentage = document.getElementById('upload-percentage');
+  const fileInfo = document.getElementById('upload-file-info');
+  
+  if (progressContainer) {
+    progressContainer.classList.remove('hidden');
+    if (progressBar) progressBar.style.width = '0%';
+    if (progressPercentage) progressPercentage.textContent = '0%';
+  }
+  
+  const fileCount = fileList.length;
+  const sizeText = formatBytes(totalSize);
+  if (fileInfo) {
+    fileInfo.textContent = `Uploading ${fileCount} file(s) - ${sizeText}`;
+  }
+  
+  setUploadStatus('Preparing upload...', true);
+  
+  const xhr = new XMLHttpRequest();
+  
+  xhr.upload.addEventListener('progress', (event) => {
+    if (event.lengthComputable) {
+      const percentComplete = (event.loaded / event.total) * 100;
+      if (progressBar) progressBar.style.width = `${percentComplete}%`;
+      if (progressPercentage) progressPercentage.textContent = `${Math.round(percentComplete)}%`;
+      
+      if (percentComplete < 100) {
+        setUploadStatus(`Uploading... ${Math.round(percentComplete)}%`, true);
+      } else {
+        setUploadStatus('Processing files...', true);
+      }
+    }
+  });
+  
+  xhr.addEventListener('load', async () => {
+    if (xhr.status >= 200 && xhr.status < 300) {
+      try {
+        const data = JSON.parse(xhr.responseText);
+        
+        if (progressBar) progressBar.style.width = '100%';
+        if (progressPercentage) progressPercentage.textContent = '100%';
+        
+        if (data.errors && data.errors.length) {
+          const messages = data.errors
+            .map((item) => `${item.filename || 'file'}: ${item.error}`)
+            .join('; ');
+          setUploadStatus('⚠️ Upload completed with warnings: ' + messages, false);
+        } else {
+          setUploadStatus('✅ Upload successful!', false);
         }
+        
+        if (data.datastores && data.datastores.length) {
+          selectedDatastore = data.datastores[0].id;
+        }
+        
+        await loadDatastores();
+        
+        setTimeout(() => {
+          if (progressContainer) progressContainer.classList.add('hidden');
+        }, 2000);
+        
+      } catch (error) {
+        console.error('Parse error:', error);
+        setUploadStatus('❌ Upload error: Invalid response', false);
+        if (progressContainer) progressContainer.classList.add('hidden');
+      }
+    } else {
+      setUploadStatus(`❌ Upload failed: ${xhr.statusText}`, false);
+      if (progressContainer) progressContainer.classList.add('hidden');
+    }
+  });
+  
+  xhr.addEventListener('error', () => {
+    console.error('Upload error');
+    setUploadStatus('❌ Upload error: Network failure', false);
+    if (progressContainer) progressContainer.classList.add('hidden');
+  });
+  
+  xhr.addEventListener('abort', () => {
+    setUploadStatus('Upload cancelled', false);
+    if (progressContainer) progressContainer.classList.add('hidden');
+  });
+  
+  const token = ensureCSRFToken();
+  xhr.open('POST', '/api/datastores/upload/');
+  xhr.setRequestHeader('X-CSRFToken', token);
+  xhr.send(formData);
+}
 
         function setUploadStatus(message, loading) {
             if (!uploadStatus) return;

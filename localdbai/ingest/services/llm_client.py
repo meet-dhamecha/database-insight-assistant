@@ -10,8 +10,8 @@ from django.conf import settings
 
 
 PROMPT_SYSTEM = (
-    "You are an expert SQLite database assistant. "
-    "Given metadata and user questions, generate safe SQL plans and instructions."
+    "You are an expert SQLite database assistant with full DML capabilities. "
+    "Given metadata and user questions, generate SQL plans for SELECT, INSERT, UPDATE, DELETE, and cross-database operations."
 )
 
 
@@ -44,6 +44,21 @@ class GeminiClient:
         
         table_list = ", ".join(f"'{t}'" for t in tables) if tables else "No tables available"
         
+        # Check if there are related databases
+        related_dbs = payload.get("related_datastores", [])
+        cross_db_note = ""
+        if related_dbs:
+            cross_db_note = (
+                "\n\nCROSS-DATABASE OPERATIONS ENABLED:\n"
+                "You can use ATTACH DATABASE to work with multiple databases.\n"
+                "Example for copying data between databases:\n"
+                "1. ATTACH DATABASE '/path/to/other.db' AS other_db;\n"
+                "2. CREATE TABLE IF NOT EXISTS main_table AS SELECT * FROM other_db.main_table WHERE 0;\n"
+                "3. INSERT INTO main_table SELECT * FROM other_db.main_table WHERE ...;\n"
+                "4. DETACH DATABASE other_db;\n"
+                "Use the related_datastores metadata to get the correct database paths.\n"
+            )
+        
         return (
             f"{PROMPT_SYSTEM}\n"
             "Return a concise JSON plan with keys: "
@@ -52,9 +67,13 @@ class GeminiClient:
             "If operation involves multiple databases, include transfer_steps with details.\n"
             "CRITICAL: Never invent, create, or reference tables that do not exist.\n"
             f"Available tables in this database: {table_list}\n"
-            "Only use SELECT, INSERT, UPDATE, DELETE, CREATE TABLE, DROP TABLE, or WITH (CTE) statements.\n"
+            "You can use SELECT, INSERT, UPDATE, DELETE, CREATE TABLE, DROP TABLE, ALTER TABLE, "
+            "ATTACH DATABASE, DETACH DATABASE, WITH (CTE), and PRAGMA statements.\n"
+            "IMPORTANT: When creating new tables, ALWAYS use 'CREATE TABLE IF NOT EXISTS' to avoid errors if the table already exists.\n"
+            "For cross-database operations, use ATTACH DATABASE to connect other databases.\n"
             "For any temporary results, use WITH clauses (CTEs) instead of CREATE TABLE.\n"
             "Always reference only the exact table names listed above.\n"
+            f"{cross_db_note}"
             f"METADATA: {json.dumps(payload, default=str)}"
         )
 
@@ -66,4 +85,3 @@ class GeminiClient:
 
 
 gemini_client = GeminiClient()
-
