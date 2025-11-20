@@ -12,6 +12,7 @@
     rel="stylesheet">
   <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -296,6 +297,129 @@
 
       </div>
     </section>
+
+<!-- Data Visualization Section -->
+<section id="visualization-section"
+    class="mt-8 rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl hover:shadow-glow transition-all dark:border-slate-700/50 hidden">
+    <div class="space-y-6">
+        <!-- Header -->
+        <div
+            class="flex items-center justify-between gap-4 border-b-2 border-slate-300/80 pb-4 dark:border-slate-700/80">
+            <div class="flex items-center gap-3">
+                <div
+                    class="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-cyan-600 shadow-md">
+                    <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                </div>
+                <h3 class="text-2xl font-bold text-slate-900 dark:text-slate-100">Data Visualization</h3>
+            </div>
+            <button id="close-viz-btn" type="button"
+                class="rounded-lg border-2 border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 shadow-sm transition-all hover:border-red-500 hover:bg-red-50 hover:text-red-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-red-500 dark:hover:bg-red-500/10 dark:hover:text-red-400">
+                ✕ Close
+            </button>
+        </div>
+
+        <!-- Controls -->
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <!-- Chart Type Selection -->
+            <div class="space-y-3">
+                <label class="text-sm font-bold text-slate-700 dark:text-slate-300">Chart Type</label>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" data-chart-type="bar"
+                        class="chart-type-btn active flex items-center justify-center gap-2 rounded-lg border-2 border-brand-500 bg-gradient-to-r from-brand-600 to-brand-500 px-4 py-3 font-semibold text-white shadow-md transition-all hover:from-brand-500 hover:to-brand-400 hover:shadow-glow">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                        </svg>
+                        Bar
+                    </button>
+                    <button type="button" data-chart-type="line"
+                        class="chart-type-btn flex items-center justify-center gap-2 rounded-lg border-2 border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50 hover:text-brand-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:bg-brand-500/10 dark:hover:text-brand-300">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+                        </svg>
+                        Line
+                    </button>
+                    <button type="button" data-chart-type="pie"
+                        class="chart-type-btn flex items-center justify-center gap-2 rounded-lg border-2 border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50 hover:text-brand-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:bg-brand-500/10 dark:hover:text-brand-300">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+                        </svg>
+                        Pie
+                    </button>
+                    <button type="button" data-chart-type="scatter"
+                        class="chart-type-btn flex items-center justify-center gap-2 rounded-lg border-2 border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50 hover:text-brand-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:bg-brand-500/10 dark:hover:text-brand-300">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                        </svg>
+                        Scatter
+                    </button>
+                </div>
+            </div>
+
+            <!-- Axis Selection -->
+            <div class="space-y-4">
+                <div class="space-y-2">
+                    <label for="x-axis-select" class="text-sm font-bold text-slate-700 dark:text-slate-300">X-Axis
+                        Column</label>
+                    <select id="x-axis-select"
+                        class="w-full cursor-pointer rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-md transition-all hover:border-brand-400 hover:shadow-glow focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-brand-500">
+                        <option value="">Select X-Axis...</option>
+                    </select>
+                </div>
+                <div id="y-axis-container" class="space-y-2">
+                    <label for="y-axis-select" class="text-sm font-bold text-slate-700 dark:text-slate-300">Y-Axis
+                        Column</label>
+                    <select id="y-axis-select"
+                        class="w-full cursor-pointer rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-md transition-all hover:border-brand-400 hover:shadow-glow focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-brand-500">
+                        <option value="">Select Y-Axis...</option>
+                    </select>
+
+                    
+                </div>
+
+                                <div class="space-y-2">
+                    <label for="record-limit-select" class="text-sm font-bold text-slate-700 dark:text-slate-300">Number of Records</label>
+                    <select id="record-limit-select"
+                        class="w-full cursor-pointer rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-md transition-all hover:border-brand-400 hover:shadow-glow focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-brand-500">
+                        <option value="50">50 records</option>
+                        <option value="100" selected>100 records</option>
+                        <option value="250">250 records</option>
+                        <option value="500">500 records</option>
+                        <option value="1000">1000 records</option>
+                        <option value="all">All records</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    
+        <!-- Generate Button -->
+        <div class="flex justify-center">
+            <button id="generate-chart-btn" type="button"
+                class="inline-flex items-center gap-3 rounded-lg bg-gradient-to-r from-brand-600 to-brand-500 px-8 py-4 text-lg font-bold text-white shadow-lg transition-all hover:from-brand-500 hover:to-brand-400 hover:shadow-glow hover:scale-105 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none dark:disabled:from-slate-700 dark:disabled:to-slate-600">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                Generate Chart
+            </button>
+        </div>
+
+        <!-- Chart Canvas -->
+        <div id="chart-container"
+            class="hidden rounded-2xl border-2 border-slate-300/80 bg-white/80 p-6 shadow-lg backdrop-blur-sm dark:border-slate-700/80 dark:bg-slate-900/80">
+            <canvas id="data-chart"></canvas>
+        </div>
+    </div>
+</section>
+
   </main>
 
   <script>
@@ -591,6 +715,9 @@
       summaryParts.push(`${columns.length} ${columns.length === 1 ? 'column' : 'columns'}`);
       summary.text(summaryParts.join(' · '));
       header.append(summary);
+      const vizButton = $('<button type="button" id="show-viz-btn" class="rounded-lg bg-gradient-to-r from-cyan-600 to-cyan-500 px-4 py-2 text-sm font-bold text-white shadow-md transition-all hover:from-cyan-500 hover:to-cyan-400 hover:shadow-glow">📊 Visualize Data</button>');
+      vizButton.on('click', showVisualization);
+      header.append(vizButton);
 
       const paginationControls = createPaginationControls();
       if (paginationControls) {
@@ -835,6 +962,194 @@
         }
       });
     }
+
+    // ========== VISUALIZATION FUNCTIONS ==========
+
+// Visualization State
+let currentChart = null;
+let selectedChartType = 'bar';
+
+// Show visualization section
+function showVisualization() {
+    const vizSection = document.getElementById('visualization-section');
+    if (!vizSection) return;
+
+    // Get current table data
+    const profile = tableProfiles.get(tableState.activeTable);
+    if (!profile || !profile.column_details) {
+        alert('No table data available for visualization');
+        return;
+    }
+
+    // Populate column selects
+    const columns = profile.column_details.map(col => col.name);
+    const xSelect = $('#x-axis-select');
+    const ySelect = $('#y-axis-select');
+
+    xSelect.empty().append('<option value="">Select X-Axis...</option>');
+    ySelect.empty().append('<option value="">Select Y-Axis...</option>');
+
+    columns.forEach(col => {
+        xSelect.append(`<option value="${col}">${col}</option>`);
+        ySelect.append(`<option value="${col}">${col}</option>`);
+    });
+
+    // Show section
+    vizSection.classList.remove('hidden');
+    vizSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Chart type selection
+$(document).on('click', '.chart-type-btn', function () {
+    $('.chart-type-btn').removeClass('active border-brand-500 bg-gradient-to-r from-brand-600 to-brand-500 text-white')
+        .addClass('border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300');
+
+    $(this).addClass('active border-brand-500 bg-gradient-to-r from-brand-600 to-brand-500 text-white')
+        .removeClass('border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300');
+
+    selectedChartType = $(this).data('chart-type');
+
+    // Hide Y-axis for pie charts
+    if (selectedChartType === 'pie') {
+        $('#y-axis-container').hide();
+    } else {
+        $('#y-axis-container').show();
+    }
+});
+
+// Close visualization
+$(document).on('click', '#close-viz-btn', function () {
+    $('#visualization-section').addClass('hidden');
+    if (currentChart) {
+        currentChart.destroy();
+        currentChart = null;
+    }
+    $('#chart-container').addClass('hidden');
+});
+
+// Generate chart
+$(document).on('click', '#generate-chart-btn', async function () {
+    const xAxis = $('#x-axis-select').val();
+    const yAxis = $('#y-axis-select').val();
+
+    if (!xAxis) {
+        alert('Please select X-Axis column');
+        return;
+    }
+
+    if (selectedChartType !== 'pie' && !yAxis) {
+        alert('Please select Y-Axis column');
+        return;
+    }
+
+    // Fetch table data
+    try {
+        const data = await $.ajax({
+            url: `/api/datastores/${tableState.datastoreId}/tables/${encodeURIComponent(tableState.activeTable)}/rows/`,
+            method: 'GET',
+            data: { limit: $('#record-limit-select').val() === 'all' ? 999999 : parseInt($('#record-limit-select').val()) },
+
+            dataType: 'json'
+        });
+
+        generateChart(data.rows, xAxis, yAxis);
+    } catch (error) {
+        console.error('Error fetching data:', error);
+        alert('Failed to fetch data for visualization');
+    }
+});
+
+// Generate chart function
+function generateChart(rows, xCol, yCol) {
+    if (currentChart) {
+        currentChart.destroy();
+    }
+
+    const canvas = document.getElementById('data-chart');
+    const ctx = canvas.getContext('2d');
+
+    // Prepare data
+    const labels = rows.map(row => String(row[xCol] || ''));
+    const values = selectedChartType === 'pie'
+        ? labels.reduce((acc, label) => {
+            acc[label] = (acc[label] || 0) + 1;
+            return acc;
+        }, {})
+        : rows.map(row => parseFloat(row[yCol]) || 0);
+
+    // Chart configuration
+    const isDark = document.documentElement.classList.contains('dark');
+    const textColor = isDark ? '#e2e8f0' : '#1e293b';
+    const gridColor = isDark ? 'rgba(226, 232, 240, 0.1)' : 'rgba(30, 41, 59, 0.1)';
+
+    const config = {
+        type: selectedChartType,
+        data: selectedChartType === 'pie' ? {
+            labels: Object.keys(values),
+            datasets: [{
+                data: Object.values(values),
+                backgroundColor: [
+                    'rgba(99, 102, 241, 0.8)',
+                    'rgba(139, 92, 246, 0.8)',
+                    'rgba(236, 72, 153, 0.8)',
+                    'rgba(251, 146, 60, 0.8)',
+                    'rgba(34, 197, 94, 0.8)',
+                    'rgba(14, 165, 233, 0.8)',
+                ],
+                borderColor: isDark ? '#1e293b' : '#ffffff',
+                borderWidth: 2
+            }]
+        } : {
+            labels: labels,
+            datasets: [{
+                label: yCol,
+                data: values,
+                backgroundColor: 'rgba(99, 102, 241, 0.6)',
+                borderColor: 'rgba(99, 102, 241, 1)',
+                borderWidth: 2,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    labels: {
+                        color: textColor,
+                        font: { size: 14, weight: 'bold' }
+                    }
+                },
+                title: {
+                    display: true,
+                    text: `${tableState.activeTable} - ${selectedChartType.toUpperCase()} Chart`,
+                    color: textColor,
+                    font: { size: 18, weight: 'bold' }
+                }
+            },
+            scales: selectedChartType !== 'pie' ? {
+                x: {
+                    ticks: { color: textColor },
+                    grid: { color: gridColor }
+                },
+                y: {
+                    ticks: { color: textColor },
+                    grid: { color: gridColor }
+                }
+            } : {}
+        }
+    };
+
+    currentChart = new Chart(ctx, config);
+    $('#chart-container').removeClass('hidden');
+
+    // Scroll to chart
+    setTimeout(() => {
+        document.getElementById('chart-container').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 100);
+}
+
+
   </script>
 </body>
 
