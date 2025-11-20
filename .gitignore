@@ -1,0 +1,4 @@
+/storage/chroma
+/media/databases/
+.env
+/localdbai/ingest/migrations/

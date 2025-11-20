@@ -105,9 +105,14 @@ def _index_datastore(datastore: DataStore, db_path: Path) -> None:
 
         collection_name = datastore.embedding_collection
         embedding_manager.delete_collection(collection_name)
+        
+        # Track which tables actually exist in the database
+        actual_table_names = set()
 
         for table in db_snapshot["tables"]:
             table_name = table["table_name"]
+            actual_table_names.add(table_name)
+            
             sample = _make_json_safe(sample_rows(conn, table_name, limit=3))
             profile, _created = TableProfile.objects.update_or_create(
                 datastore=datastore,
@@ -138,6 +143,16 @@ def _index_datastore(datastore: DataStore, db_path: Path) -> None:
     datastore.metadata = metadata
     datastore.save(update_fields=["metadata"])
     embedding_manager.upsert_entries(datastore.embedding_collection, table_entries)
+    
+    # CRITICAL: Clean up stale TableProfile records for tables that no longer exist
+    # This prevents the UI from showing non-existent tables
+    stale_profiles = TableProfile.objects.filter(datastore=datastore).exclude(
+        table_name__in=actual_table_names
+    )
+    stale_count = stale_profiles.count()
+    if stale_count > 0:
+        logger.info(f"Removing {stale_count} stale TableProfile records from datastore {datastore.id}")
+        stale_profiles.delete()
 
 
 def _format_table_summary(table_name: str, table: dict, sample: List[dict]) -> str:
@@ -191,6 +206,14 @@ def ask_datastore(
         # _validate_plan_tables(datastore, plan, related_ids)  # Disabled for cross-database ops
         
         results = _execute_plan(datastore, plan, related_ids)
+        
+        # CRITICAL: Reindex the datastore after executing SQL to keep Django models in sync
+        # This ensures the UI reflects any schema or data changes (INSERT, UPDATE, DELETE, DROP TABLE, CREATE TABLE, etc.)
+        sql_statements = plan.get("sql")
+        if sql_statements:
+            logger.info(f"Reindexing datastore {datastore.id} after SQL execution to sync Django models")
+            _index_datastore(datastore, Path(datastore.db_file.path))
+        
         operation.response_payload = results
         operation.status = OperationLog.STATUS_SUCCESS
         operation.save(update_fields=["llm_plan", "response_payload", "status"])
@@ -383,15 +406,31 @@ def _execute_transfer_step(
     target_table = step.get("target_table")
     filter_sql = step.get("filter_sql")
 
+    logger.info(
+        f"Transfer step: source_id={source_id}, target_id={target_id}, "
+        f"source_table={source_table}, target_table={target_table}, "
+        f"primary_id={primary.id}, step_keys={list(step.keys())}"
+    )
+
     source = related_map.get(source_id) if source_id != str(primary.id) else primary
     target = related_map.get(target_id) if target_id != str(primary.id) else primary
 
     if not source or not target:
-        raise ValueError("Invalid datastore specified for transfer")
+        raise ValueError(
+            f"Invalid datastore specified for transfer. "
+            f"source_id={source_id}, target_id={target_id}, "
+            f"available_related={list(related_map.keys())}"
+        )
 
     transferred = _copy_rows_between_datastores(
         source, target, source_table, target_table, filter_sql
     )
+    
+    # Reindex the target datastore to update Django models and metadata
+    if transferred > 0:
+        logger.info(f"Reindexing target datastore {target.id} after transferring {transferred} rows")
+        _index_datastore(target, Path(target.db_file.path))
+    
     return {
         "source": str(source.id),
         "target": str(target.id),
@@ -406,24 +445,61 @@ def _copy_rows_between_datastores(
     target_table: str,
     filter_sql: str | None,
 ) -> int:
-    query = f"SELECT * FROM '{source_table}'"
-    if filter_sql:
-        query += f" WHERE {filter_sql}"
-
+    """Copy rows from source table to target table, creating the target table if needed."""
+    
+    # Step 1: Get the source table schema
     with sqlite_connection(Path(source.db_file.path)) as source_conn:
+        # Get the CREATE TABLE statement from source
+        schema_query = f"SELECT sql FROM sqlite_master WHERE type='table' AND name='{source_table}'"
+        schema_result = source_conn.execute(schema_query).fetchone()
+        
+        if not schema_result or not schema_result['sql']:
+            raise ValueError(f"Table '{source_table}' not found in source database")
+        
+        create_table_sql = schema_result['sql']
+        
+        # If target table has a different name, replace it in the CREATE statement
+        if target_table != source_table:
+            # Replace the table name in CREATE TABLE statement
+            import re
+            create_table_sql = re.sub(
+                rf'CREATE\s+TABLE\s+["\']?{re.escape(source_table)}["\']?',
+                f'CREATE TABLE IF NOT EXISTS "{target_table}"',
+                create_table_sql,
+                flags=re.IGNORECASE
+            )
+        else:
+            # Just add IF NOT EXISTS
+            create_table_sql = create_table_sql.replace('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS', 1)
+        
+        # Fetch the data
+        query = f"SELECT * FROM '{source_table}'"
+        if filter_sql:
+            query += f" WHERE {filter_sql}"
+        
         rows = source_conn.execute(query).fetchall()
         columns = list(rows[0].keys()) if rows else []
 
     if not rows:
+        logger.info(f"No rows to transfer from {source_table}")
         return 0
 
-    placeholders = ", ".join([":" + col for col in columns])
-    insert_sql = (
-        f"INSERT INTO '{target_table}' ({', '.join(columns)}) VALUES ({placeholders})"
-    )
-
+    # Step 2: Create the target table and insert rows
     with sqlite_connection(Path(target.db_file.path)) as target_conn:
+        # Create the table in target database
+        logger.info(f"Creating table '{target_table}' in target database with schema: {create_table_sql[:100]}...")
+        target_conn.execute(create_table_sql)
+        target_conn.commit()
+        
+        # Insert the rows
+        placeholders = ", ".join([":" + col for col in columns])
+        insert_sql = (
+            f"INSERT INTO '{target_table}' ({', '.join(columns)}) VALUES ({placeholders})"
+        )
+        
+        logger.info(f"Inserting {len(rows)} rows into '{target_table}'")
         target_conn.executemany(insert_sql, [dict(row) for row in rows])
         target_conn.commit()
+    
     return len(rows)
 
