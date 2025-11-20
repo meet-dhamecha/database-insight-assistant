@@ -54,10 +54,14 @@ class GeminiClient:
                 "Example for copying data between databases:\n"
                 "1. ATTACH DATABASE '/path/to/other.db' AS other_db;\n"
                 "2. CREATE TABLE IF NOT EXISTS main_table AS SELECT * FROM other_db.main_table WHERE 0;\n"
-                "3. INSERT INTO main_table SELECT * FROM other_db.main_table WHERE ...;\n"
-                "4. DETACH DATABASE other_db;\n"
+                "3. DELETE FROM main_table;  -- IMPORTANT: Clear existing data to avoid duplicates\n"
+                "4. INSERT INTO main_table SELECT * FROM other_db.main_table WHERE ...;\n"
+                "5. DETACH DATABASE other_db;\n"
+                "CRITICAL: When user says 'copy' or 'paste' a table, they mean REPLACE existing data, not append.\n"
+                "Always DELETE existing records before INSERT to prevent duplicates.\n"
                 "Use the related_datastores metadata to get the correct database paths.\n"
             )
+
         
         return (
             f"{PROMPT_SYSTEM}\n"

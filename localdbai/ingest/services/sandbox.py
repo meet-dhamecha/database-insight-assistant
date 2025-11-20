@@ -54,7 +54,8 @@ def execute_statements(
     
     # Use timeout and WAL mode for better concurrency
     # Increased timeout to 60s to handle heavy contention
-    conn = sqlite3.connect(db_path, timeout=60.0)
+    # Use isolation_level=None for autocommit mode to reduce lock duration
+    conn = sqlite3.connect(db_path, timeout=60.0, isolation_level=None)
     
     try:
         conn.row_factory = sqlite3.Row
@@ -67,6 +68,9 @@ def execute_statements(
         # Set busy timeout for handling locks (60 seconds)
         conn.execute("PRAGMA busy_timeout=60000")
         
+        # Track attached databases to enable WAL on them too
+        attached_dbs = []
+        
         cursor = conn.cursor()
         
         for index, sql in enumerate(statements):
@@ -76,6 +80,9 @@ def execute_statements(
             
             validate_sql(sql_clean)
             
+            # Check if this is an ATTACH DATABASE statement
+            is_attach = sql_clean.upper().startswith("ATTACH")
+            
             # Retry logic for locked database
             max_retries = 5  # Increased retries
             retry_delay = 1  # seconds
@@ -83,6 +90,23 @@ def execute_statements(
             for attempt in range(max_retries):
                 try:
                     cursor.execute(sql_clean)
+                    
+                    # If we just attached a database, enable WAL mode on it
+                    if is_attach:
+                        # Extract the alias name from ATTACH DATABASE 'path' AS alias
+                        import re
+                        match = re.search(r'AS\s+(\w+)', sql_clean, re.IGNORECASE)
+                        if match:
+                            db_alias = match.group(1)
+                            attached_dbs.append(db_alias)
+                            try:
+                                # Enable WAL mode on the attached database
+                                cursor.execute(f"PRAGMA {db_alias}.journal_mode=WAL")
+                                cursor.execute(f"PRAGMA {db_alias}.synchronous=NORMAL")
+                                logger.info(f"Enabled WAL mode on attached database: {db_alias}")
+                            except Exception as e:
+                                logger.warning(f"Could not enable WAL on {db_alias}: {e}")
+                    
                     break  # Success, exit retry loop
                 except sqlite3.OperationalError as e:
                     is_locked = "locked" in str(e).lower()
@@ -100,7 +124,7 @@ def execute_statements(
             else:
                 rows = []
         
-        conn.commit()  # Commit all changes
+        # Note: No explicit commit needed with isolation_level=None (autocommit mode)
         
         if fetch_last:
             results = rows

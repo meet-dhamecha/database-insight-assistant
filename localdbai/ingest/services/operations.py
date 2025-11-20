@@ -491,6 +491,12 @@ def _copy_rows_between_datastores(
         target_conn.execute(create_table_sql)
         target_conn.commit()
         
+        # IMPORTANT: Delete existing data to prevent duplicates
+        # When user says "copy" or "paste", they mean replace, not append
+        logger.info(f"Deleting existing data from '{target_table}' to prevent duplicates")
+        target_conn.execute(f"DELETE FROM '{target_table}'")
+        target_conn.commit()
+        
         # Insert the rows
         placeholders = ", ".join([":" + col for col in columns])
         insert_sql = (
