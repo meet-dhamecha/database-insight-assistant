@@ -42,6 +42,8 @@ class TableProfile(models.Model):
     column_details = models.JSONField(default=dict, blank=True)
     row_count = models.BigIntegerField(default=0)
     sample_rows = models.JSONField(default=list, blank=True)
+    quality_score = models.IntegerField(default=100)
+    quality_report = models.JSONField(default=dict, blank=True)
     embedding_reference = models.CharField(max_length=255, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -12,6 +12,8 @@ class TableProfileSerializer(serializers.ModelSerializer):
             "column_details",
             "row_count",
             "sample_rows",
+            "quality_score",
+            "quality_report",
             "updated_at",
         ]
 

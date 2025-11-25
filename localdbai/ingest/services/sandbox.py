@@ -10,19 +10,89 @@ from typing import List, Sequence
 logger = logging.getLogger(__name__)
 
 # Allow all DML operations including cross-database operations
+# ALLOWED_STATEMENTS = {
+#     "SELECT",
+#     "UPDATE",
+#     "INSERT",
+#     "DELETE",
+#     "CREATE TABLE",
+#     "DROP TABLE",
+#     "ALTER TABLE",
+#     "WITH",
+#     "ATTACH",  # Allow ATTACH DATABASE for cross-database operations
+#     "DETACH",  # Allow DETACH DATABASE
+#     "PRAGMA",  # Allow PRAGMA for database configuration
+# }
+
 ALLOWED_STATEMENTS = {
+    # Data Query Language (DQL)
     "SELECT",
-    "UPDATE",
+    "WITH",          # Common Table Expressions
+
+    # Data Manipulation Language (DML)
     "INSERT",
+    "UPDATE",
     "DELETE",
+    "MERGE",         # Standard SQL upsert/update command
+
+    # Data Definition Language (DDL)
+    "CREATE DATABASE",
+    "ALTER DATABASE",
+    "DROP DATABASE",    
+    "CREATE SCHEMA",
+    "ALTER SCHEMA",
+    "DROP SCHEMA",
     "CREATE TABLE",
-    "DROP TABLE",
     "ALTER TABLE",
-    "WITH",
-    "ATTACH",  # Allow ATTACH DATABASE for cross-database operations
-    "DETACH",  # Allow DETACH DATABASE
-    "PRAGMA",  # Allow PRAGMA for database configuration
+    "DROP TABLE",
+    "TRUNCATE TABLE", # Faster than DELETE, often considered DDL
+    "RENAME TABLE",   # Vendor specific (MySQL)
+    "CREATE VIEW",
+    "ALTER VIEW",
+    "DROP VIEW",
+    "CREATE INDEX",
+    "DROP INDEX",
+    "CREATE PROCEDURE",
+    "ALTER PROCEDURE",
+    "DROP PROCEDURE",
+    "CREATE FUNCTION",
+    "DROP FUNCTION",
+    "CREATE TRIGGER",
+    "DROP TRIGGER",
+    "COMMENT",        # Used to add comments to schema objects
+    "ANALYZE",        # PostgreSQL/SQLite for statistics
+    "VACUUM",         # PostgreSQL/SQLite for maintenance
+
+    # Transaction Control Language (TCL)
+    "BEGIN",
+    "BEGIN TRANSACTION",
+    "START TRANSACTION",
+    "COMMIT",
+    "ROLLBACK",
+    "SAVEPOINT",
+    "RELEASE SAVEPOINT",
+    "SET TRANSACTION",
+
+    # Data Control Language (DCL)
+    "GRANT",
+    "REVOKE",
+    "DENY",
+
+    # Session/Utility/Vendor-Specific Commands
+    "ATTACH",        # SQLite
+    "DETACH",        # SQLite
+    "PRAGMA",        # SQLite/PostgreSQL
+    "EXPLAIN",       # For query analysis
+    "DESCRIBE",      # Vendor specific (MySQL/Oracle 'DESC')
+    "SHOW",          # Vendor specific (MySQL/PostgreSQL)
+    "USE",           # Vendor specific (MySQL/SQL Server)
+    "SET",           # For session variables
+    "CALL",          # Execute a stored procedure
+    "BACKUP",        # Vendor specific (SQL Server)
+    "RESTORE",       # Vendor specific (SQL Server)
+    "KILL",          # Vendor specific (MySQL)
 }
+
 
 # Minimal restrictions - only block SQL comments
 PROHIBITED_PATTERNS = [

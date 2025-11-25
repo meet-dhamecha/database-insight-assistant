@@ -7,6 +7,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, List, Sequence
+import pandas as pd
+
 
 from django.conf import settings
 from django.db import transaction
@@ -21,8 +23,11 @@ from .sandbox import execute_statements
 from .sqlite_inspector import (
     describe_database,
     sample_rows,
+    sample_rows,
     sqlite_connection,
 )
+from .data_profiler import generate_profile, assess_quality
+
 
 
 logger = logging.getLogger(__name__)
@@ -114,6 +119,23 @@ def _index_datastore(datastore: DataStore, db_path: Path) -> None:
             actual_table_names.add(table_name)
             
             sample = _make_json_safe(sample_rows(conn, table_name, limit=3))
+            # Generate Data Profile & Quality Report
+            try:
+                df = pd.read_sql_query(f"SELECT * FROM '{table_name}'", conn)
+                stats = generate_profile(df)
+                quality = assess_quality(stats)
+                quality_score = quality["score"]
+                quality_report = {
+                    "stats": stats,
+                    "quality": quality
+                }
+                quality_summary = quality["summary"]
+            except Exception as e:
+                logger.error(f"Profiling failed for {table_name}: {e}")
+                quality_score = 0
+                quality_report = {"error": str(e)}
+                quality_summary = "Data profiling failed."
+
             profile, _created = TableProfile.objects.update_or_create(
                 datastore=datastore,
                 table_name=table_name,
@@ -122,10 +144,13 @@ def _index_datastore(datastore: DataStore, db_path: Path) -> None:
                     "column_details": _make_json_safe(table.get("columns", [])),
                     "row_count": table.get("row_count", 0),
                     "sample_rows": sample,
+                    "quality_score": quality_score,
+                    "quality_report": _make_json_safe(quality_report),
                 },
             )
 
-            summary_text = _format_table_summary(table_name, table, sample)
+            summary_text = _format_table_summary(table_name, table, sample, quality_summary)
+
             table_entries.append(
                 EmbeddingEntry(
                     id=f"{datastore.id}:{table_name}",
@@ -155,7 +180,8 @@ def _index_datastore(datastore: DataStore, db_path: Path) -> None:
         stale_profiles.delete()
 
 
-def _format_table_summary(table_name: str, table: dict, sample: List[dict]) -> str:
+def _format_table_summary(table_name: str, table: dict, sample: List[dict], quality_summary: str = "") -> str:
+
     columns = ", ".join(
         f"{col['name']} ({col['type']})" for col in table.get("columns", [])
     )
@@ -165,7 +191,10 @@ def _format_table_summary(table_name: str, table: dict, sample: List[dict]) -> s
     )
     if sample:
         summary += f" Sample rows: {sample}."
+    if quality_summary:
+        summary += f" Data Quality: {quality_summary}"
     return summary
+
 
 
 def _make_json_safe(value: Any) -> Any:

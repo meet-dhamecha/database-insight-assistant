@@ -298,127 +298,185 @@
       </div>
     </section>
 
-<!-- Data Visualization Section -->
-<section id="visualization-section"
-    class="mt-8 rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl hover:shadow-glow transition-all dark:border-slate-700/50 hidden">
-    <div class="space-y-6">
+    <!-- Data Visualization Section -->
+    <section id="visualization-section"
+      class="mt-8 rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl hover:shadow-glow transition-all dark:border-slate-700/50 hidden">
+      <div class="space-y-6">
         <!-- Header -->
         <div
-            class="flex items-center justify-between gap-4 border-b-2 border-slate-300/80 pb-4 dark:border-slate-700/80">
-            <div class="flex items-center gap-3">
-                <div
-                    class="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-cyan-600 shadow-md">
-                    <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                    </svg>
-                </div>
-                <h3 class="text-2xl font-bold text-slate-900 dark:text-slate-100">Data Visualization</h3>
+          class="flex items-center justify-between gap-4 border-b-2 border-slate-300/80 pb-4 dark:border-slate-700/80">
+          <div class="flex items-center gap-3">
+            <div
+              class="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-cyan-600 shadow-md">
+              <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
             </div>
-            <button id="close-viz-btn" type="button"
-                class="rounded-lg border-2 border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 shadow-sm transition-all hover:border-red-500 hover:bg-red-50 hover:text-red-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-red-500 dark:hover:bg-red-500/10 dark:hover:text-red-400">
-                ✕ Close
-            </button>
+            <h3 class="text-2xl font-bold text-slate-900 dark:text-slate-100">Data Visualization</h3>
+          </div>
+          <button id="close-viz-btn" type="button"
+            class="rounded-lg border-2 border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 shadow-sm transition-all hover:border-red-500 hover:bg-red-50 hover:text-red-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-red-500 dark:hover:bg-red-500/10 dark:hover:text-red-400">
+            ✕ Close
+          </button>
         </div>
 
         <!-- Controls -->
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <!-- Chart Type Selection -->
-            <div class="space-y-3">
-                <label class="text-sm font-bold text-slate-700 dark:text-slate-300">Chart Type</label>
-                <div class="grid grid-cols-2 gap-3">
-                    <button type="button" data-chart-type="bar"
-                        class="chart-type-btn active flex items-center justify-center gap-2 rounded-lg border-2 border-brand-500 bg-gradient-to-r from-brand-600 to-brand-500 px-4 py-3 font-semibold text-white shadow-md transition-all hover:from-brand-500 hover:to-brand-400 hover:shadow-glow">
-                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                        </svg>
-                        Bar
-                    </button>
-                    <button type="button" data-chart-type="line"
-                        class="chart-type-btn flex items-center justify-center gap-2 rounded-lg border-2 border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50 hover:text-brand-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:bg-brand-500/10 dark:hover:text-brand-300">
-                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
-                        </svg>
-                        Line
-                    </button>
-                    <button type="button" data-chart-type="pie"
-                        class="chart-type-btn flex items-center justify-center gap-2 rounded-lg border-2 border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50 hover:text-brand-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:bg-brand-500/10 dark:hover:text-brand-300">
-                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
-                        </svg>
-                        Pie
-                    </button>
-                    <button type="button" data-chart-type="scatter"
-                        class="chart-type-btn flex items-center justify-center gap-2 rounded-lg border-2 border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50 hover:text-brand-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:bg-brand-500/10 dark:hover:text-brand-300">
-                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
-                        </svg>
-                        Scatter
-                    </button>
-                </div>
+          <!-- Chart Type Selection -->
+          <div class="space-y-3">
+            <label class="text-sm font-bold text-slate-700 dark:text-slate-300">Chart Type</label>
+            <div class="grid grid-cols-2 gap-3">
+              <button type="button" data-chart-type="bar"
+                class="chart-type-btn active flex items-center justify-center gap-2 rounded-lg border-2 border-brand-500 bg-gradient-to-r from-brand-600 to-brand-500 px-4 py-3 font-semibold text-white shadow-md transition-all hover:from-brand-500 hover:to-brand-400 hover:shadow-glow">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+                Bar
+              </button>
+              <button type="button" data-chart-type="line"
+                class="chart-type-btn flex items-center justify-center gap-2 rounded-lg border-2 border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50 hover:text-brand-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:bg-brand-500/10 dark:hover:text-brand-300">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+                </svg>
+                Line
+              </button>
+              <button type="button" data-chart-type="pie"
+                class="chart-type-btn flex items-center justify-center gap-2 rounded-lg border-2 border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50 hover:text-brand-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:bg-brand-500/10 dark:hover:text-brand-300">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+                </svg>
+                Pie
+              </button>
+              <button type="button" data-chart-type="scatter"
+                class="chart-type-btn flex items-center justify-center gap-2 rounded-lg border-2 border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50 hover:text-brand-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-brand-500 dark:hover:bg-brand-500/10 dark:hover:text-brand-300">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                </svg>
+                Scatter
+              </button>
+            </div>
+          </div>
+
+          <!-- Axis Selection -->
+          <div class="space-y-4">
+            <div class="space-y-2">
+              <label for="x-axis-select" class="text-sm font-bold text-slate-700 dark:text-slate-300">X-Axis
+                Column</label>
+              <select id="x-axis-select"
+                class="w-full cursor-pointer rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-md transition-all hover:border-brand-400 hover:shadow-glow focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-brand-500">
+                <option value="">Select X-Axis...</option>
+              </select>
+            </div>
+            <div id="y-axis-container" class="space-y-2">
+              <label for="y-axis-select" class="text-sm font-bold text-slate-700 dark:text-slate-300">Y-Axis
+                Column</label>
+              <select id="y-axis-select"
+                class="w-full cursor-pointer rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-md transition-all hover:border-brand-400 hover:shadow-glow focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-brand-500">
+                <option value="">Select Y-Axis...</option>
+              </select>
+
+
             </div>
 
-            <!-- Axis Selection -->
-            <div class="space-y-4">
-                <div class="space-y-2">
-                    <label for="x-axis-select" class="text-sm font-bold text-slate-700 dark:text-slate-300">X-Axis
-                        Column</label>
-                    <select id="x-axis-select"
-                        class="w-full cursor-pointer rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-md transition-all hover:border-brand-400 hover:shadow-glow focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-brand-500">
-                        <option value="">Select X-Axis...</option>
-                    </select>
-                </div>
-                <div id="y-axis-container" class="space-y-2">
-                    <label for="y-axis-select" class="text-sm font-bold text-slate-700 dark:text-slate-300">Y-Axis
-                        Column</label>
-                    <select id="y-axis-select"
-                        class="w-full cursor-pointer rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-md transition-all hover:border-brand-400 hover:shadow-glow focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-brand-500">
-                        <option value="">Select Y-Axis...</option>
-                    </select>
-
-                    
-                </div>
-
-                                <div class="space-y-2">
-                    <label for="record-limit-select" class="text-sm font-bold text-slate-700 dark:text-slate-300">Number of Records</label>
-                    <select id="record-limit-select"
-                        class="w-full cursor-pointer rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-md transition-all hover:border-brand-400 hover:shadow-glow focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-brand-500">
-                        <option value="50">50 records</option>
-                        <option value="100" selected>100 records</option>
-                        <option value="250">250 records</option>
-                        <option value="500">500 records</option>
-                        <option value="1000">1000 records</option>
-                        <option value="all">All records</option>
-                    </select>
-                </div>
+            <div class="space-y-2">
+              <label for="record-limit-select" class="text-sm font-bold text-slate-700 dark:text-slate-300">Number of
+                Records</label>
+              <select id="record-limit-select"
+                class="w-full cursor-pointer rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-md transition-all hover:border-brand-400 hover:shadow-glow focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-brand-500">
+                <option value="50">50 records</option>
+                <option value="100" selected>100 records</option>
+                <option value="250">250 records</option>
+                <option value="500">500 records</option>
+                <option value="1000">1000 records</option>
+                <option value="all">All records</option>
+              </select>
             </div>
+          </div>
         </div>
-    
+
         <!-- Generate Button -->
         <div class="flex justify-center">
-            <button id="generate-chart-btn" type="button"
-                class="inline-flex items-center gap-3 rounded-lg bg-gradient-to-r from-brand-600 to-brand-500 px-8 py-4 text-lg font-bold text-white shadow-lg transition-all hover:from-brand-500 hover:to-brand-400 hover:shadow-glow hover:scale-105 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none dark:disabled:from-slate-700 dark:disabled:to-slate-600">
-                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-                Generate Chart
-            </button>
+          <button id="generate-chart-btn" type="button"
+            class="inline-flex items-center gap-3 rounded-lg bg-gradient-to-r from-brand-600 to-brand-500 px-8 py-4 text-lg font-bold text-white shadow-lg transition-all hover:from-brand-500 hover:to-brand-400 hover:shadow-glow hover:scale-105 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none dark:disabled:from-slate-700 dark:disabled:to-slate-600">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            Generate Chart
+          </button>
         </div>
 
         <!-- Chart Canvas -->
         <div id="chart-container"
-            class="hidden rounded-2xl border-2 border-slate-300/80 bg-white/80 p-6 shadow-lg backdrop-blur-sm dark:border-slate-700/80 dark:bg-slate-900/80">
-            <canvas id="data-chart"></canvas>
+          class="hidden rounded-2xl border-2 border-slate-300/80 bg-white/80 p-6 shadow-lg backdrop-blur-sm dark:border-slate-700/80 dark:bg-slate-900/80">
+          <canvas id="data-chart"></canvas>
         </div>
-    </div>
-</section>
+      </div>
+    </section>
+
+
+    <!-- Data Health Section -->
+    <section id="health-section"
+      class="mt-8 rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl hover:shadow-glow transition-all dark:border-slate-700/50 hidden">
+      <div class="space-y-6">
+        <div
+          class="flex items-center justify-between gap-4 border-b-2 border-slate-300/80 pb-4 dark:border-slate-700/80">
+          <div class="flex items-center gap-3">
+            <div
+              class="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-rose-400 to-rose-600 shadow-md">
+              <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <h3 class="text-2xl font-bold text-slate-900 dark:text-slate-100">Data Health Report</h3>
+          </div>
+          <button id="close-health-btn" type="button"
+            class="rounded-lg border-2 border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 shadow-sm transition-all hover:border-red-500 hover:bg-red-50 hover:text-red-600 hover:shadow-md dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-red-500 dark:hover:bg-red-500/10 dark:hover:text-red-400">
+            ✕ Close
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <div
+            class="rounded-2xl bg-white/50 p-6 shadow-sm dark:bg-slate-800/50 flex flex-col items-center justify-center text-center">
+            <div class="relative flex items-center justify-center">
+              <svg class="h-32 w-32 transform -rotate-90">
+                <circle cx="64" cy="64" r="56" stroke="currentColor" stroke-width="12" fill="transparent"
+                  class="text-slate-200 dark:text-slate-700" />
+                <circle id="health-score-circle" cx="64" cy="64" r="56" stroke="currentColor" stroke-width="12"
+                  fill="transparent" stroke-dasharray="351.86" stroke-dashoffset="351.86"
+                  class="text-emerald-500 transition-all duration-1000 ease-out" />
+              </svg>
+              <div class="absolute inset-0 flex items-center justify-center flex-col">
+                <span id="health-score-value" class="text-4xl font-bold text-slate-900 dark:text-slate-100">0</span>
+                <span class="text-xs font-medium text-slate-500 uppercase">Score</span>
+              </div>
+            </div>
+            <h4 class="mt-4 text-lg font-bold text-slate-800 dark:text-slate-200">Overall Quality</h4>
+            <p id="health-score-text" class="text-sm text-slate-500 dark:text-slate-400 mt-1">Calculating...</p>
+          </div>
+
+          <div class="lg:col-span-2 space-y-4">
+            <h4 class="text-lg font-bold text-slate-800 dark:text-slate-200">Identified Issues</h4>
+            <div id="health-issues-list" class="space-y-3 max-h-[300px] overflow-y-auto pr-2"></div>
+          </div>
+        </div>
+
+        <div class="mt-6">
+          <h4 class="text-lg font-bold text-slate-800 dark:text-slate-200 mb-4">Missing Values by Column</h4>
+          <div class="h-[300px] w-full">
+            <canvas id="missing-values-chart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
 
   </main>
 
@@ -715,6 +773,11 @@
       summaryParts.push(`${columns.length} ${columns.length === 1 ? 'column' : 'columns'}`);
       summary.text(summaryParts.join(' · '));
       header.append(summary);
+
+      // Data Health Button
+      const healthButton = $('<button type="button" id="show-health-btn" class="rounded-lg bg-gradient-to-r from-rose-600 to-rose-500 px-4 py-2 text-sm font-bold text-white shadow-md transition-all hover:from-rose-500 hover:to-rose-400 hover:shadow-glow">🏥 Data Health</button>');
+      healthButton.on('click', () => showHealthReport(tableName));
+      header.append(healthButton);
       const vizButton = $('<button type="button" id="show-viz-btn" class="rounded-lg bg-gradient-to-r from-cyan-600 to-cyan-500 px-4 py-2 text-sm font-bold text-white shadow-md transition-all hover:from-cyan-500 hover:to-cyan-400 hover:shadow-glow">📊 Visualize Data</button>');
       vizButton.on('click', showVisualization);
       header.append(vizButton);
@@ -965,190 +1028,328 @@
 
     // ========== VISUALIZATION FUNCTIONS ==========
 
-// Visualization State
-let currentChart = null;
-let selectedChartType = 'bar';
+    // Visualization State
+    let currentChart = null;
+    let selectedChartType = 'bar';
 
-// Show visualization section
-function showVisualization() {
-    const vizSection = document.getElementById('visualization-section');
-    if (!vizSection) return;
+    // Show visualization section
+    function showVisualization() {
+      const vizSection = document.getElementById('visualization-section');
+      if (!vizSection) return;
 
-    // Get current table data
-    const profile = tableProfiles.get(tableState.activeTable);
-    if (!profile || !profile.column_details) {
+      // Get current table data
+      const profile = tableProfiles.get(tableState.activeTable);
+      if (!profile || !profile.column_details) {
         alert('No table data available for visualization');
         return;
-    }
+      }
 
-    // Populate column selects
-    const columns = profile.column_details.map(col => col.name);
-    const xSelect = $('#x-axis-select');
-    const ySelect = $('#y-axis-select');
+      // Populate column selects
+      const columns = profile.column_details.map(col => col.name);
+      const xSelect = $('#x-axis-select');
+      const ySelect = $('#y-axis-select');
 
-    xSelect.empty().append('<option value="">Select X-Axis...</option>');
-    ySelect.empty().append('<option value="">Select Y-Axis...</option>');
+      xSelect.empty().append('<option value="">Select X-Axis...</option>');
+      ySelect.empty().append('<option value="">Select Y-Axis...</option>');
 
-    columns.forEach(col => {
+      columns.forEach(col => {
         xSelect.append(`<option value="${col}">${col}</option>`);
         ySelect.append(`<option value="${col}">${col}</option>`);
-    });
+      });
 
-    // Show section
-    vizSection.classList.remove('hidden');
-    vizSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
+      // Show section
+      vizSection.classList.remove('hidden');
+      vizSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
 
-// Chart type selection
-$(document).on('click', '.chart-type-btn', function () {
-    $('.chart-type-btn').removeClass('active border-brand-500 bg-gradient-to-r from-brand-600 to-brand-500 text-white')
+    // Chart type selection
+    $(document).on('click', '.chart-type-btn', function () {
+      $('.chart-type-btn').removeClass('active border-brand-500 bg-gradient-to-r from-brand-600 to-brand-500 text-white')
         .addClass('border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300');
 
-    $(this).addClass('active border-brand-500 bg-gradient-to-r from-brand-600 to-brand-500 text-white')
+      $(this).addClass('active border-brand-500 bg-gradient-to-r from-brand-600 to-brand-500 text-white')
         .removeClass('border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300');
 
-    selectedChartType = $(this).data('chart-type');
+      selectedChartType = $(this).data('chart-type');
 
-    // Hide Y-axis for pie charts
-    if (selectedChartType === 'pie') {
+      // Hide Y-axis for pie charts
+      if (selectedChartType === 'pie') {
         $('#y-axis-container').hide();
-    } else {
+      } else {
         $('#y-axis-container').show();
-    }
-});
+      }
+    });
 
-// Close visualization
-$(document).on('click', '#close-viz-btn', function () {
-    $('#visualization-section').addClass('hidden');
-    if (currentChart) {
+    // Close visualization
+    $(document).on('click', '#close-viz-btn', function () {
+      $('#visualization-section').addClass('hidden');
+      if (currentChart) {
         currentChart.destroy();
         currentChart = null;
-    }
-    $('#chart-container').addClass('hidden');
-});
+      }
+      $('#chart-container').addClass('hidden');
+    });
 
-// Generate chart
-$(document).on('click', '#generate-chart-btn', async function () {
-    const xAxis = $('#x-axis-select').val();
-    const yAxis = $('#y-axis-select').val();
+    // Generate chart
+    $(document).on('click', '#generate-chart-btn', async function () {
+      const xAxis = $('#x-axis-select').val();
+      const yAxis = $('#y-axis-select').val();
 
-    if (!xAxis) {
+      if (!xAxis) {
         alert('Please select X-Axis column');
         return;
-    }
+      }
 
-    if (selectedChartType !== 'pie' && !yAxis) {
+      if (selectedChartType !== 'pie' && !yAxis) {
         alert('Please select Y-Axis column');
         return;
-    }
+      }
 
-    // Fetch table data
-    try {
+      // Fetch table data
+      try {
         const data = await $.ajax({
-            url: `/api/datastores/${tableState.datastoreId}/tables/${encodeURIComponent(tableState.activeTable)}/rows/`,
-            method: 'GET',
-            data: { limit: $('#record-limit-select').val() === 'all' ? 999999 : parseInt($('#record-limit-select').val()) },
+          url: `/api/datastores/${tableState.datastoreId}/tables/${encodeURIComponent(tableState.activeTable)}/rows/`,
+          method: 'GET',
+          data: { limit: $('#record-limit-select').val() === 'all' ? 999999 : parseInt($('#record-limit-select').val()) },
 
-            dataType: 'json'
+          dataType: 'json'
         });
 
         generateChart(data.rows, xAxis, yAxis);
-    } catch (error) {
+      } catch (error) {
         console.error('Error fetching data:', error);
         alert('Failed to fetch data for visualization');
-    }
-});
+      }
+    });
 
-// Generate chart function
-function generateChart(rows, xCol, yCol) {
-    if (currentChart) {
+    // Generate chart function
+    function generateChart(rows, xCol, yCol) {
+      if (currentChart) {
         currentChart.destroy();
-    }
+      }
 
-    const canvas = document.getElementById('data-chart');
-    const ctx = canvas.getContext('2d');
+      const canvas = document.getElementById('data-chart');
+      const ctx = canvas.getContext('2d');
 
-    // Prepare data
-    const labels = rows.map(row => String(row[xCol] || ''));
-    const values = selectedChartType === 'pie'
+      // Prepare data
+      const labels = rows.map(row => String(row[xCol] || ''));
+      const values = selectedChartType === 'pie'
         ? labels.reduce((acc, label) => {
-            acc[label] = (acc[label] || 0) + 1;
-            return acc;
+          acc[label] = (acc[label] || 0) + 1;
+          return acc;
         }, {})
         : rows.map(row => parseFloat(row[yCol]) || 0);
 
-    // Chart configuration
-    const isDark = document.documentElement.classList.contains('dark');
-    const textColor = isDark ? '#e2e8f0' : '#1e293b';
-    const gridColor = isDark ? 'rgba(226, 232, 240, 0.1)' : 'rgba(30, 41, 59, 0.1)';
+      // Chart configuration
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#e2e8f0' : '#1e293b';
+      const gridColor = isDark ? 'rgba(226, 232, 240, 0.1)' : 'rgba(30, 41, 59, 0.1)';
 
-    const config = {
+      const config = {
         type: selectedChartType,
         data: selectedChartType === 'pie' ? {
-            labels: Object.keys(values),
-            datasets: [{
-                data: Object.values(values),
-                backgroundColor: [
-                    'rgba(99, 102, 241, 0.8)',
-                    'rgba(139, 92, 246, 0.8)',
-                    'rgba(236, 72, 153, 0.8)',
-                    'rgba(251, 146, 60, 0.8)',
-                    'rgba(34, 197, 94, 0.8)',
-                    'rgba(14, 165, 233, 0.8)',
-                ],
-                borderColor: isDark ? '#1e293b' : '#ffffff',
-                borderWidth: 2
-            }]
+          labels: Object.keys(values),
+          datasets: [{
+            data: Object.values(values),
+            backgroundColor: [
+              'rgba(99, 102, 241, 0.8)',
+              'rgba(139, 92, 246, 0.8)',
+              'rgba(236, 72, 153, 0.8)',
+              'rgba(251, 146, 60, 0.8)',
+              'rgba(34, 197, 94, 0.8)',
+              'rgba(14, 165, 233, 0.8)',
+            ],
+            borderColor: isDark ? '#1e293b' : '#ffffff',
+            borderWidth: 2
+          }]
         } : {
-            labels: labels,
-            datasets: [{
-                label: yCol,
-                data: values,
-                backgroundColor: 'rgba(99, 102, 241, 0.6)',
-                borderColor: 'rgba(99, 102, 241, 1)',
-                borderWidth: 2,
-                tension: 0.4
-            }]
+          labels: labels,
+          datasets: [{
+            label: yCol,
+            data: values,
+            backgroundColor: 'rgba(99, 102, 241, 0.6)',
+            borderColor: 'rgba(99, 102, 241, 1)',
+            borderWidth: 2,
+            tension: 0.4
+          }]
         },
         options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            plugins: {
-                legend: {
-                    labels: {
-                        color: textColor,
-                        font: { size: 14, weight: 'bold' }
-                    }
-                },
-                title: {
-                    display: true,
-                    text: `${tableState.activeTable} - ${selectedChartType.toUpperCase()} Chart`,
-                    color: textColor,
-                    font: { size: 18, weight: 'bold' }
-                }
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: {
+              labels: {
+                color: textColor,
+                font: { size: 14, weight: 'bold' }
+              }
             },
-            scales: selectedChartType !== 'pie' ? {
-                x: {
-                    ticks: { color: textColor },
-                    grid: { color: gridColor }
-                },
-                y: {
-                    ticks: { color: textColor },
-                    grid: { color: gridColor }
-                }
-            } : {}
+            title: {
+              display: true,
+              text: `${tableState.activeTable} - ${selectedChartType.toUpperCase()} Chart`,
+              color: textColor,
+              font: { size: 18, weight: 'bold' }
+            }
+          },
+          scales: selectedChartType !== 'pie' ? {
+            x: {
+              ticks: { color: textColor },
+              grid: { color: gridColor }
+            },
+            y: {
+              ticks: { color: textColor },
+              grid: { color: gridColor }
+            }
+          } : {}
         }
-    };
+      };
 
-    currentChart = new Chart(ctx, config);
-    $('#chart-container').removeClass('hidden');
+      currentChart = new Chart(ctx, config);
+      $('#chart-container').removeClass('hidden');
 
-    // Scroll to chart
-    setTimeout(() => {
+      // Scroll to chart
+      setTimeout(() => {
         document.getElementById('chart-container').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }, 100);
-}
+      }, 100);
+    }
 
+
+  
+    // ========== DATA HEALTH FUNCTIONS ==========
+
+    let healthChart = null;
+
+    function showHealthReport(tableName) {
+      const profile = tableProfiles.get(tableName);
+      if (!profile || !profile.quality_report) {
+        alert('No health report available for this table.');
+        return;
+      }
+
+      const report = profile.quality_report;
+      const score = profile.quality_score || 0;
+      const section = document.getElementById('health-section');
+
+      // Update Score
+      const circle = document.getElementById('health-score-circle');
+      const valueEl = document.getElementById('health-score-value');
+      const textEl = document.getElementById('health-score-text');
+
+      // Animate Score
+      const circumference = 2 * Math.PI * 56;
+      const offset = circumference - (score / 100) * circumference;
+
+      circle.style.strokeDashoffset = circumference; // Reset
+      setTimeout(() => {
+        circle.style.strokeDashoffset = offset;
+      }, 100);
+
+      // Color coding
+      if (score >= 90) {
+        circle.classList.remove('text-yellow-500', 'text-red-500');
+        circle.classList.add('text-emerald-500');
+        textEl.textContent = "Excellent data quality";
+      } else if (score >= 70) {
+        circle.classList.remove('text-emerald-500', 'text-red-500');
+        circle.classList.add('text-yellow-500');
+        textEl.textContent = "Good, but needs attention";
+      } else {
+        circle.classList.remove('text-emerald-500', 'text-yellow-500');
+        circle.classList.add('text-red-500');
+        textEl.textContent = "Poor data quality";
+      }
+
+      $({ val: 0 }).animate({ val: score }, {
+        duration: 1000,
+        step: function() {
+          valueEl.textContent = Math.floor(this.val);
+        }
+      });
+
+      // Populate Issues
+      const issuesList = $('#health-issues-list');
+      issuesList.empty();
+
+      const issues = report.quality?.issues || [];
+      if (issues.length === 0) {
+        issuesList.append(`
+          <div
+            class="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">
+            <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+            </svg>
+            <span class="font-medium">No major issues detected!</span>
+          </div>
+        `);
+      } else {
+        issues.forEach(issue => {
+          issuesList.append(`
+          <div
+            class="flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-800 dark:border-rose-800 dark:bg-rose-900/30 dark:text-rose-200">
+            <svg class="h-5 w-5 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span>${issue}</span>
+          </div>
+          `);
+        });
+      }
+
+      // Generate Missing Values Chart
+      if (healthChart) healthChart.destroy();
+
+      const colStats = report.stats?.columns_stats || {};
+      const labels = Object.keys(colStats);
+      const missingData = labels.map(col => colStats[col].missing_pct || 0);
+
+      const ctx = document.getElementById('missing-values-chart').getContext('2d');
+      const isDark = document.documentElement.classList.contains('dark');
+
+      healthChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Missing Values (%)',
+            data: missingData,
+            backgroundColor: 'rgba(244, 63, 94, 0.6)', // Rose-500
+            borderColor: 'rgba(244, 63, 94, 1)',
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (context) => `${context.raw}% Missing`
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 100,
+              grid: { color: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' },
+              ticks: { color: isDark ? '#cbd5e1' : '#475569' }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { color: isDark ? '#cbd5e1' : '#475569' }
+            }
+          }
+        }
+      });
+
+      section.classList.remove('hidden');
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    $(document).on('click', '#close-health-btn', function() {
+      $('#health-section').addClass('hidden');
+    });
 
   </script>
 </body>
