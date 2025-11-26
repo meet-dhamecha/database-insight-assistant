@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Power BI Features - Navigation</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+                            400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+                            800: '#3730a3', 900: '#312e81',
+                        },
+                    },
+                },
+            },
+        };
+    </script>
+    <style>
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .dark .glass-effect {
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .feature-card {
+            transition: all 0.3s ease;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 40px rgba(99, 102, 241, 0.3);
+        }
+    </style>
+</head>
+
+<body
+    class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 text-slate-900 antialiased dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 dark:text-slate-100">
+
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-80 h-80 bg-brand-400/20 rounded-full blur-3xl animate-pulse"></div>
+        <div class="absolute top-1/2 -left-40 w-96 h-96 bg-purple-400/20 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-40 right-1/3 w-80 h-80 bg-cyan-400/20 rounded-full blur-3xl"></div>
+    </div>
+
+    <header
+        class="relative border-b border-white/20 bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-900 text-white shadow-2xl backdrop-blur-xl">
+        <div class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-6 py-8 md:px-10">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <div
+                        class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 shadow-lg">
+                        <svg class="h-10 w-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1
+                            class="text-4xl font-bold tracking-tight bg-gradient-to-r from-white to-blue-200 bg-clip-text text-transparent">
+                            Power BI Features
+                        </h1>
+                        <p class="text-lg text-blue-200 mt-1">Advanced Analytics & Visualization Tools</p>
+                    </div>
+                </div>
+                <button id="theme-toggle"
+                    class="rounded-full border border-white/20 bg-white/10 px-6 py-3 text-sm font-semibold backdrop-blur-md hover:bg-white/20">
+                    <span class="text-lg">🌙</span> <span>Dark Mode</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="relative mx-auto w-full max-w-[1600px] px-6 py-12 md:px-10">
+
+        <!-- Hero Section -->
+        <div class="mb-12 text-center">
+            <h2 class="text-4xl font-bold text-slate-900 dark:text-slate-100 mb-4">
+                Explore Power BI-Inspired Features
+            </h2>
+            <p class="text-lg text-slate-600 dark:text-slate-400 max-w-3xl mx-auto">
+                Transform your data with professional-grade analytics tools. Create dashboards, build reports, and gain
+                insights with AI-powered features.
+            </p>
+        </div>
+
+        <!-- Feature Cards Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-12">
+
+            <!-- Card 1: Data Transformation -->
+            <a href="data_transformation.html"
+                class="feature-card rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl dark:border-slate-700/50 block">
+                <div
+                    class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-400 to-purple-600 shadow-lg mb-6">
+                    <svg class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </div>
+                <h3 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-3">Data Transformation</h3>
+                <p class="text-slate-600 dark:text-slate-400 mb-4">
+                    Apply transformations, clean data, and prepare it for analysis with our Power Query-like interface.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <span
+                        class="rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+                        Remove Duplicates
+                    </span>
+                    <span
+                        class="rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+                        Filter Rows
+                    </span>
+                    <span
+                        class="rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+                        Add Columns
+                    </span>
+                </div>
+            </a>
+
+            <!-- Card 2: Data Modeling -->
+            <a href="data_modeling.html"
+                class="feature-card rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl dark:border-slate-700/50 block">
+                <div
+                    class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 shadow-lg mb-6">
+                    <svg class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                    </svg>
+                </div>
+                <h3 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-3">Data Modeling</h3>
+                <p class="text-slate-600 dark:text-slate-400 mb-4">
+                    Visualize and manage table relationships with interactive ER diagrams and auto-detect foreign keys.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <span
+                        class="rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+                        Relationships
+                    </span>
+                    <span
+                        class="rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+                        ER Diagrams
+                    </span>
+                    <span
+                        class="rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+                        Auto-Detect
+                    </span>
+                </div>
+            </a>
+
+            <!-- Card 3: DAX Measures -->
+            <a href="dax_measures.html"
+                class="feature-card rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl dark:border-slate-700/50 block">
+                <div
+                    class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-lg mb-6">
+                    <svg class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <h3 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-3">DAX Measures</h3>
+                <p class="text-slate-600 dark:text-slate-400 mb-4">
+                    Create calculated fields and measures using AI or write your own SQL expressions with our code
+                    editor.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <span
+                        class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                        AI-Powered
+                    </span>
+                    <span
+                        class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                        SQL Editor
+                    </span>
+                    <span
+                        class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                        Templates
+                    </span>
+                </div>
+            </a>
+
+            <!-- Card 4: Dashboard Builder -->
+            <a href="dashboard_builder.html"
+                class="feature-card rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl dark:border-slate-700/50 block">
+                <div
+                    class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-cyan-600 shadow-lg mb-6">
+                    <svg class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z" />
+                    </svg>
+                </div>
+                <h3 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-3">Dashboard Builder</h3>
+                <p class="text-slate-600 dark:text-slate-400 mb-4">
+                    Create interactive dashboards with drag-and-drop widgets, KPI cards, charts, and real-time data.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <span
+                        class="rounded-full bg-cyan-100 px-3 py-1 text-xs font-semibold text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300">
+                        Drag & Drop
+                    </span>
+                    <span
+                        class="rounded-full bg-cyan-100 px-3 py-1 text-xs font-semibold text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300">
+                        KPI Cards
+                    </span>
+                    <span
+                        class="rounded-full bg-cyan-100 px-3 py-1 text-xs font-semibold text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300">
+                        Charts
+                    </span>
+                </div>
+            </a>
+
+            <!-- Card 5: Reports -->
+            <a href="reports.html"
+                class="feature-card rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl dark:border-slate-700/50 block">
+                <div
+                    class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 shadow-lg mb-6">
+                    <svg class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <h3 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-3">Reports</h3>
+                <p class="text-slate-600 dark:text-slate-400 mb-4">
+                    Export reports to PDF, Excel, or PowerPoint. Schedule automated reports and email delivery.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <span
+                        class="rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">
+                        PDF Export
+                    </span>
+                    <span
+                        class="rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">
+                        Scheduling
+                    </span>
+                    <span
+                        class="rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">
+                        Email
+                    </span>
+                </div>
+            </a>
+
+            <!-- Card 6: Back to Main App -->
+            <a href="/"
+                class="feature-card rounded-3xl border-2 border-brand-500 bg-gradient-to-br from-brand-50 to-indigo-50 p-8 shadow-2xl dark:from-brand-900/20 dark:to-indigo-900/20 block">
+                <div
+                    class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-400 to-slate-600 shadow-lg mb-6">
+                    <svg class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                    </svg>
+                </div>
+                <h3 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-3">Main Application</h3>
+                <p class="text-slate-600 dark:text-slate-400 mb-4">
+                    Return to the main Database Insight Assistant with data upload, natural language queries, and more.
+                </p>
+                <div class="flex items-center gap-2 text-brand-600 dark:text-brand-400 font-semibold">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                    Go to Home
+                </div>
+            </a>
+        </div>
+
+        <!-- Info Section -->
+        <div class="rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl dark:border-slate-700/50">
+            <div class="flex items-start gap-6">
+                <div
+                    class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-100 dark:bg-blue-900/30 flex-shrink-0">
+                    <svg class="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <div class="flex-1">
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-slate-100 mb-2">About These Features</h3>
+                    <p class="text-slate-600 dark:text-slate-400 mb-4">
+                        These are <strong>design-only prototypes</strong> showcasing Power BI-inspired features. They
+                        demonstrate the UI/UX with sample data but don't have backend functionality yet. Perfect for:
+                    </p>
+                    <ul class="space-y-2 text-slate-600 dark:text-slate-400">
+                        <li class="flex items-start gap-2">
+                            <svg class="h-5 w-5 text-emerald-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>Visualizing the future roadmap of your project</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <svg class="h-5 w-5 text-emerald-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>Presenting to stakeholders or potential users</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <svg class="h-5 w-5 text-emerald-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>Planning backend implementation with clear design specs</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <svg class="h-5 w-5 text-emerald-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>Testing user experience and gathering feedback</span>
+                        </li>
+                    </ul>
+                    <div class="mt-6 flex gap-3">
+                        <a href="../DESIGN_SUMMARY.md"
+                            class="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-bold text-white shadow-md hover:bg-brand-500">
+                            📄 View Documentation
+                        </a>
+                        <a href="../INFO_PROJECT.md"
+                            class="inline-flex items-center gap-2 rounded-lg border-2 border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold hover:border-brand-500 dark:border-slate-700 dark:bg-slate-900/60">
+                            📚 Full Project Info
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="relative border-t border-white/20 bg-slate-900/50 text-white backdrop-blur-xl mt-12">
+        <div class="mx-auto w-full max-w-[1600px] px-6 py-8 md:px-10">
+            <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+                <div class="text-sm text-slate-400">
+                    © 2025 Database Insight Assistant. Power BI-Inspired Features (Design Only)
+                </div>
+                <div class="flex items-center gap-6 text-sm">
+                    <a href="/" class="text-slate-400 hover:text-white transition-colors">Home</a>
+                    <a href="../README.md" class="text-slate-400 hover:text-white transition-colors">Documentation</a>
+                    <a href="https://github.com" class="text-slate-400 hover:text-white transition-colors">GitHub</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const THEME_KEY = 'ldai-theme';
+        const themeToggle = document.getElementById('theme-toggle');
+        function applyTheme(theme) {
+            const isDark = theme === 'dark';
+            document.documentElement.classList.toggle('dark', isDark);
+            if (themeToggle) {
+                themeToggle.innerHTML = `<span class="text-lg">${isDark ? '☀️' : '🌙'}</span><span>${isDark ? 'Light Mode' : 'Dark Mode'}</span>`;
+            }
+        }
+        const storedTheme = localStorage.getItem(THEME_KEY) || 'light';
+        applyTheme(storedTheme);
+        themeToggle?.addEventListener('click', () => {
+            const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+            localStorage.setItem(THEME_KEY, nextTheme);
+            applyTheme(nextTheme);
+        });
+    </script>
+</body>
+
+</html>

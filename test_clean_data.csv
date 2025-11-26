@@ -1,0 +1,16 @@
+id,name,email,age,salary,department
+1,John Doe,john@example.com,30,50000,Engineering
+2,Jane Smith,jane@example.com,28,55000,Marketing
+3,Bob Johnson,bob@example.com,32,60000,Engineering
+4,Alice Williams,alice@example.com,35,52000,Sales
+5,Charlie Brown,charlie@example.com,42,70000,Engineering
+6,Diana Prince,diana@example.com,29,58000,Marketing
+7,Eve Davis,eve@example.com,31,62000,Sales
+8,Frank Miller,frank@example.com,36,65000,Engineering
+9,Grace Lee,grace@example.com,27,53000,Marketing
+10,Henry Ford,henry@example.com,45,75000,Engineering
+11,Ivy Chen,ivy@example.com,33,59000,Sales
+12,Jack Ryan,jack@example.com,38,68000,Engineering
+13,Kate Wilson,kate@example.com,26,61000,Marketing
+14,Leo Martinez,leo@example.com,29,57000,Sales
+15,Maya Patel,maya@example.com,34,64000,Engineering

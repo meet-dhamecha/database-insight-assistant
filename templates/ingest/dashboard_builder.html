@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard Builder</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+                            400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+                            800: '#3730a3', 900: '#312e81',
+                        },
+                    },
+                },
+            },
+        };
+    </script>
+    <style>
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .dark .glass-effect {
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .widget-card {
+            transition: all 0.3s ease;
+            cursor: move;
+        }
+
+        .widget-card:hover {
+            transform: scale(1.02);
+            box-shadow: 0 10px 30px rgba(99, 102, 241, 0.3);
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1rem;
+            min-height: 600px;
+        }
+
+        .widget-placeholder {
+            border: 2px dashed #cbd5e1;
+            border-radius: 0.75rem;
+            background: rgba(226, 232, 240, 0.3);
+        }
+    </style>
+</head>
+
+<body
+    class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 text-slate-900 antialiased dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 dark:text-slate-100">
+
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-80 h-80 bg-brand-400/20 rounded-full blur-3xl animate-pulse"></div>
+        <div class="absolute top-1/2 -left-40 w-96 h-96 bg-purple-400/20 rounded-full blur-3xl"></div>
+    </div>
+
+    <header
+        class="relative border-b border-white/20 bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-900 text-white shadow-2xl backdrop-blur-xl">
+        <div
+            class="mx-auto flex w-full max-w-[1800px] flex-col gap-4 px-6 py-6 md:flex-row md:items-center md:justify-between md:px-10">
+            <div class="flex items-center gap-3">
+                <div
+                    class="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 shadow-lg">
+                    <svg class="h-7 w-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1
+                        class="text-2xl font-bold tracking-tight md:text-3xl bg-gradient-to-r from-white to-blue-200 bg-clip-text text-transparent">
+                        Dashboard Builder
+                    </h1>
+                    <p class="text-sm text-blue-200">Create Interactive Dashboards</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <button id="theme-toggle"
+                    class="rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-semibold backdrop-blur-md hover:bg-white/20">
+                    <span class="text-lg">🌙</span> <span>Dark</span>
+                </button>
+                <button
+                    class="rounded-lg bg-gradient-to-r from-emerald-600 to-emerald-500 px-5 py-2.5 text-sm font-bold text-white shadow-md hover:from-emerald-500 hover:to-emerald-400">
+                    💾 Save Dashboard
+                </button>
+                <a href="/"
+                    class="inline-flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur-md hover:bg-white/20">
+                    ← Back
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="relative mx-auto w-full max-w-[1800px] px-6 py-10 md:px-10">
+
+        <div class="mb-8 flex items-center justify-between">
+            <div>
+                <h2 class="text-3xl font-bold text-slate-900 dark:text-slate-100 mb-2">Sales Dashboard</h2>
+                <p class="text-slate-600 dark:text-slate-400">Drag and drop widgets to customize your dashboard</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <button
+                    class="rounded-lg border-2 border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:border-brand-500 dark:border-slate-700 dark:bg-slate-900/60">
+                    📊 Add Widget
+                </button>
+                <button
+                    class="rounded-lg border-2 border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:border-brand-500 dark:border-slate-700 dark:bg-slate-900/60">
+                    🎨 Templates
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_300px] gap-8">
+
+            <!-- Dashboard Canvas -->
+            <section class="rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl dark:border-slate-700/50">
+                <div class="dashboard-grid" id="dashboard-canvas">
+
+                    <!-- KPI Widget 1 -->
+                    <div
+                        class="widget-card col-span-3 rounded-2xl border-2 border-brand-500 bg-gradient-to-br from-brand-50 to-indigo-50 p-6 shadow-lg dark:from-brand-900/20 dark:to-indigo-900/20">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-sm font-semibold text-slate-600 dark:text-slate-400">Total Revenue</h3>
+                            <button class="text-slate-400 hover:text-red-500">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="text-4xl font-bold text-slate-900 dark:text-slate-100">$1.2M</div>
+                        <div class="mt-2 flex items-center gap-2">
+                            <span class="text-emerald-600 text-sm font-semibold">↑ 15.3%</span>
+                            <span class="text-xs text-slate-500">vs last month</span>
+                        </div>
+                    </div>
+
+                    <!-- KPI Widget 2 -->
+                    <div
+                        class="widget-card col-span-3 rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-lg dark:border-slate-700 dark:bg-slate-900/60">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-sm font-semibold text-slate-600 dark:text-slate-400">Total Orders</h3>
+                            <button class="text-slate-400 hover:text-red-500">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="text-4xl font-bold text-slate-900 dark:text-slate-100">3,456</div>
+                        <div class="mt-2 flex items-center gap-2">
+                            <span class="text-emerald-600 text-sm font-semibold">↑ 8.2%</span>
+                            <span class="text-xs text-slate-500">vs last month</span>
+                        </div>
+                    </div>
+
+                    <!-- KPI Widget 3 -->
+                    <div
+                        class="widget-card col-span-3 rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-lg dark:border-slate-700 dark:bg-slate-900/60">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-sm font-semibold text-slate-600 dark:text-slate-400">Avg Order Value</h3>
+                            <button class="text-slate-400 hover:text-red-500">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="text-4xl font-bold text-slate-900 dark:text-slate-100">$347</div>
+                        <div class="mt-2 flex items-center gap-2">
+                            <span class="text-red-600 text-sm font-semibold">↓ 2.1%</span>
+                            <span class="text-xs text-slate-500">vs last month</span>
+                        </div>
+                    </div>
+
+                    <!-- KPI Widget 4 -->
+                    <div
+                        class="widget-card col-span-3 rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-lg dark:border-slate-700 dark:bg-slate-900/60">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-sm font-semibold text-slate-600 dark:text-slate-400">Active Customers</h3>
+                            <button class="text-slate-400 hover:text-red-500">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="text-4xl font-bold text-slate-900 dark:text-slate-100">1,234</div>
+                        <div class="mt-2 flex items-center gap-2">
+                            <span class="text-emerald-600 text-sm font-semibold">↑ 12.5%</span>
+                            <span class="text-xs text-slate-500">vs last month</span>
+                        </div>
+                    </div>
+
+                    <!-- Chart Widget 1 -->
+                    <div
+                        class="widget-card col-span-8 rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-lg dark:border-slate-700 dark:bg-slate-900/60">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">Revenue Trend</h3>
+                            <button class="text-slate-400 hover:text-red-500">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <canvas id="revenue-chart" height="200"></canvas>
+                    </div>
+
+                    <!-- Chart Widget 2 -->
+                    <div
+                        class="widget-card col-span-4 rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-lg dark:border-slate-700 dark:bg-slate-900/60">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">Top Products</h3>
+                            <button class="text-slate-400 hover:text-red-500">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <canvas id="products-chart" height="200"></canvas>
+                    </div>
+
+                    <!-- Table Widget -->
+                    <div
+                        class="widget-card col-span-6 rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-lg dark:border-slate-700 dark:bg-slate-900/60">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">Recent Orders</h3>
+                            <button class="text-slate-400 hover:text-red-500">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="overflow-auto max-h-[250px]">
+                            <table class="w-full text-sm">
+                                <thead class="bg-slate-50 dark:bg-slate-800">
+                                    <tr>
+                                        <th class="px-3 py-2 text-left font-semibold">Order ID</th>
+                                        <th class="px-3 py-2 text-left font-semibold">Customer</th>
+                                        <th class="px-3 py-2 text-left font-semibold">Amount</th>
+                                        <th class="px-3 py-2 text-left font-semibold">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="border-b dark:border-slate-700">
+                                        <td class="px-3 py-2">#1001</td>
+                                        <td class="px-3 py-2">John Doe</td>
+                                        <td class="px-3 py-2">$1,250</td>
+                                        <td class="px-3 py-2"><span
+                                                class="rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-700">Completed</span>
+                                        </td>
+                                    </tr>
+                                    <tr class="border-b dark:border-slate-700">
+                                        <td class="px-3 py-2">#1002</td>
+                                        <td class="px-3 py-2">Jane Smith</td>
+                                        <td class="px-3 py-2">$850</td>
+                                        <td class="px-3 py-2"><span
+                                                class="rounded-full bg-yellow-100 px-2 py-1 text-xs font-semibold text-yellow-700">Pending</span>
+                                        </td>
+                                    </tr>
+                                    <tr class="border-b dark:border-slate-700">
+                                        <td class="px-3 py-2">#1003</td>
+                                        <td class="px-3 py-2">Bob Johnson</td>
+                                        <td class="px-3 py-2">$2,100</td>
+                                        <td class="px-3 py-2"><span
+                                                class="rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-700">Completed</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Gauge Widget -->
+                    <div
+                        class="widget-card col-span-6 rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-lg dark:border-slate-700 dark:bg-slate-900/60">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">Sales Target Progress</h3>
+                            <button class="text-slate-400 hover:text-red-500">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="flex items-center justify-center">
+                            <div class="relative w-48 h-48">
+                                <svg class="transform -rotate-90 w-48 h-48">
+                                    <circle cx="96" cy="96" r="80" stroke="currentColor" stroke-width="12"
+                                        fill="transparent" class="text-slate-200 dark:text-slate-700"></circle>
+                                    <circle cx="96" cy="96" r="80" stroke="currentColor" stroke-width="12"
+                                        fill="transparent" stroke-dasharray="502.4" stroke-dashoffset="125.6"
+                                        class="text-brand-500 transition-all duration-1000"></circle>
+                                </svg>
+                                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                    <span class="text-4xl font-bold text-slate-900 dark:text-slate-100">75%</span>
+                                    <span class="text-sm text-slate-500">of $1.6M target</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- Right Sidebar - Widget Library -->
+            <aside class="space-y-6">
+                <section
+                    class="rounded-3xl border border-white/40 glass-effect p-6 shadow-2xl dark:border-slate-700/50">
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Widget Library</h3>
+
+                    <div class="space-y-3">
+                        <button
+                            class="w-full text-left rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-brand-900/20">
+                            📊 KPI Card
+                        </button>
+                        <button
+                            class="w-full text-left rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-brand-900/20">
+                            📈 Line Chart
+                        </button>
+                        <button
+                            class="w-full text-left rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-brand-900/20">
+                            📊 Bar Chart
+                        </button>
+                        <button
+                            class="w-full text-left rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-brand-900/20">
+                            🥧 Pie Chart
+                        </button>
+                        <button
+                            class="w-full text-left rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-brand-900/20">
+                            📋 Data Table
+                        </button>
+                        <button
+                            class="w-full text-left rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-brand-900/20">
+                            🎯 Gauge
+                        </button>
+                        <button
+                            class="w-full text-left rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-brand-900/20">
+                            🗺️ Map
+                        </button>
+                        <button
+                            class="w-full text-left rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-brand-900/20">
+                            🔥 Heatmap
+                        </button>
+                    </div>
+                </section>
+
+                <section
+                    class="rounded-3xl border border-white/40 glass-effect p-6 shadow-2xl dark:border-slate-700/50">
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Dashboard Settings</h3>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Dashboard
+                                Name</label>
+                            <input type="text" value="Sales Dashboard"
+                                class="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Refresh
+                                Rate</label>
+                            <select
+                                class="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+                                <option>Manual</option>
+                                <option>Every 5 minutes</option>
+                                <option>Every 15 minutes</option>
+                                <option>Every hour</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-semibold text-slate-700 dark:text-slate-300">Auto-refresh</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" class="sr-only peer">
+                                <div
+                                    class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-brand-600">
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </section>
+            </aside>
+        </div>
+    </main>
+
+    <script>
+        // Theme Toggle
+        const THEME_KEY = 'ldai-theme';
+        const themeToggle = document.getElementById('theme-toggle');
+        function applyTheme(theme) {
+            const isDark = theme === 'dark';
+            document.documentElement.classList.toggle('dark', isDark);
+            if (themeToggle) {
+                themeToggle.innerHTML = `<span class="text-lg">${isDark ? '☀️' : '🌙'}</span><span>${isDark ? 'Light' : 'Dark'}</span>`;
+            }
+        }
+        const storedTheme = localStorage.getItem(THEME_KEY) || 'light';
+        applyTheme(storedTheme);
+        themeToggle?.addEventListener('click', () => {
+            const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+            localStorage.setItem(THEME_KEY, nextTheme);
+            applyTheme(nextTheme);
+        });
+
+        // Initialize Charts
+        const revenueCtx = document.getElementById('revenue-chart');
+        if (revenueCtx) {
+            new Chart(revenueCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                    datasets: [{
+                        label: 'Revenue',
+                        data: [65000, 78000, 82000, 95000, 105000, 120000],
+                        borderColor: '#6366f1',
+                        backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        const productsCtx = document.getElementById('products-chart');
+        if (productsCtx) {
+            new Chart(productsCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Product A', 'Product B', 'Product C', 'Product D'],
+                    datasets: [{
+                        data: [35, 25, 20, 20],
+                        backgroundColor: ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        // Make widgets draggable
+        const canvas = document.getElementById('dashboard-canvas');
+        if (canvas && typeof Sortable !== 'undefined') {
+            new Sortable(canvas, {
+                animation: 150,
+                ghostClass: 'widget-placeholder'
+            });
+        }
+    </script>
+</body>
+
+</html>

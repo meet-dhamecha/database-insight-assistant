@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Data Modeling - Relationships</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            300: '#a5b4fc',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            800: '#3730a3',
+                            900: '#312e81',
+                        },
+                    },
+                },
+            },
+        };
+    </script>
+    <style>
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .dark .glass-effect {
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #model-canvas {
+            width: 100%;
+            height: 600px;
+            background: linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%);
+            border-radius: 1rem;
+        }
+
+        .dark #model-canvas {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+        }
+
+        .table-node {
+            cursor: move;
+            transition: all 0.3s ease;
+        }
+
+        .table-node:hover {
+            filter: drop-shadow(0 10px 20px rgba(99, 102, 241, 0.4));
+        }
+
+        .relationship-line {
+            stroke: #6366f1;
+            stroke-width: 2;
+            fill: none;
+            marker-end: url(#arrowhead);
+        }
+
+        .relationship-label {
+            font-size: 12px;
+            fill: #64748b;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body
+    class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 text-slate-900 antialiased transition-all duration-500 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 dark:text-slate-100">
+
+    <!-- Animated Background Orbs -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-80 h-80 bg-brand-400/20 rounded-full blur-3xl animate-pulse"></div>
+        <div class="absolute top-1/2 -left-40 w-96 h-96 bg-purple-400/20 rounded-full blur-3xl"></div>
+    </div>
+
+    <!-- Header -->
+    <header
+        class="relative border-b border-white/20 bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-900 text-white shadow-2xl backdrop-blur-xl">
+        <div
+            class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-6 py-6 md:flex-row md:items-center md:justify-between md:px-10">
+            <div class="flex items-center gap-3">
+                <div
+                    class="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 shadow-lg">
+                    <svg class="h-7 w-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                    </svg>
+                </div>
+                <div>
+                    <h1
+                        class="text-2xl font-bold tracking-tight md:text-3xl bg-gradient-to-r from-white to-blue-200 bg-clip-text text-transparent">
+                        Data Modeling
+                    </h1>
+                    <p class="text-sm text-blue-200">Manage Relationships & Schema</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <button id="theme-toggle" type="button"
+                    class="rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-semibold backdrop-blur-md transition-all hover:bg-white/20">
+                    <span class="text-lg">🌙</span>
+                    <span>Dark Theme</span>
+                </button>
+                <a href="/"
+                    class="inline-flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur-md transition-all hover:bg-white/20">
+                    ← Back to Home
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="relative mx-auto w-full max-w-[1600px] px-6 py-10 md:px-10">
+
+        <!-- Page Header -->
+        <div class="mb-8 flex items-center justify-between">
+            <div>
+                <h2 class="text-3xl font-bold text-slate-900 dark:text-slate-100 mb-2">Data Model View</h2>
+                <p class="text-slate-600 dark:text-slate-400">Visualize and manage table relationships</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <button
+                    class="rounded-lg border-2 border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60">
+                    🔍 Auto-Detect Relationships
+                </button>
+                <button
+                    class="rounded-lg bg-gradient-to-r from-brand-600 to-brand-500 px-4 py-2 text-sm font-bold text-white shadow-md hover:from-brand-500 hover:to-brand-400">
+                    ➕ Add Relationship
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_350px] gap-8">
+
+            <!-- Main Canvas -->
+            <section class="rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl dark:border-slate-700/50">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-slate-100">Relationship Diagram</h3>
+                    <div class="flex items-center gap-2">
+                        <button
+                            class="rounded-lg border-2 border-slate-300 bg-white px-3 py-2 text-sm font-semibold hover:border-brand-500 dark:border-slate-700 dark:bg-slate-900/60">
+                            ↻ Reset Layout
+                        </button>
+                        <button
+                            class="rounded-lg border-2 border-slate-300 bg-white px-3 py-2 text-sm font-semibold hover:border-brand-500 dark:border-slate-700 dark:bg-slate-900/60">
+                            🔍 Zoom In
+                        </button>
+                        <button
+                            class="rounded-lg border-2 border-slate-300 bg-white px-3 py-2 text-sm font-semibold hover:border-brand-500 dark:border-slate-700 dark:bg-slate-900/60">
+                            🔎 Zoom Out
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SVG Canvas for D3.js -->
+                <svg id="model-canvas" class="border-2 border-slate-300 dark:border-slate-700"></svg>
+
+                <!-- Legend -->
+                <div class="mt-6 flex items-center gap-6">
+                    <div class="flex items-center gap-2">
+                        <div class="w-4 h-4 rounded bg-brand-500"></div>
+                        <span class="text-sm text-slate-600 dark:text-slate-400">Primary Key</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="w-4 h-4 rounded bg-emerald-500"></div>
+                        <span class="text-sm text-slate-600 dark:text-slate-400">Foreign Key</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="w-12 h-0.5 bg-brand-500"></div>
+                        <span class="text-sm text-slate-600 dark:text-slate-400">One-to-Many</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="w-12 h-0.5 bg-purple-500 border-t-2 border-dashed"></div>
+                        <span class="text-sm text-slate-600 dark:text-slate-400">Many-to-Many</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Sidebar - Relationship Details -->
+            <aside class="space-y-6">
+                <!-- Active Relationships -->
+                <section
+                    class="rounded-3xl border border-white/40 glass-effect p-6 shadow-2xl dark:border-slate-700/50">
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Active Relationships</h3>
+
+                    <div class="space-y-3">
+                        <!-- Relationship 1 -->
+                        <div
+                            class="rounded-lg border-2 border-brand-500 bg-gradient-to-r from-brand-50 to-indigo-50 p-4 dark:from-brand-900/20 dark:to-indigo-900/20">
+                            <div class="flex items-start justify-between mb-2">
+                                <div class="flex-1">
+                                    <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Orders → Customers
+                                    </div>
+                                    <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">customer_id → id</div>
+                                </div>
+                                <button class="text-red-500 hover:text-red-600">
+                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+                                    One-to-Many
+                                </span>
+                                <span
+                                    class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                                    Active
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Relationship 2 -->
+                        <div
+                            class="rounded-lg border-2 border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900/60">
+                            <div class="flex items-start justify-between mb-2">
+                                <div class="flex-1">
+                                    <div class="text-sm font-bold text-slate-900 dark:text-slate-100">OrderItems →
+                                        Orders</div>
+                                    <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">order_id → id</div>
+                                </div>
+                                <button class="text-red-500 hover:text-red-600">
+                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+                                    One-to-Many
+                                </span>
+                                <span
+                                    class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                                    Active
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Relationship 3 -->
+                        <div
+                            class="rounded-lg border-2 border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900/60">
+                            <div class="flex items-start justify-between mb-2">
+                                <div class="flex-1">
+                                    <div class="text-sm font-bold text-slate-900 dark:text-slate-100">OrderItems →
+                                        Products</div>
+                                    <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">product_id → id</div>
+                                </div>
+                                <button class="text-red-500 hover:text-red-600">
+                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+                                    One-to-Many
+                                </span>
+                                <span
+                                    class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                                    Active
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Table Statistics -->
+                <section
+                    class="rounded-3xl border border-white/40 glass-effect p-6 shadow-2xl dark:border-slate-700/50">
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Model Statistics</h3>
+
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-slate-600 dark:text-slate-400">Total Tables</span>
+                            <span class="text-lg font-bold text-slate-900 dark:text-slate-100">5</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-slate-600 dark:text-slate-400">Relationships</span>
+                            <span class="text-lg font-bold text-brand-600 dark:text-brand-400">3</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-slate-600 dark:text-slate-400">Total Columns</span>
+                            <span class="text-lg font-bold text-slate-900 dark:text-slate-100">42</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-slate-600 dark:text-slate-400">Calculated Columns</span>
+                            <span class="text-lg font-bold text-purple-600 dark:text-purple-400">7</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Quick Actions -->
+                <section
+                    class="rounded-3xl border border-white/40 glass-effect p-6 shadow-2xl dark:border-slate-700/50">
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Quick Actions</h3>
+
+                    <div class="space-y-2">
+                        <button
+                            class="w-full text-left rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-brand-900/20">
+                            📊 View Table Schema
+                        </button>
+                        <button
+                            class="w-full text-left rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-brand-900/20">
+                            🔗 Manage Relationships
+                        </button>
+                        <button
+                            class="w-full text-left rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-brand-900/20">
+                            ➕ Add Calculated Column
+                        </button>
+                        <button
+                            class="w-full text-left rounded-lg border-2 border-slate-300 bg-white px-4 py-3 text-sm font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:bg-brand-900/20">
+                            📁 Export Model
+                        </button>
+                    </div>
+                </section>
+            </aside>
+        </div>
+    </main>
+
+    <script>
+        // Theme Toggle
+        const THEME_KEY = 'ldai-theme';
+        const themeToggle = document.getElementById('theme-toggle');
+
+        function applyTheme(theme) {
+            const isDark = theme === 'dark';
+            document.documentElement.classList.toggle('dark', isDark);
+            if (themeToggle) {
+                const icon = isDark ? '☀️' : '🌙';
+                const text = isDark ? 'Light Theme' : 'Dark Theme';
+                themeToggle.innerHTML = `<span class="text-lg">${icon}</span><span>${text}</span>`;
+            }
+        }
+
+        const storedTheme = localStorage.getItem(THEME_KEY) || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        applyTheme(storedTheme);
+
+        if (themeToggle) {
+            themeToggle.addEventListener('click', () => {
+                const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+                localStorage.setItem(THEME_KEY, nextTheme);
+                applyTheme(nextTheme);
+            });
+        }
+
+        // D3.js Data Model Visualization
+        const svg = d3.select("#model-canvas");
+        const width = svg.node().getBoundingClientRect().width;
+        const height = 600;
+
+        // Sample data for tables
+        const tables = [
+            { id: 'customers', name: 'Customers', x: 150, y: 100, columns: ['id (PK)', 'name', 'email', 'created_at'] },
+            { id: 'orders', name: 'Orders', x: 450, y: 100, columns: ['id (PK)', 'customer_id (FK)', 'total', 'order_date'] },
+            { id: 'order_items', name: 'OrderItems', x: 450, y: 350, columns: ['id (PK)', 'order_id (FK)', 'product_id (FK)', 'quantity'] },
+            { id: 'products', name: 'Products', x: 750, y: 350, columns: ['id (PK)', 'name', 'price', 'stock'] },
+        ];
+
+        const relationships = [
+            { from: 'customers', to: 'orders', type: 'one-to-many' },
+            { from: 'orders', to: 'order_items', type: 'one-to-many' },
+            { from: 'products', to: 'order_items', type: 'one-to-many' },
+        ];
+
+        // Draw relationships (lines)
+        const relationshipGroup = svg.append('g').attr('class', 'relationships');
+
+        relationships.forEach(rel => {
+            const fromTable = tables.find(t => t.id === rel.from);
+            const toTable = tables.find(t => t.id === rel.to);
+
+            relationshipGroup.append('line')
+                .attr('class', 'relationship-line')
+                .attr('x1', fromTable.x + 120)
+                .attr('y1', fromTable.y + 60)
+                .attr('x2', toTable.x)
+                .attr('y2', toTable.y + 60)
+                .attr('stroke', '#6366f1')
+                .attr('stroke-width', 2);
+        });
+
+        // Draw tables
+        const tableGroup = svg.append('g').attr('class', 'tables');
+
+        tables.forEach(table => {
+            const group = tableGroup.append('g')
+                .attr('class', 'table-node')
+                .attr('transform', `translate(${table.x}, ${table.y})`);
+
+            // Table background
+            group.append('rect')
+                .attr('width', 240)
+                .attr('height', 40 + (table.columns.length * 25))
+                .attr('rx', 8)
+                .attr('fill', 'white')
+                .attr('stroke', '#6366f1')
+                .attr('stroke-width', 2);
+
+            // Table header
+            group.append('rect')
+                .attr('width', 240)
+                .attr('height', 40)
+                .attr('rx', 8)
+                .attr('fill', '#6366f1');
+
+            // Table name
+            group.append('text')
+                .attr('x', 120)
+                .attr('y', 25)
+                .attr('text-anchor', 'middle')
+                .attr('fill', 'white')
+                .attr('font-weight', 'bold')
+                .attr('font-size', '14px')
+                .text(table.name);
+
+            // Columns
+            table.columns.forEach((col, i) => {
+                group.append('text')
+                    .attr('x', 10)
+                    .attr('y', 60 + (i * 25))
+                    .attr('fill', '#334155')
+                    .attr('font-size', '12px')
+                    .text(col);
+            });
+        });
+    </script>
+</body>
+
+</html>
