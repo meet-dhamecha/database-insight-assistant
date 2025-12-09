@@ -796,14 +796,14 @@
       }
 
       const wrapper = $('<div class="table-wrapper max-h-[calc(100vh-400px)] min-h-[300px] overflow-auto rounded-xl border-2 border-slate-300/80 bg-white/80 shadow-lg backdrop-blur-sm dark:border-slate-700/80 dark:bg-slate-900/80"></div>');
-      const table = $('<table class="w-full border-collapse"></table>');
+      const table = $('<table class="w-full border-collapse table-auto"></table>');
       const caption = $('<caption class="bg-gradient-to-r from-slate-100 to-slate-50 px-4 py-3 text-left text-base font-bold text-slate-900 dark:from-slate-950 dark:to-slate-900 dark:text-slate-100"></caption>').text(tableName);
       table.append(caption);
 
       const thead = $('<thead class="sticky top-0 z-10 bg-gradient-to-r from-slate-900 to-slate-800 text-slate-100 dark:from-slate-950 dark:to-slate-900"></thead>');
       const headerRow = $('<tr></tr>');
       columns.forEach((column) => {
-        headerRow.append($('<th class="border-2 border-slate-400/80 px-4 py-3 text-left text-sm font-bold dark:border-slate-700"></th>').text(column));
+        headerRow.append($('<th class="border-2 border-slate-400/80 px-4 py-3 text-left text-sm font-bold whitespace-nowrap min-w-[120px] dark:border-slate-700"></th>').text(column));
       });
       thead.append(headerRow);
       table.append(thead);
@@ -828,7 +828,7 @@
           columns.forEach((column) => {
             const rawValue = row[column];
             const value = formatValue(rawValue);
-            const td = $('<td class="border-2 border-slate-300/80 px-4 py-2.5 text-sm text-slate-700 dark:border-slate-700/80 dark:text-slate-300"></td>');
+            const td = $('<td class="border-2 border-slate-300/80 px-4 py-2.5 text-sm text-slate-700 dark:border-slate-700/80 dark:text-slate-300 whitespace-nowrap"></td>');
 
             if (rawValue !== null && typeof rawValue === 'object' && rawValue._type === 'binary' && rawValue._base64) {
               td.addClass('bg-amber-50 font-mono text-xs text-amber-900 dark:bg-amber-900/10 dark:text-amber-300');
@@ -853,12 +853,6 @@
               td.attr('title', value);
             } else {
               td.text(value).attr('title', value);
-
-              if (value && value.length > 100) {
-                td.addClass('min-w-[200px] max-w-[450px]');
-              } else if (value && value.length < 30) {
-                td.addClass('min-w-[80px] max-w-[150px]');
-              }
             }
 
             tr.append(td);
@@ -1213,7 +1207,7 @@
     }
 
 
-  
+
     // ========== DATA HEALTH FUNCTIONS ==========
 
     let healthChart = null;
@@ -1260,7 +1254,7 @@
 
       $({ val: 0 }).animate({ val: score }, {
         duration: 1000,
-        step: function() {
+        step: function () {
           valueEl.textContent = Math.floor(this.val);
         }
       });
@@ -1347,7 +1341,7 @@
       section.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    $(document).on('click', '#close-health-btn', function() {
+    $(document).on('click', '#close-health-btn', function () {
       $('#health-section').addClass('hidden');
     });
 

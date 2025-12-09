@@ -25,6 +25,31 @@ from .services.sqlite_inspector import count_rows, fetch_table_rows, sqlite_conn
 logger = logging.getLogger(__name__)
 
 
+class HealthCheckView(APIView):
+    """Health check endpoint for Docker and load balancers."""
+    
+    def get(self, request, *args, **kwargs):
+        """Return health status of the application."""
+        from django.db import connection
+        
+        health_status = {
+            "status": "healthy",
+            "services": {}
+        }
+        
+        # Check database connectivity
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+            health_status["services"]["database"] = "healthy"
+        except Exception as e:
+            health_status["services"]["database"] = f"unhealthy: {str(e)}"
+            health_status["status"] = "unhealthy"
+        
+        status_code = status.HTTP_200_OK if health_status["status"] == "healthy" else status.HTTP_503_SERVICE_UNAVAILABLE
+        return Response(health_status, status=status_code)
+
+
 class DataStoreListView(generics.ListAPIView):
     queryset = DataStore.objects.prefetch_related("tables").all()
     serializer_class = DataStoreSerializer

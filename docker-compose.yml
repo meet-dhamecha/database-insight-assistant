@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: localdbai-web
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      # Persist SQLite database
+      - ./db.sqlite3:/app/db.sqlite3
+      # Persist ChromaDB embeddings
+      - ./storage:/app/storage
+      # Persist uploaded media files
+      - ./media:/app/media
+      # Mount static files for development
+      - ./staticfiles:/app/staticfiles
+    environment:
+      - DEBUG=True
+      - DJANGO_SETTINGS_MODULE=localdbai.settings
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME:-sentence-transformers/all-MiniLM-L6-v2}
+      - GEMINI_MODEL_NAME=${GEMINI_MODEL_NAME:-models/gemini-2.5-flash}
+    env_file:
+      - .env
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/api/health/" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - localdbai-network
+  # Optional: Add Redis for caching (uncomment if needed)
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: localdbai-redis
+  #   restart: unless-stopped
+  #   ports:
+  #     - "6379:6379"
+  #   volumes:
+  #     - redis-data:/data
+  #   networks:
+  #     - localdbai-network
+
+networks:
+  localdbai-network:
+    driver: bridge
+
+# Uncomment if using Redis
+# volumes:
+#   redis-data:

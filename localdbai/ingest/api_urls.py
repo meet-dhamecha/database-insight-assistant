@@ -4,6 +4,7 @@ from . import api_views
 
 
 urlpatterns = [
+    path("health/", api_views.HealthCheckView.as_view(), name="health-check"),
     path("datastores/", api_views.DataStoreListView.as_view(), name="datastore-list"),
     path(
         "datastores/upload/",
