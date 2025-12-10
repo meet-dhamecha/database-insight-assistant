@@ -1,21 +1,22 @@
-# 🔴 Redis Implementation Guide for Database Insight Assistant
+# 🔴 Redis Implementation Guide
 
-**Version:** 1.0  
-**Purpose:** Step-by-step guide to implement Redis caching  
-**Estimated Time:** 4-6 hours
+**Version:** 2.0  
+**Last Updated:** December 10, 2025  
+**Purpose:** Complete guide to implement Redis caching in Django
 
 ---
 
 ## 📋 Table of Contents
 
 1. [What is Redis?](#what-is-redis)
-2. [Installation](#installation)
+2. [Installation Options](#installation-options)
 3. [Django Configuration](#django-configuration)
 4. [Caching Strategies](#caching-strategies)
 5. [Implementation Examples](#implementation-examples)
-6. [Performance Optimization](#performance-optimization)
+6. [Cache Invalidation](#cache-invalidation)
 7. [Monitoring & Debugging](#monitoring--debugging)
 8. [Best Practices](#best-practices)
+9. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -25,200 +26,168 @@
 
 **Redis = Remote Dictionary Server**
 
-Think of Redis as a super-fast dictionary (key-value store) that lives in RAM:
+Redis is an in-memory data store that acts as a super-fast cache:
 
 ```python
-# Python dictionary (in-memory, lost on restart)
+# Conceptually similar to Python dict
 cache = {
     'user_123': {'name': 'John', 'email': 'john@example.com'},
-    'product_456': {'name': 'Laptop', 'price': 999}
+    'query_abc': {'sql': 'SELECT * FROM users', 'results': [...]}
 }
 
-# Redis (in-memory, persistent, shared across processes)
-redis.set('user_123', json.dumps({'name': 'John', 'email': 'john@example.com'}))
-redis.set('product_456', json.dumps({'name': 'Laptop', 'price': 999}))
+# But persisted, shared across processes, and FAST
 ```
 
-### Why Redis is Fast
+### Why Redis?
 
-1. **In-Memory Storage**: Data stored in RAM (1000x faster than disk)
-2. **Simple Data Structures**: Optimized for quick access
-3. **Single-Threaded**: No locking overhead
-4. **Efficient Serialization**: Binary protocol
+| Feature | Redis | Database Query |
+|---------|-------|----------------|
+| Speed | < 1ms | 100-500ms |
+| Operations/sec | 100,000+ | 1,000-5,000 |
+| Memory | RAM | Disk |
+| Best For | Repeated reads | Complex queries |
 
-### Redis vs Database
+### Redis vs Other Caches
 
-| Feature | Redis | SQLite/PostgreSQL |
-|---------|-------|-------------------|
-| Speed | 100,000+ ops/sec | 1,000-10,000 ops/sec |
-| Storage | RAM (limited) | Disk (unlimited) |
-| Persistence | Optional | Always |
-| Query Language | Simple commands | SQL |
-| Use Case | Cache, sessions | Permanent storage |
+| Cache Type | Speed | Persistence | Shared | Use Case |
+|------------|-------|-------------|--------|----------|
+| **Python dict** | Fastest | No | No | Single request |
+| **Django locmem** | Very Fast | No | No | Single process |
+| **Redis** | Fast | Yes | Yes | Multi-process, production |
+| **Memcached** | Fast | No | Yes | Simple caching |
 
 ---
 
-## Installation
+## Installation Options
 
-### Windows Installation
+### Option 1: Docker (Recommended) ⭐
 
-**Option 1: WSL (Recommended)**
-```powershell
-# Install WSL
-wsl --install
-
-# Inside WSL
-wsl
-sudo apt update
-sudo apt install redis-server
-
-# Start Redis
-sudo service redis-server start
-
-# Test
-redis-cli ping
-# Should return: PONG
-```
-
-**Option 2: Native Windows**
-```powershell
-# Download from GitHub
-# https://github.com/microsoftarchive/redis/releases
-# Extract and run redis-server.exe
-
-# Or use Chocolatey
-choco install redis-64
-
-# Start Redis
-redis-server
-```
-
-**Option 3: Docker (Best for Development)**
-```powershell
-# Install Docker Desktop first
+```bash
+# Install Docker Desktop first, then:
 docker run -d -p 6379:6379 --name redis redis:latest
 
-# Test
+# Verify
 docker exec -it redis redis-cli ping
+# Returns: PONG
+
+# Stop/Start
+docker stop redis
+docker start redis
 ```
 
-### Linux Installation
+**Pros:** Easy, isolated, consistent across environments  
+**Cons:** Requires Docker Desktop
+
+### Option 2: WSL (Windows Subsystem for Linux)
 
 ```bash
-# Ubuntu/Debian
+# Open WSL terminal
+wsl
+
+# Install Redis
 sudo apt update
-sudo apt install redis-server
+sudo apt install redis-server -y
 
-# Start Redis
-sudo systemctl start redis
-sudo systemctl enable redis  # Auto-start on boot
+# Configure to accept Windows connections
+sudo nano /etc/redis/redis.conf
 
-# Test
+# Find and change:
+bind 127.0.0.1 ::1
+# To:
+bind 0.0.0.0 ::1
+
+protected-mode yes
+# To:
+protected-mode no
+
+# Save and restart
+sudo service redis-server restart
+
+# Verify
 redis-cli ping
+# Returns: PONG
 ```
 
-### Verify Installation
+**Pros:** Native Linux Redis, no Docker  
+**Cons:** WSL networking can be tricky
 
-```bash
-# Connect to Redis CLI
-redis-cli
+### Option 3: Memurai (Windows Native)
 
-# Test commands
-127.0.0.1:6379> SET test "Hello Redis"
-OK
-127.0.0.1:6379> GET test
-"Hello Redis"
-127.0.0.1:6379> DEL test
-(integer) 1
-127.0.0.1:6379> exit
+```powershell
+# Download from https://www.memurai.com/
+# Install the MSI package
+# Service starts automatically
+
+# Verify
+memurai-cli ping
+# Returns: PONG
 ```
+
+**Pros:** Native Windows, runs as service  
+**Cons:** Not 100% Redis compatible
+
+### Option 4: Redis Cloud (Production)
+
+```python
+# settings.py
+CACHES = {
+    'default': {
+        'BACKEND': 'django_redis.cache.RedisCache',
+        'LOCATION': 'rediss://username:password@redis-12345.c1.us-east-1.ec2.cloud.redislabs.com:12345/0',
+        'OPTIONS': {
+            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            'SSL': True,
+        }
+    }
+}
+```
+
+**Pros:** Managed, scalable, no maintenance  
+**Cons:** Monthly cost (~$5-50/month)
 
 ---
 
 ## Django Configuration
 
-### Step 1: Install Python Packages
+### Step 1: Install Package
 
 ```bash
-pip install redis django-redis
+pip install django-redis redis
 ```
 
-**Update `requirements.txt`:**
-```txt
-redis==5.0.1
-django-redis==5.4.0
-```
-
-### Step 2: Configure Django Settings
-
-**Update `localdbai/settings.py`:**
+### Step 2: Update settings.py
 
 ```python
-# Add to INSTALLED_APPS
-INSTALLED_APPS = [
-    # ... existing apps
-    'django_redis',
-]
-
-# Cache Configuration
+# Redis Cache Configuration
 CACHES = {
     'default': {
         'BACKEND': 'django_redis.cache.RedisCache',
         'LOCATION': 'redis://127.0.0.1:6379/1',
         'OPTIONS': {
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
-            'PARSER_CLASS': 'redis.connection.HiredisParser',
-            'CONNECTION_POOL_CLASS_KWARGS': {
+            'COMPRESSOR': 'django_redis.compressors.zlib.ZlibCompressor',
+            'IGNORE_EXCEPTIONS': True,  # Graceful fallback
+            'CONNECTION_POOL_KWARGS': {
                 'max_connections': 50,
                 'retry_on_timeout': True,
             },
             'SOCKET_CONNECT_TIMEOUT': 5,
             'SOCKET_TIMEOUT': 5,
-            'COMPRESSOR': 'django_redis.compressors.zlib.ZlibCompressor',
-            'IGNORE_EXCEPTIONS': True,  # Don't crash if Redis is down
         },
-        'KEY_PREFIX': 'localdbai',
-        'TIMEOUT': 300,  # 5 minutes default
-    },
-    
-    # Separate cache for sessions
-    'sessions': {
-        'BACKEND': 'django_redis.cache.RedisCache',
-        'LOCATION': 'redis://127.0.0.1:6379/2',
-        'OPTIONS': {
-            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
-        },
-        'KEY_PREFIX': 'session',
-        'TIMEOUT': 86400,  # 24 hours
-    },
-    
-    # Cache for embeddings (long TTL)
-    'embeddings': {
-        'BACKEND': 'django_redis.cache.RedisCache',
-        'LOCATION': 'redis://127.0.0.1:6379/3',
-        'OPTIONS': {
-            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
-        },
-        'KEY_PREFIX': 'embedding',
-        'TIMEOUT': 604800,  # 7 days
-    },
+        'KEY_PREFIX': 'dbai',
+        'TIMEOUT': 600,  # 10 minutes default
+    }
 }
 
-# Use Redis for sessions (optional but recommended)
+# Optional: Use Redis for sessions
 SESSION_ENGINE = 'django.contrib.sessions.backends.cache'
-SESSION_CACHE_ALIAS = 'sessions'
-
-# Redis connection settings
-REDIS_HOST = '127.0.0.1'
-REDIS_PORT = 6379
-REDIS_DB = 1
+SESSION_CACHE_ALIAS = 'default'
 ```
 
-### Step 3: Test Configuration
-
-**Create `test_redis.py` in project root:**
+### Step 3: Verify Connection
 
 ```python
+# test_redis.py
 import django
 import os
 
@@ -227,46 +196,50 @@ django.setup()
 
 from django.core.cache import cache
 
-# Test basic operations
-print("Testing Redis connection...")
+# Test operations
+cache.set('test', 'Hello Redis!', timeout=60)
+print(cache.get('test'))  # Should print: Hello Redis!
 
-# Set value
-cache.set('test_key', 'Hello from Redis!', timeout=60)
-print("✓ Set value")
-
-# Get value
-value = cache.get('test_key')
-print(f"✓ Get value: {value}")
-
-# Delete value
-cache.delete('test_key')
-print("✓ Delete value")
-
-# Test with complex data
-data = {
-    'name': 'Test Datastore',
-    'tables': ['users', 'orders', 'products'],
-    'row_count': 1000
-}
-cache.set('complex_data', data, timeout=300)
-retrieved = cache.get('complex_data')
-print(f"✓ Complex data: {retrieved}")
-
-print("\n✅ Redis is working correctly!")
+print("✅ Redis connected successfully!")
 ```
 
-**Run test:**
-```bash
-python test_redis.py
+### Configuration Options Explained
+
+```python
+CACHES = {
+    'default': {
+        # Backend - which cache library to use
+        'BACKEND': 'django_redis.cache.RedisCache',
+        
+        # Location - Redis connection string
+        # Format: redis://[:password@]host[:port][/db_number]
+        'LOCATION': 'redis://127.0.0.1:6379/1',
+        
+        'OPTIONS': {
+            # Client class - Default is best for most cases
+            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            
+            # Compression - Reduces memory, slight CPU overhead
+            'COMPRESSOR': 'django_redis.compressors.zlib.ZlibCompressor',
+            
+            # Graceful degradation - Don't crash if Redis is down
+            'IGNORE_EXCEPTIONS': True,
+        },
+        
+        # Key prefix - Namespace for this app's keys
+        'KEY_PREFIX': 'dbai',
+        
+        # Default TTL in seconds (None = forever)
+        'TIMEOUT': 600,
+    }
+}
 ```
 
 ---
 
 ## Caching Strategies
 
-### 1. Cache-Aside (Lazy Loading)
-
-**Most common pattern:**
+### Strategy 1: Cache-Aside (Lazy Loading)
 
 ```python
 def get_data(key):
@@ -274,341 +247,204 @@ def get_data(key):
     data = cache.get(key)
     
     if data is None:
-        # Cache miss - fetch from database
-        data = Database.query(key)
-        
-        # Store in cache for next time
+        # Cache miss - fetch from source
+        data = expensive_database_query()
         cache.set(key, data, timeout=300)
     
     return data
 ```
 
-**Pros:**
-- Only cache what's actually used
-- Simple to implement
+**Best for:** Read-heavy workloads, data that changes infrequently
 
-**Cons:**
-- First request is slow (cache miss)
-- Cache can become stale
-
-### 2. Write-Through
-
-**Update cache when database is updated:**
+### Strategy 2: Write-Through
 
 ```python
-def update_data(key, value):
-    # Update database
-    Database.save(key, value)
+def save_data(key, value):
+    # Save to database
+    database.save(key, value)
     
     # Update cache immediately
     cache.set(key, value, timeout=300)
 ```
 
-**Pros:**
-- Cache always fresh
-- No cache misses for updated data
+**Best for:** Data that must be immediately consistent
 
-**Cons:**
-- Slower writes
-- Wastes cache space if data not read
-
-### 3. Write-Behind (Write-Back)
-
-**Update cache first, database later:**
+### Strategy 3: Time-Based Expiration
 
 ```python
-def update_data(key, value):
-    # Update cache immediately
-    cache.set(key, value, timeout=300)
-    
-    # Queue database update for later
-    celery_task.delay('update_db', key, value)
-```
+# Short TTL - frequently changing data
+cache.set('live_stats', stats, timeout=60)  # 1 minute
 
-**Pros:**
-- Fast writes
-- Reduces database load
+# Medium TTL - semi-static data
+cache.set('user_profile', profile, timeout=3600)  # 1 hour
 
-**Cons:**
-- Risk of data loss
-- Complex to implement
-
-### 4. Time-Based Expiration
-
-**Different TTL for different data:**
-
-```python
-# Frequently changing data - short TTL
-cache.set('live_metrics', data, timeout=60)  # 1 minute
-
-# Rarely changing data - long TTL
-cache.set('table_schema', schema, timeout=3600)  # 1 hour
-
-# Static data - very long TTL
+# Long TTL - rarely changing data  
 cache.set('app_config', config, timeout=86400)  # 24 hours
+```
+
+### Strategy 4: Version-Based Invalidation
+
+```python
+def get_cached_data(datastore_id, version):
+    cache_key = f"data:{datastore_id}:v{version}"
+    return cache.get(cache_key)
+
+def invalidate_on_change(datastore_id):
+    # Increment version instead of deleting all keys
+    version_key = f"version:{datastore_id}"
+    cache.incr(version_key)
 ```
 
 ---
 
 ## Implementation Examples
 
-### Example 1: Cache Table Metadata
-
-**Problem:** Every page load queries database for table list
-
-**Before (Slow):**
-```python
-# localdbai/ingest/api_views.py
-class DataStoreTablesView(APIView):
-    def get(self, request, datastore_id):
-        # Database query every time
-        tables = TableProfile.objects.filter(
-            datastore_id=datastore_id
-        ).values('table_name', 'row_count', 'quality_score')
-        
-        return Response(list(tables))
-```
-
-**After (Fast):**
-```python
-from django.core.cache import cache
-
-class DataStoreTablesView(APIView):
-    def get(self, request, datastore_id):
-        # Try cache first
-        cache_key = f"tables_{datastore_id}"
-        tables = cache.get(cache_key)
-        
-        if tables is None:
-            # Cache miss - query database
-            tables = list(TableProfile.objects.filter(
-                datastore_id=datastore_id
-            ).values('table_name', 'row_count', 'quality_score'))
-            
-            # Store in cache for 10 minutes
-            cache.set(cache_key, tables, timeout=600)
-        
-        return Response(tables)
-```
-
-**Invalidate cache when data changes:**
-```python
-from django.core.cache import cache
-
-class DataStoreDeleteView(APIView):
-    def delete(self, request, datastore_id):
-        # Delete from database
-        DataStore.objects.filter(id=datastore_id).delete()
-        
-        # Invalidate cache
-        cache.delete(f"tables_{datastore_id}")
-        cache.delete(f"datastore_{datastore_id}")
-        
-        return Response(status=204)
-```
-
-### Example 2: Cache Query Results
-
-**Cache AI-generated SQL queries:**
+### Example 1: Cache AI Query Results
 
 ```python
-# localdbai/ingest/services/operations.py
 import hashlib
 from django.core.cache import cache
 
-def ask_datastore(datastore_id, question, related_datastores=None):
-    # Create cache key from question
-    cache_key = f"query_{datastore_id}_{hashlib.md5(question.encode()).hexdigest()}"
-    
+def _get_query_cache_key(datastore_id: str, question: str) -> str:
+    """Generate unique cache key from question"""
+    normalized = question.lower().strip()
+    hash_val = hashlib.md5(normalized.encode()).hexdigest()[:16]
+    return f"query:{datastore_id}:{hash_val}"
+
+def ask_datastore(datastore, question, related_ids=None):
     # Check cache
-    cached_result = cache.get(cache_key)
-    if cached_result:
-        return {
-            **cached_result,
-            'from_cache': True
+    cache_key = _get_query_cache_key(str(datastore.id), question)
+    cached = cache.get(cache_key)
+    
+    if cached:
+        logger.info(f"✓ Cache HIT: {question[:50]}")
+        return {**cached, 'from_cache': True}
+    
+    # Generate response
+    logger.info(f"✗ Cache MISS: {question[:50]}")
+    plan = _plan_operation(context)
+    results = _execute_plan(datastore, plan, related_ids)
+    
+    response = {'plan': plan, 'results': results}
+    
+    # Cache for 10 minutes
+    cache.set(cache_key, response, timeout=600)
+    
+    return {**response, 'from_cache': False}
+```
+
+### Example 2: Cache Table Metadata
+
+```python
+def get_table_metadata(datastore_id, table_name):
+    cache_key = f"metadata:{datastore_id}:{table_name}"
+    
+    metadata = cache.get(cache_key)
+    if metadata is None:
+        # Expensive database query
+        metadata = TableProfile.objects.get(
+            datastore_id=datastore_id,
+            table_name=table_name
+        )
+        metadata = {
+            'columns': metadata.column_details,
+            'row_count': metadata.row_count,
+            'quality_score': metadata.quality_score,
         }
+        cache.set(cache_key, metadata, timeout=3600)  # 1 hour
     
-    # Generate new response
-    result = _generate_ai_response(datastore_id, question, related_datastores)
-    
-    # Cache for 1 hour
-    cache.set(cache_key, result, timeout=3600)
-    
-    return {
-        **result,
-        'from_cache': False
-    }
+    return metadata
 ```
 
-### Example 3: Cache Embeddings
-
-**Embeddings are expensive to compute:**
+### Example 3: Cache API Responses
 
 ```python
-# localdbai/ingest/services/embedding_manager.py
-import hashlib
-from django.core.cache import cache, caches
+from django.views.decorators.cache import cache_page
+from rest_framework.decorators import api_view
 
-class EmbeddingManager:
-    def __init__(self):
-        self.embedding_cache = caches['embeddings']  # Use dedicated cache
-    
-    def get_embedding(self, text):
-        # Create cache key
-        text_hash = hashlib.sha256(text.encode()).hexdigest()
-        cache_key = f"emb_{text_hash}"
-        
-        # Check cache
-        embedding = self.embedding_cache.get(cache_key)
-        
-        if embedding is None:
-            # Generate embedding
-            embedding = self.model.encode(text)
-            
-            # Cache for 7 days
-            self.embedding_cache.set(cache_key, embedding.tolist(), timeout=604800)
-        
-        return embedding
-```
+# Cache entire view for 5 minutes
+@cache_page(60 * 5)
+@api_view(['GET'])
+def datastore_list(request):
+    return Response(DataStore.objects.all().values())
 
-### Example 4: Cache Data Quality Scores
-
-**Quality analysis is CPU-intensive:**
-
-```python
-# localdbai/ingest/api_views.py
-class TableQualityView(APIView):
-    def get(self, request, datastore_id, table_name):
-        cache_key = f"quality_{datastore_id}_{table_name}"
-        quality_data = cache.get(cache_key)
-        
-        if quality_data is None:
-            # Expensive computation
-            from .services.data_profiler import generate_profile
-            
-            datastore = DataStore.objects.get(id=datastore_id)
-            quality_data = generate_profile(
-                datastore.db_file.path,
-                table_name
-            )
-            
-            # Cache for 1 hour
-            cache.set(cache_key, quality_data, timeout=3600)
-        
-        return Response(quality_data)
-```
-
-### Example 5: Cache Datastore List
-
-**Homepage loads all datastores:**
-
-```python
-# localdbai/ingest/api_views.py
+# Or manual caching with custom logic
 class DataStoreListView(APIView):
     def get(self, request):
         cache_key = "all_datastores"
-        datastores = cache.get(cache_key)
+        data = cache.get(cache_key)
         
-        if datastores is None:
-            datastores = list(DataStore.objects.all().values(
-                'id', 'name', 'file_type', 'file_size', 'uploaded_at'
-            ))
-            
-            # Cache for 5 minutes
-            cache.set(cache_key, datastores, timeout=300)
+        if data is None:
+            data = list(DataStore.objects.all().values())
+            cache.set(cache_key, data, timeout=300)
         
-        return Response(datastores)
+        return Response(data)
+```
+
+### Example 4: Cache Row Counts
+
+```python
+def get_row_count(datastore_id, table_name):
+    cache_key = f"rowcount:{datastore_id}:{table_name}"
     
-    def post(self, request):
-        # Create new datastore
-        serializer = DataStoreSerializer(data=request.data)
-        if serializer.is_valid():
-            datastore = serializer.save()
-            
-            # Invalidate list cache
-            cache.delete("all_datastores")
-            
-            return Response(serializer.data, status=201)
-        
-        return Response(serializer.errors, status=400)
+    count = cache.get(cache_key)
+    if count is None:
+        with sqlite_connection(db_path) as conn:
+            count = conn.execute(
+                f"SELECT COUNT(*) FROM {table_name}"
+            ).fetchone()[0]
+        cache.set(cache_key, count, timeout=3600)
+    
+    return count
 ```
 
 ---
 
-## Performance Optimization
+## Cache Invalidation
 
-### Batch Operations
+### Invalidate on Data Modification
 
-**Instead of:**
 ```python
-for datastore_id in datastore_ids:
-    cache.set(f"ds_{datastore_id}", data[datastore_id])
-```
-
-**Use:**
-```python
-# Set multiple keys at once
-cache.set_many({
-    f"ds_{ds_id}": data[ds_id]
-    for ds_id in datastore_ids
-}, timeout=300)
-
-# Get multiple keys at once
-results = cache.get_many([f"ds_{ds_id}" for ds_id in datastore_ids])
-```
-
-### Compression
-
-**For large data:**
-```python
-import json
-import zlib
-
-def cache_large_data(key, data):
-    # Serialize and compress
-    json_data = json.dumps(data)
-    compressed = zlib.compress(json_data.encode())
+def _is_modifying_sql(sql_statements):
+    """Check if SQL modifies data"""
+    if isinstance(sql_statements, str):
+        sql_statements = [sql_statements]
     
-    cache.set(key, compressed, timeout=3600)
+    modifying = ['INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER']
+    
+    for sql in sql_statements or []:
+        if any(sql.strip().upper().startswith(kw) for kw in modifying):
+            return True
+    return False
 
-def get_large_data(key):
-    compressed = cache.get(key)
-    if compressed:
-        json_data = zlib.decompress(compressed).decode()
-        return json.loads(json_data)
-    return None
+def invalidate_datastore_cache(datastore_id):
+    """Clear all cached data for a datastore"""
+    patterns = [
+        f"query:{datastore_id}:*",
+        f"metadata:{datastore_id}:*",
+        f"rowcount:{datastore_id}:*",
+    ]
+    
+    for pattern in patterns:
+        cache.delete_pattern(pattern)
+    
+    logger.info(f"Invalidated cache for datastore {datastore_id}")
 ```
 
-### Cache Warming
+### Django Signals for Auto-Invalidation
 
-**Pre-populate cache on startup:**
 ```python
-# management/commands/warm_cache.py
-from django.core.management.base import BaseCommand
-from django.core.cache import cache
-from localdbai.ingest.models import DataStore, TableProfile
+from django.db.models.signals import post_save, post_delete
+from django.dispatch import receiver
 
-class Command(BaseCommand):
-    def handle(self, *args, **options):
-        self.stdout.write("Warming cache...")
-        
-        # Cache all datastores
-        datastores = list(DataStore.objects.all().values())
-        cache.set("all_datastores", datastores, timeout=600)
-        
-        # Cache table metadata for each datastore
-        for ds in DataStore.objects.all():
-            tables = list(TableProfile.objects.filter(
-                datastore=ds
-            ).values())
-            cache.set(f"tables_{ds.id}", tables, timeout=600)
-        
-        self.stdout.write(self.stdout.style.SUCCESS("✓ Cache warmed"))
-```
+@receiver([post_save, post_delete], sender=TableProfile)
+def invalidate_table_cache(sender, instance, **kwargs):
+    cache_key = f"metadata:{instance.datastore_id}:{instance.table_name}"
+    cache.delete(cache_key)
 
-**Run on startup:**
-```bash
-python manage.py warm_cache
+@receiver([post_save, post_delete], sender=DataStore)
+def invalidate_datastore_list(sender, instance, **kwargs):
+    cache.delete("all_datastores")
 ```
 
 ---
@@ -624,55 +460,51 @@ redis-cli
 # View all keys
 KEYS *
 
-# View keys matching pattern
-KEYS localdbai:*
+# View keys with prefix
+KEYS dbai:*
 
 # Get value
-GET localdbai:1:tables_abc123
+GET dbai:1:query:abc123
 
 # Delete key
-DEL localdbai:1:tables_abc123
+DEL dbai:1:query:abc123
 
-# View cache statistics
+# View stats
 INFO stats
 
-# Monitor real-time commands
+# Monitor live commands
 MONITOR
 
-# Clear all data (DANGEROUS!)
+# Memory usage
+INFO memory
+
+# Clear all (DANGEROUS!)
 FLUSHDB
 ```
 
-### Django Cache Statistics
+### Python Monitoring
 
-**Create utility function:**
 ```python
-# localdbai/ingest/utils/cache_stats.py
-from django.core.cache import cache
-import redis
-
 def get_cache_stats():
     """Get Redis cache statistics"""
+    import redis
     r = redis.Redis(host='127.0.0.1', port=6379, db=1)
+    
     info = r.info('stats')
+    memory = r.info('memory')
+    
+    hits = info.get('keyspace_hits', 0)
+    misses = info.get('keyspace_misses', 0)
+    total = hits + misses
     
     return {
         'total_keys': r.dbsize(),
-        'hits': info.get('keyspace_hits', 0),
-        'misses': info.get('keyspace_misses', 0),
-        'hit_rate': info.get('keyspace_hits', 0) / 
-                   (info.get('keyspace_hits', 0) + info.get('keyspace_misses', 1)) * 100,
-        'memory_used': r.info('memory')['used_memory_human'],
+        'hits': hits,
+        'misses': misses,
+        'hit_rate': f"{(hits / max(total, 1)) * 100:.1f}%",
+        'memory_used': memory.get('used_memory_human', 'N/A'),
+        'connected_clients': info.get('connected_clients', 0),
     }
-```
-
-**Add API endpoint:**
-```python
-# localdbai/ingest/api_views.py
-class CacheStatsView(APIView):
-    def get(self, request):
-        from .utils.cache_stats import get_cache_stats
-        return Response(get_cache_stats())
 ```
 
 ### Logging Cache Operations
@@ -680,16 +512,14 @@ class CacheStatsView(APIView):
 ```python
 import logging
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger('cache')
 
-def get_with_logging(cache_key):
-    value = cache.get(cache_key)
-    
+def cache_get_with_logging(key):
+    value = cache.get(key)
     if value is None:
-        logger.info(f"Cache MISS: {cache_key}")
+        logger.debug(f"MISS: {key}")
     else:
-        logger.info(f"Cache HIT: {cache_key}")
-    
+        logger.debug(f"HIT: {key}")
     return value
 ```
 
@@ -697,34 +527,28 @@ def get_with_logging(cache_key):
 
 ## Best Practices
 
-### 1. Naming Conventions
+### 1. Key Naming Convention
 
 ```python
-# Good: Descriptive, hierarchical keys
-cache_key = f"datastore:{datastore_id}:tables"
-cache_key = f"query:{datastore_id}:{query_hash}"
-cache_key = f"embedding:{text_hash}"
+# Good: Hierarchical, descriptive
+"dbai:query:{datastore_id}:{hash}"
+"dbai:metadata:{datastore_id}:{table_name}"
+"dbai:user:{user_id}:preferences"
 
-# Bad: Unclear keys
-cache_key = f"ds_{datastore_id}"
-cache_key = "data"
+# Bad: Unclear, flat
+"q_123"
+"data"
+"cache1"
 ```
 
 ### 2. TTL Guidelines
 
-```python
-# Very short (1-5 minutes) - Frequently changing data
-cache.set('live_metrics', data, timeout=60)
-
-# Short (5-30 minutes) - Semi-dynamic data
-cache.set('table_list', tables, timeout=600)
-
-# Medium (1-6 hours) - Rarely changing data
-cache.set('quality_scores', scores, timeout=3600)
-
-# Long (24+ hours) - Static data
-cache.set('embeddings', vectors, timeout=86400)
-```
+| Data Type | TTL | Reason |
+|-----------|-----|--------|
+| Live metrics | 60s | Frequently changing |
+| Query results | 600s (10 min) | Balance freshness/speed |
+| Table metadata | 3600s (1 hour) | Rarely changes |
+| Schema info | 86400s (24 hours) | Very stable |
 
 ### 3. Error Handling
 
@@ -733,169 +557,149 @@ def safe_cache_get(key, default=None):
     try:
         return cache.get(key, default)
     except Exception as e:
-        logger.error(f"Cache error: {e}")
+        logger.warning(f"Cache error: {e}")
         return default
 
 def safe_cache_set(key, value, timeout=300):
     try:
         cache.set(key, value, timeout=timeout)
     except Exception as e:
-        logger.error(f"Cache error: {e}")
+        logger.warning(f"Cache error: {e}")
 ```
 
-### 4. Cache Invalidation
+### 4. Avoid Cache Stampede
 
-```python
-# Invalidate related caches
-def invalidate_datastore_caches(datastore_id):
-    cache.delete_many([
-        f"datastore:{datastore_id}",
-        f"tables:{datastore_id}",
-        f"quality:{datastore_id}",
-        "all_datastores",  # List cache
-    ])
-```
-
-### 5. Avoid Cache Stampede
-
-**Problem:** Cache expires, 1000 requests hit database simultaneously
-
-**Solution: Lock pattern**
 ```python
 import time
+from django.core.cache import cache
 
-def get_with_lock(cache_key, fetch_func, timeout=300):
-    value = cache.get(cache_key)
+def get_with_lock(key, generate_func, timeout=300):
+    """Prevent multiple processes from regenerating same cache"""
+    value = cache.get(key)
     
     if value is None:
-        lock_key = f"{cache_key}:lock"
+        lock_key = f"{key}:lock"
         
         # Try to acquire lock
-        if cache.add(lock_key, "locked", timeout=10):
+        if cache.add(lock_key, "1", timeout=10):
             try:
-                # We got the lock - fetch data
-                value = fetch_func()
-                cache.set(cache_key, value, timeout=timeout)
+                value = generate_func()
+                cache.set(key, value, timeout=timeout)
             finally:
                 cache.delete(lock_key)
         else:
-            # Someone else is fetching - wait
-            time.sleep(0.1)
-            value = cache.get(cache_key)
-            
-            if value is None:
-                # Still not ready - fetch ourselves
-                value = fetch_func()
+            # Another process is generating, wait
+            time.sleep(0.5)
+            value = cache.get(key)
     
     return value
 ```
 
 ---
 
-## Performance Metrics
-
-### Expected Improvements
-
-| Operation | Before (DB) | After (Redis) | Speedup |
-|-----------|-------------|---------------|---------|
-| Get table list | 50ms | 1ms | 50x |
-| Get quality scores | 500ms | 5ms | 100x |
-| Get embeddings | 200ms | 2ms | 100x |
-| Get query results | 100ms | 2ms | 50x |
-
-### Monitoring
-
-**Add to your views:**
-```python
-import time
-
-def get_tables(datastore_id):
-    start = time.time()
-    
-    cache_key = f"tables_{datastore_id}"
-    tables = cache.get(cache_key)
-    
-    if tables is None:
-        tables = list(TableProfile.objects.filter(datastore_id=datastore_id).values())
-        cache.set(cache_key, tables, timeout=600)
-        source = "database"
-    else:
-        source = "cache"
-    
-    duration = (time.time() - start) * 1000  # Convert to ms
-    
-    logger.info(f"get_tables from {source}: {duration:.2f}ms")
-    
-    return tables
-```
-
----
-
 ## Troubleshooting
 
-### Redis Not Starting
+### Issue: Connection Refused
+
+```
+redis.exceptions.ConnectionError: Connection refused
+```
+
+**Solutions:**
+1. Check if Redis is running:
+   ```bash
+   docker ps  # For Docker
+   redis-cli ping  # For local
+   ```
+
+2. Check port:
+   ```bash
+   netstat -an | findstr 6379  # Windows
+   ```
+
+3. Check firewall settings
+
+### Issue: WSL Connection Failed
+
+**Solution:** Use WSL IP instead of localhost:
 
 ```bash
-# Check if Redis is running
-redis-cli ping
+# Get WSL IP
+wsl hostname -I
+# Returns: 172.30.240.17
 
-# If not, start it
-sudo service redis-server start  # Linux
-redis-server  # Windows
-
-# Check logs
-tail -f /var/log/redis/redis-server.log
+# Update settings.py
+'LOCATION': 'redis://172.30.240.17:6379/1',
 ```
 
-### Connection Refused
+### Issue: Cache Not Working (Returns None)
 
+**Debug steps:**
 ```python
-# Check Redis host/port in settings.py
-CACHES = {
-    'default': {
-        'LOCATION': 'redis://127.0.0.1:6379/1',  # Verify this
-    }
-}
-```
-
-### Cache Not Working
-
-```python
-# Test directly
 from django.core.cache import cache
 
-cache.set('test', 'value')
-print(cache.get('test'))  # Should print 'value'
+# Test basic operations
+cache.set('test', 'value', timeout=60)
+print(cache.get('test'))  # Should print: value
 
-# If None, check Redis connection
+# Check Redis directly
+import redis
+r = redis.Redis(host='127.0.0.1', port=6379, db=1)
+print(r.ping())  # Should print: True
 ```
 
-### Memory Issues
+### Issue: Keys Not Expiring
 
+**Check Redis maxmemory policy:**
 ```bash
-# Check Redis memory usage
-redis-cli INFO memory
-
-# Set max memory limit
-redis-cli CONFIG SET maxmemory 256mb
-redis-cli CONFIG SET maxmemory-policy allkeys-lru
+redis-cli CONFIG GET maxmemory-policy
+# Should be: allkeys-lru or volatile-lru
 ```
 
 ---
 
-## Next Steps
+## Quick Reference
 
-1. ✅ Install Redis
-2. ✅ Configure Django
-3. ✅ Implement caching in views
-4. ✅ Test performance improvements
-5. ✅ Monitor cache hit rates
-6. ✅ Optimize TTL values
+### Common Commands
 
-**Estimated Performance Gain:** 50-100x faster for cached data
+```python
+from django.core.cache import cache
+
+# Basic operations
+cache.set('key', 'value', timeout=300)
+cache.get('key')  # Returns value or None
+cache.get('key', 'default')  # Returns default if not found
+cache.delete('key')
+
+# Multiple keys
+cache.set_many({'k1': 'v1', 'k2': 'v2'})
+cache.get_many(['k1', 'k2'])
+cache.delete_many(['k1', 'k2'])
+
+# Increment/Decrement
+cache.set('counter', 0)
+cache.incr('counter')  # Returns 1
+cache.decr('counter')  # Returns 0
+
+# Check existence
+cache.has_key('key')  # Returns True/False
+
+# Clear all
+cache.clear()  # DANGEROUS!
+```
+
+### Connection String Format
+
+```
+redis://[[username:]password@]host[:port][/database]
+
+Examples:
+redis://localhost:6379/0
+redis://:mypassword@localhost:6379/1
+redis://user:pass@redis.example.com:6380/2
+rediss://user:pass@redis.example.com:6380/0  # SSL
+```
 
 ---
 
-**Related Guides:**
-- [CELERY_IMPLEMENTATION_GUIDE.md](CELERY_IMPLEMENTATION_GUIDE.md)
-- [LOAD_BALANCER_GUIDE.md](LOAD_BALANCER_GUIDE.md)
+**Next:** See `SCALABILITY_ARCHITECTURE_PLAN.md` for full system architecture
