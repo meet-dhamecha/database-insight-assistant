@@ -519,10 +519,16 @@
     const tableState = {
       activeTable: null,
       datastoreId: null,
+      isOnline: false,
       page: 1,
       pageSize: 250,
       total: 0,
     };
+
+    function getCsrfToken() {
+      const cookie = document.cookie.split('; ').find(row => row.startsWith('csrftoken='));
+      return cookie ? cookie.split('=')[1] : null;
+    }
 
     if (!datastoreId) {
       renderError('Missing datastore identifier.');
@@ -580,7 +586,15 @@
           dataType: 'json'
         });
 
-        renderTableList(datastoreId, tablesResponse);
+        // Handle both array and object response formats
+        let tables = [];
+        if (Array.isArray(tablesResponse)) {
+          tables = tablesResponse;
+        } else if (tablesResponse && Array.isArray(tablesResponse.tables)) {
+          tables = tablesResponse.tables;
+        }
+
+        renderTableList(datastoreId, tables);
 
         if (tableState.activeTable) {
           await loadTableRows(datastoreId, tableState.activeTable, tableState.page);
@@ -604,22 +618,32 @@
       tableState.total = 0;
     }
 
-    function renderDetail(detail, tables) {
-      const displayName = detail.original_filename || detail.name || 'Untitled datastore';
+    function renderDetail(detail, tablesResponse) {
+      const displayName = detail.display_name || detail.original_filename || detail.name || 'Untitled datastore';
       if (nameEl) nameEl.textContent = displayName;
 
+      const isOnline = detail.is_online || detail.source_type === 'online';
       const fileSize = detail.file_size ? formatBytes(detail.file_size) : null;
       const uploadedAt = formatDateTime(detail.uploaded_at);
       const totalRows = detail.metadata?.total_rows;
       const parts = [];
-      if (uploadedAt) parts.push(`Uploaded ${uploadedAt}`);
-      if (fileSize) parts.push(fileSize);
+
+      if (isOnline) {
+        // Online database info
+        if (detail.host) parts.push(`${detail.db_type_display || detail.db_type?.toUpperCase()} @ ${detail.host}`);
+        if (detail.database_name) parts.push(detail.database_name);
+        if (detail.is_connected !== false) parts.push('🟢 Connected');
+      } else {
+        // Local file info
+        if (uploadedAt) parts.push(`Uploaded ${uploadedAt}`);
+        if (fileSize) parts.push(fileSize);
+      }
       if (typeof totalRows === 'number') parts.push(`${totalRows} rows indexed`);
       if (metaEl) metaEl.textContent = parts.length ? parts.join(' · ') : 'Datastore metadata unavailable.';
 
       if (actionsEl) {
         actionsEl.innerHTML = '';
-        if (detail.download_url) {
+        if (detail.download_url && !isOnline) {
           const anchor = document.createElement('a');
           anchor.href = detail.download_url;
           anchor.textContent = '⬇ Download SQLite file';
@@ -627,9 +651,41 @@
           anchor.className = 'inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-brand-600 to-brand-500 px-4 py-2 font-semibold text-white shadow-md transition-all hover:from-brand-500 hover:to-brand-400 hover:shadow-glow';
           actionsEl.appendChild(anchor);
         }
+        if (isOnline) {
+          // Add refresh button for online databases
+          const refreshBtn = document.createElement('button');
+          refreshBtn.textContent = '↻ Refresh Connection';
+          refreshBtn.className = 'inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-teal-600 to-teal-500 px-4 py-2 font-semibold text-white shadow-md transition-all hover:from-teal-500 hover:to-teal-400 hover:shadow-glow';
+          refreshBtn.onclick = async () => {
+            refreshBtn.disabled = true;
+            refreshBtn.textContent = 'Refreshing...';
+            try {
+              await $.ajax({
+                url: `/api/datastores/${detail.id}/refresh/`,
+                method: 'POST',
+                headers: { 'X-CSRFToken': getCsrfToken() },
+              });
+              location.reload();
+            } catch (e) {
+              alert('Refresh failed: ' + (e.responseText || e.message));
+            } finally {
+              refreshBtn.disabled = false;
+              refreshBtn.textContent = '↻ Refresh Connection';
+            }
+          };
+          actionsEl.appendChild(refreshBtn);
+        }
       }
 
-      if (Array.isArray(tables) && tables.length) {
+      // Handle tables response - can be array or object with tables property
+      let tables = [];
+      if (Array.isArray(tablesResponse)) {
+        tables = tablesResponse;
+      } else if (tablesResponse && Array.isArray(tablesResponse.tables)) {
+        tables = tablesResponse.tables;
+      }
+
+      if (tables.length) {
         tableCountEl.textContent = `${tables.length}`;
         tableCountEl.classList.remove('hidden');
         tableCountEl.classList.add('inline-flex');
@@ -638,11 +694,12 @@
       }
 
       tableState.datastoreId = detail.id;
+      tableState.isOnline = isOnline;
       tableState.activeTable = null;
       tableState.page = 1;
       tableState.total = 0;
 
-      renderTableList(detail.id, tables || []);
+      renderTableList(detail.id, tables);
     }
 
     function renderTableList(id, tables) {

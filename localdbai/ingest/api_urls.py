@@ -4,7 +4,10 @@ from . import api_views
 
 
 urlpatterns = [
+    # Health check
     path("health/", api_views.HealthCheckView.as_view(), name="health-check"),
+    
+    # Datastore CRUD
     path("datastores/", api_views.DataStoreListView.as_view(), name="datastore-list"),
     path(
         "datastores/upload/",
@@ -26,11 +29,37 @@ urlpatterns = [
         api_views.DataStoreDeleteView.as_view(),
         name="datastore-delete",
     ),
+    
+    # Online Database Connection
+    path(
+        "datastores/connect/",
+        api_views.DataStoreConnectView.as_view(),
+        name="datastore-connect",
+    ),
+    path(
+        "datastores/test-connection/",
+        api_views.DataStoreTestConnectionView.as_view(),
+        name="datastore-test-connection",
+    ),
+    path(
+        "datastores/<uuid:id>/refresh/",
+        api_views.DataStoreRefreshView.as_view(),
+        name="datastore-refresh",
+    ),
+    
+    # Queries
     path(
         "datastores/<uuid:id>/query/",
         api_views.DataStoreQueryView.as_view(),
         name="datastore-query",
     ),
+    path(
+        "datastores/<uuid:id>/execute/",
+        api_views.DataStoreExecuteQueryView.as_view(),
+        name="datastore-execute",
+    ),
+    
+    # Tables
     path(
         "datastores/<uuid:id>/tables/",
         api_views.DataStoreTableListView.as_view(),
@@ -41,5 +70,9 @@ urlpatterns = [
         api_views.DataStoreTableRowsView.as_view(),
         name="datastore-table-rows",
     ),
+    path(
+        "datastores/<uuid:id>/tables/<str:table_name>/schema/",
+        api_views.DataStoreTableSchemaView.as_view(),
+        name="datastore-table-schema",
+    ),
 ]
-

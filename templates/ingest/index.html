@@ -129,12 +129,36 @@
 
     <main class="relative mx-auto w-full max-w-[1600px] px-6 py-10 md:px-10">
         <div class="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,2.6fr)]">
-            <!-- Upload Section -->
-            <section
+            <!-- Data Sources Section - Side by Side Upload/Connect -->
+            <section id="data-sources"
                 class="group hover-lift rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl transition-all hover:shadow-glow dark:border-slate-700/50">
-                <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-                    <div class="space-y-2">
-                        <div class="flex items-center gap-2">
+
+                <!-- Tab Navigation -->
+                <div class="flex border-b border-slate-200 dark:border-slate-700 mb-6">
+                    <button id="tab-upload" type="button"
+                        class="data-source-tab active flex items-center gap-2 px-6 py-3 text-sm font-semibold border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 transition-all"
+                        onclick="switchDataSourceTab('upload')">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                        Upload Files
+                    </button>
+                    <button id="tab-connect" type="button"
+                        class="data-source-tab flex items-center gap-2 px-6 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-all"
+                        onclick="switchDataSourceTab('connect')">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z" />
+                        </svg>
+                        Connect Online
+                    </button>
+                </div>
+
+                <!-- Upload Files Panel -->
+                <div id="panel-upload" class="data-source-panel">
+                    <div class="space-y-2 mb-4">
+                        <h2 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                             <div
                                 class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-400 to-brand-600">
                                 <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -142,32 +166,134 @@
                                         d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                                 </svg>
                             </div>
-                            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Upload Databases</h2>
-                        </div>
-                        <p class="text-sm text-slate-600 dark:text-slate-300">Drop in multiple SQLite files to explore
-                            them
+                            Upload Local Databases
+                        </h2>
+                        <p class="text-sm text-slate-600 dark:text-slate-300">Drop in SQLite files to explore them
                             instantly.</p>
                     </div>
-                </div>
-                <div id="drop-zone"
-                    class="mt-6 flex cursor-pointer flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-brand-500/70 bg-gradient-to-br from-brand-50/60 to-indigo-50/60 px-8 py-40 min-h-[280px] text-center text-brand-700 shadow-inner transition-all duration-300 hover:border-brand-500 hover:bg-gradient-to-br hover:from-brand-100/80 hover:to-indigo-100/80 hover:shadow-glow dark:border-brand-400/70 dark:from-brand-900/30 dark:to-indigo-900/30 dark:text-brand-200 dark:hover:from-brand-800/40 dark:hover:to-indigo-800/40">
-                    <div
-                        class="flex h-16 w-16 items-center justify-center rounded-full bg-brand-500/10 dark:bg-brand-400/20">
-                        <svg class="h-8 w-8 text-brand-600 dark:text-brand-400" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                        </svg>
+                    <div id="drop-zone"
+                        class="flex cursor-pointer flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-brand-500/70 bg-gradient-to-br from-brand-50/60 to-indigo-50/60 px-8 py-16 min-h-[220px] text-center text-brand-700 shadow-inner transition-all duration-300 hover:border-brand-500 hover:bg-gradient-to-br hover:from-brand-100/80 hover:to-indigo-100/80 hover:shadow-glow dark:border-brand-400/70 dark:from-brand-900/30 dark:to-indigo-900/30 dark:text-brand-200 dark:hover:from-brand-800/40 dark:hover:to-indigo-800/40">
+                        <div
+                            class="flex h-14 w-14 items-center justify-center rounded-full bg-brand-500/10 dark:bg-brand-400/20">
+                            <svg class="h-7 w-7 text-brand-600 dark:text-brand-400" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                            </svg>
+                        </div>
+                        <p class="text-base font-bold dark:text-white">Drag & drop SQLite files here or click to browse
+                        </p>
+                        <p class="text-sm text-brand-600 dark:text-brand-300">Supports .db, .sqlite, .sqlite3, .csv,
+                            .json, .xml, .sql</p>
+                        <input id="file-input" type="file" accept=".db,.sqlite,.sqlite3,.csv,.json,.xml,.sql" multiple
+                            hidden />
                     </div>
-                    <p class="text-base font-bold dark:text-white">Drag &amp; drop SQLite files here or click to browse
-                    </p>
-                    <p class="text-sm text-brand-600 dark:text-brand-300">Supports .db, .sqlite, .sqlite3, .csv, .json,
-                        .xml,
-                        .sql</p>
-                    <input id="file-input" type="file" accept=".db,.sqlite,.sqlite3,.csv,.json,.xml,.sql" multiple
-                        hidden />
+                    <div id="upload-status" class="mt-4 text-sm text-slate-500 dark:text-slate-300" aria-live="polite">
+                    </div>
                 </div>
-                <div id="upload-status" class="mt-4 text-sm text-slate-500 dark:text-slate-300" aria-live="polite">
+
+                <!-- Connect Online Panel -->
+                <div id="panel-connect" class="data-source-panel hidden">
+                    <div class="space-y-2 mb-4">
+                        <h2 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <div
+                                class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-teal-600">
+                                <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z" />
+                                </svg>
+                            </div>
+                            Connect to Online Database
+                        </h2>
+                        <p class="text-sm text-slate-600 dark:text-slate-300">Connect to PostgreSQL, MySQL, or SQL
+                            Server using a connection string.</p>
+                    </div>
+
+                    <form id="connect-form" class="space-y-5">
+                        <!-- Database Type Selection -->
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Database
+                                Type</label>
+                            <div class="grid grid-cols-3 gap-3">
+                                <button type="button" data-db-type="postgresql"
+                                    class="db-type-btn selected flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 transition-all hover:shadow-md">
+                                    <svg class="h-8 w-8 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24"
+                                        fill="currentColor">
+                                        <path
+                                            d="M17.128 0a10.134 10.134 0 0 0-2.755.403l-.063.02A10.922 10.922 0 0 0 12.6.258C11.422.238 10.403.524 9.594 1.065c-.618-.373-1.313-.603-2.053-.693A5.9 5.9 0 0 0 5.35.5c-1.373.196-2.467.777-3.152 1.67C1.319 3.27.844 4.748.764 6.542c-.028.63.01 1.218.058 1.834.013.158.025.32.037.484.11 1.485.38 2.947.888 4.18.28.68.64 1.288 1.083 1.79.134.153.28.297.437.432.067.057.136.113.206.167.203.156.423.294.659.41.208.103.426.18.651.233.106.024.214.042.322.055.124.014.249.022.373.022.175-.001.35-.015.522-.042l.102-.018c.127-.025.251-.057.372-.096.046-.015.091-.031.136-.049.116-.044.227-.095.334-.152l.054-.03c.066-.039.127-.08.186-.123a6.51 6.51 0 0 0 .188-.14c.015.116.031.232.049.347.051.33.11.652.181.963l.032.14c.092.38.205.738.346 1.065.198.46.445.861.759 1.17.339.333.754.547 1.227.595.133.013.267.013.4.002.25-.02.496-.073.73-.158.167-.06.325-.137.47-.232.127-.083.244-.18.349-.291.106-.111.199-.236.277-.374.078-.138.14-.287.186-.448.046-.16.076-.331.09-.513.007-.093.01-.188.01-.287l-.003-1.47c-.002-.545-.005-1.096-.005-1.652 0-.315-.005-.63-.015-.945-.006-.183-.015-.367-.026-.55.068-.035.134-.072.198-.11.16-.098.311-.205.452-.323.165-.138.313-.29.442-.458l.053-.073c.127-.179.232-.378.31-.596.037-.104.068-.21.092-.32.024-.114.04-.23.048-.348.008-.117.009-.237.001-.358a3.015 3.015 0 0 0-.05-.353 2.108 2.108 0 0 0-.08-.27c.18-.108.35-.233.506-.377.085-.079.166-.162.243-.25a2.83 2.83 0 0 0 .322-.433c.047-.077.09-.157.13-.24l.018-.04c.109-.24.179-.495.21-.762.019-.161.025-.324.02-.489a3.56 3.56 0 0 0-.122-.819 3.404 3.404 0 0 0-.2-.521l-.014-.03a3.49 3.49 0 0 0-.145-.267c-.02-.032-.04-.063-.062-.094l-.025-.034a2.08 2.08 0 0 0-.167-.203c.063-.232.11-.468.14-.707.03-.24.044-.484.042-.73a6.462 6.462 0 0 0-.09-.94 5.317 5.317 0 0 0-.26-.914 4.09 4.09 0 0 0-.222-.49l-.036-.063a3.382 3.382 0 0 0-.303-.432 2.86 2.86 0 0 0-.254-.275l-.043-.039a2.482 2.482 0 0 0-.322-.244c-.06-.038-.121-.073-.184-.105l-.018-.009a2.074 2.074 0 0 0-.246-.104 2.173 2.173 0 0 0-.303-.082c-.091-.018-.183-.032-.277-.04a3.01 3.01 0 0 0-.324-.013c-.148.003-.295.016-.44.04l-.073.013A4.93 4.93 0 0 0 17.128 0z" />
+                                    </svg>
+                                    <span
+                                        class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">PostgreSQL</span>
+                                </button>
+                                <button type="button" data-db-type="mysql"
+                                    class="db-type-btn flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 transition-all hover:border-orange-500 hover:shadow-md">
+                                    <svg class="h-8 w-8 text-orange-600 dark:text-orange-400" viewBox="0 0 24 24"
+                                        fill="currentColor">
+                                        <path
+                                            d="M16.405 5.501c-.115 0-.193.014-.274.033v.013h.014c.054.104.146.18.214.273.054.107.1.214.154.32l.014-.015c.094-.066.14-.172.14-.333-.04-.047-.046-.094-.08-.14-.04-.067-.126-.1-.18-.153zM5.77 18.695c-.64.047-1.14.413-1.14.847 0 .7 1.287 1.16 2.76.98 1.58-.2 2.74-.754 2.74-1.427 0-.32-.22-.627-.62-.8-.574-.247-1.34-.433-2.28-.493l-.42-.026a11.847 11.847 0 0 0-1.04-.08zm6.05-10.15c-.107-.3-.36-.527-.68-.6-.146-.047-.28-.06-.4-.06-.247 0-.427.06-.573.133a2.85 2.85 0 0 0-.467.254c.253.053.5.127.75.127.12 0 .233-.014.333-.014.233 0 .44.04.633.08.107.033.207.033.3.053.047.014.113.033.16.047l-.056-.02zm1.267.887c.32.267.667.467.927.74.08.08.153.167.22.247.034.04.067.087.1.127.04.054.047.113.087.16.26.34.38.673.467 1.02.053.194.053.393.053.593-.08.007-.127-.02-.18-.047a7.294 7.294 0 0 0-.6-.227c-.267-.1-.527-.207-.787-.333a4.757 4.757 0 0 1-.427-.247c-.033-.02-.06-.047-.093-.067-.027-.013-.047-.04-.074-.053l-.44-.36a7.93 7.93 0 0 0-.633-.533c-.2-.167-.393-.34-.573-.527a3.66 3.66 0 0 1-.3-.334c-.1-.12-.18-.253-.253-.393a2.606 2.606 0 0 1-.2-.467c-.04-.154-.06-.313-.073-.48a3.17 3.17 0 0 1 .133-.893c.067-.227.167-.44.293-.64.12-.187.267-.36.44-.513.173-.147.36-.28.56-.4.2-.12.413-.22.633-.3.42-.16.867-.26 1.327-.287.113-.007.22-.007.327-.007.307 0 .6.027.887.067.287.047.567.113.84.2.127.047.267.1.373.167.107.067.2.14.287.22a.988.988 0 0 1 .22.334c.054.127.087.273.107.42.013.147.013.293-.007.447-.02.147-.06.287-.113.42-.053.127-.127.247-.207.353-.087.107-.18.207-.293.3-.04.033-.08.06-.127.093l.58.693zm-4.667-3.8c-.247.027-.474.053-.7.093-.24.04-.46.1-.68.173-.213.08-.42.167-.613.28-.193.12-.373.267-.527.447a1.694 1.694 0 0 0-.333.647 2.11 2.11 0 0 0-.067.58v.053l.014-.013c.193-.307.46-.56.76-.747.3-.187.64-.313.993-.38a3.14 3.14 0 0 1 .667-.053c.127 0 .24 0 .36.013.113.014.22.027.327.047.113.027.18.04.247.053.06.02.087.04.08.067-.02.027-.06.04-.113.047a3.553 3.553 0 0 0-.427.12c-.293.107-.573.267-.82.473-.254.213-.48.46-.667.74-.187.287-.327.6-.413.94a2.95 2.95 0 0 0-.1.573c0 .08-.007.153-.007.227 0 .167.014.327.047.487.04.167.087.327.16.48a2.6 2.6 0 0 0 .267.44c.12.147.26.28.413.4.16.12.34.22.533.3.047.02.1.033.147.053v-.027c.02-.207.047-.413.087-.62.04-.207.093-.407.16-.607a4.97 4.97 0 0 1 .227-.593c.087-.2.187-.393.3-.58.12-.193.253-.373.4-.547.147-.18.307-.347.48-.5.173-.153.36-.3.553-.427.2-.127.413-.24.633-.34.22-.1.447-.187.68-.26.233-.073.473-.127.713-.167.24-.04.487-.06.733-.06.167 0 .327.007.487.027.16.02.32.047.473.08.153.04.3.087.44.147.147.06.28.127.407.207.133.08.253.167.36.267.113.1.22.207.313.327.093.12.173.247.24.38.067.14.12.287.16.44.033.153.053.313.06.473.007.167 0 .333-.02.5-.02.167-.053.333-.1.493-.053.16-.12.32-.2.467-.08.153-.173.293-.28.427-.113.133-.24.253-.373.36-.14.113-.287.213-.447.3-.16.087-.327.16-.5.22-.173.053-.353.093-.533.12-.18.027-.367.04-.553.04-.26 0-.52-.02-.78-.067a4.3 4.3 0 0 1-.74-.2c-.04-.013-.087-.033-.127-.047v.027c-.007.093.013.18.047.267.04.087.093.16.16.227.067.067.147.127.233.173.087.047.18.087.28.12.1.033.2.06.3.08.1.02.207.027.307.033h.213c.107-.006.207-.02.307-.04.1-.02.194-.047.287-.08.093-.033.18-.073.26-.12.087-.047.16-.1.227-.16.067-.06.127-.126.173-.2.053-.073.093-.153.12-.24.033-.087.047-.18.047-.273 0-.033 0-.06-.007-.093l.007-.007c.06.127.113.247.167.373.053.127.093.26.12.393.027.14.047.28.053.42.007.147 0 .293-.02.44-.02.147-.053.287-.1.427-.047.14-.107.273-.18.4a2.26 2.26 0 0 1-.253.373c-.1.12-.213.227-.333.327a2.51 2.51 0 0 1-.4.267c-.147.08-.3.147-.46.2-.16.053-.327.087-.5.107-.167.02-.34.027-.507.02-.173-.007-.34-.033-.507-.067a3.26 3.26 0 0 1-.48-.133c-.153-.06-.3-.127-.44-.207a2.76 2.76 0 0 1-.387-.273 2.42 2.42 0 0 1-.32-.327 2.12 2.12 0 0 1-.247-.373c-.067-.133-.12-.273-.16-.42-.04-.147-.067-.3-.08-.453-.02-.16-.02-.32-.007-.48.02-.16.053-.313.1-.46a.024.024 0 0 0-.014-.013l-.013.013c-.24-.027-.48-.06-.72-.107a5.773 5.773 0 0 1-.7-.187 4.453 4.453 0 0 1-.653-.28 3.4 3.4 0 0 1-.573-.38 2.68 2.68 0 0 1-.467-.473c-.133-.18-.247-.373-.333-.58a2.8 2.8 0 0 1-.18-.653c-.04-.227-.053-.46-.04-.693.013-.233.053-.46.12-.68.067-.22.16-.433.273-.633.12-.2.26-.387.42-.56.16-.167.34-.32.533-.453.2-.14.413-.26.64-.36.227-.1.467-.18.713-.24.247-.06.5-.1.76-.12z" />
+                                    </svg>
+                                    <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">MySQL</span>
+                                </button>
+                                <button type="button" data-db-type="mssql"
+                                    class="db-type-btn flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 transition-all hover:border-blue-500 hover:shadow-md">
+                                    <svg class="h-8 w-8 text-blue-600 dark:text-blue-400" viewBox="0 0 24 24"
+                                        fill="currentColor">
+                                        <path
+                                            d="M4.953 2v20l14.094-2.5V4.5L4.953 2zm11.11 11.08c-.01.81-.468 1.51-1.276 1.51-.556 0-.96-.24-1.153-.6-.181-.34-.204-.74-.204-1.47V10h2.166V8.77h-2.166V6.62l-1.563.3v1.85H10v1.23h1.867v2.77c0 .88.087 1.52.445 2.03.37.53 1.01.81 1.8.81 1.42 0 2.398-.95 2.398-2.71v-.74l-1.448-.08v.28zm-8.22-.81c.468 0 .87-.07 1.256-.21v-1.18c-.35.18-.75.28-1.17.28-.69 0-1.1-.5-1.1-1.38 0-.81.48-1.42 1.18-1.42.38 0 .7.08 1.03.24V7.34c-.35-.13-.72-.2-1.15-.2-1.55 0-2.67 1.05-2.67 2.75 0 1.56.97 2.58 2.63 2.58z" />
+                                    </svg>
+                                    <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">SQL
+                                        Server</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Connection Name -->
+                        <div>
+                            <label for="connection-name"
+                                class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Connection
+                                Name</label>
+                            <input type="text" id="connection-name" placeholder="My Production Database"
+                                class="w-full rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-3 text-slate-900 dark:text-white placeholder-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-400/30"
+                                required />
+                        </div>
+
+                        <!-- Connection String -->
+                        <div>
+                            <label for="connection-string"
+                                class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Connection
+                                String</label>
+                            <textarea id="connection-string" rows="2"
+                                placeholder="postgresql://user:password@host:5432/database"
+                                class="w-full rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-3 text-slate-900 dark:text-white placeholder-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-400/30 font-mono text-sm"
+                                required></textarea>
+                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400" id="connection-hint">
+                                Format: postgresql://user:password@host:5432/database
+                            </p>
+                        </div>
+
+                        <!-- Buttons -->
+                        <div class="flex items-center gap-3">
+                            <button type="button" id="test-connection-btn"
+                                class="inline-flex items-center gap-2 rounded-xl border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-5 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 transition-all hover:border-brand-500 hover:bg-brand-50 dark:hover:bg-brand-900/30 focus:outline-none focus:ring-2 focus:ring-brand-400/50">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                Test Connection
+                            </button>
+                            <button type="submit" id="connect-btn"
+                                class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg transition-all hover:from-emerald-500 hover:to-teal-500 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-emerald-400/50">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M13 10V3L4 14h7v7l9-11h-7z" />
+                                </svg>
+                                Connect & Explore
+                            </button>
+                        </div>
+
+                        <!-- Connection Status -->
+                        <div id="connection-status" class="hidden mt-4 p-4 rounded-xl"></div>
+                    </form>
                 </div>
             </section>
 
@@ -261,6 +387,290 @@
                 applyTheme(nextTheme);
             });
         }
+
+        // ========================================
+        // DATA SOURCE TAB SWITCHING
+        // ========================================
+        let selectedDbType = 'postgresql';
+
+        function switchDataSourceTab(tab) {
+            // Update tab buttons
+            document.querySelectorAll('.data-source-tab').forEach(btn => {
+                btn.classList.remove('active', 'border-brand-500', 'text-brand-600', 'dark:text-brand-400');
+                btn.classList.add('border-transparent', 'text-slate-500');
+            });
+
+            const activeTab = document.getElementById(`tab-${tab}`);
+            if (activeTab) {
+                activeTab.classList.add('active', 'border-brand-500', 'text-brand-600', 'dark:text-brand-400');
+                activeTab.classList.remove('border-transparent', 'text-slate-500');
+            }
+
+            // Update panels
+            document.querySelectorAll('.data-source-panel').forEach(panel => {
+                panel.classList.add('hidden');
+            });
+
+            const activePanel = document.getElementById(`panel-${tab}`);
+            if (activePanel) {
+                activePanel.classList.remove('hidden');
+            }
+        }
+
+        // ========================================
+        // DATABASE TYPE SELECTION
+        // ========================================
+        const connectionHints = {
+            'postgresql': 'Format: postgresql://user:password@host:5432/database',
+            'mysql': 'Format: mysql://user:password@host:3306/database',
+            'mssql': 'Format: Server=host;Database=db;User Id=user;Password=pass;',
+        };
+
+        document.querySelectorAll('.db-type-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+
+                // Remove selected from all
+                document.querySelectorAll('.db-type-btn').forEach(b => {
+                    b.classList.remove('selected', 'border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-900/30', 'border-orange-500', 'bg-orange-50', 'dark:bg-orange-900/30', 'border-blue-500', 'bg-blue-50', 'dark:bg-blue-900/30');
+                    b.classList.add('border-slate-200', 'dark:border-slate-600', 'bg-white', 'dark:bg-slate-800');
+                });
+
+                // Add selected to clicked
+                const dbType = btn.dataset.dbType;
+                selectedDbType = dbType;
+                btn.classList.remove('border-slate-200', 'dark:border-slate-600', 'bg-white', 'dark:bg-slate-800');
+
+                if (dbType === 'postgresql') {
+                    btn.classList.add('selected', 'border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-900/30');
+                } else if (dbType === 'mysql') {
+                    btn.classList.add('selected', 'border-orange-500', 'bg-orange-50', 'dark:bg-orange-900/30');
+                } else if (dbType === 'mssql') {
+                    btn.classList.add('selected', 'border-blue-500', 'bg-blue-50', 'dark:bg-blue-900/30');
+                }
+
+                // Update hint
+                const hint = document.getElementById('connection-hint');
+                if (hint) {
+                    hint.textContent = connectionHints[dbType];
+                }
+
+                // Update placeholder
+                const connStr = document.getElementById('connection-string');
+                if (connStr) {
+                    if (dbType === 'postgresql') {
+                        connStr.placeholder = 'postgresql://user:password@host:5432/database';
+                    } else if (dbType === 'mysql') {
+                        connStr.placeholder = 'mysql://user:password@host:3306/database';
+                    } else if (dbType === 'mssql') {
+                        connStr.placeholder = 'Server=host;Database=db;User Id=user;Password=pass;';
+                    }
+                }
+            });
+        });
+
+        // ========================================
+        // TEST CONNECTION
+        // ========================================
+        const testConnectionBtn = document.getElementById('test-connection-btn');
+        const connectionStatus = document.getElementById('connection-status');
+
+        if (testConnectionBtn) {
+            testConnectionBtn.addEventListener('click', async () => {
+                const connectionString = document.getElementById('connection-string')?.value?.trim();
+
+                if (!connectionString) {
+                    showConnectionStatus('error', 'Please enter a connection string');
+                    return;
+                }
+
+                testConnectionBtn.disabled = true;
+                testConnectionBtn.innerHTML = `
+                    <svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    Testing...
+                `;
+
+                try {
+                    const token = ensureCSRFToken();
+                    const response = await fetch('/api/datastores/test-connection/', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': token,
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ connection_string: connectionString }),
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        showConnectionStatus('success', `
+                            <div class="flex items-center gap-2">
+                                <svg class="h-5 w-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <strong>Connection Successful!</strong>
+                            </div>
+                            <div class="mt-2 text-sm">
+                                <span class="font-medium">Database:</span> ${data.db_type?.toUpperCase() || 'Unknown'}<br>
+                                <span class="font-medium">Host:</span> ${data.host || 'N/A'}<br>
+                                <span class="font-medium">Tables Found:</span> ${data.tables_count || 0}
+                            </div>
+                        `);
+                    } else {
+                        showConnectionStatus('error', `
+                            <div class="flex items-center gap-2">
+                                <svg class="h-5 w-5 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <strong>Connection Failed</strong>
+                            </div>
+                            <div class="mt-1 text-sm">${data.message || 'Unknown error'}</div>
+                        `);
+                    }
+                } catch (error) {
+                    showConnectionStatus('error', `
+                        <div class="flex items-center gap-2">
+                            <svg class="h-5 w-5 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <strong>Error</strong>
+                        </div>
+                        <div class="mt-1 text-sm">${error.message}</div>
+                    `);
+                } finally {
+                    testConnectionBtn.disabled = false;
+                    testConnectionBtn.innerHTML = `
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        Test Connection
+                    `;
+                }
+            });
+        }
+
+        function showConnectionStatus(type, message) {
+            if (!connectionStatus) return;
+
+            connectionStatus.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'bg-rose-50', 'border-rose-200', 'text-rose-800', 'dark:bg-emerald-900/30', 'dark:border-emerald-700', 'dark:text-emerald-200', 'dark:bg-rose-900/30', 'dark:border-rose-700', 'dark:text-rose-200');
+
+            if (type === 'success') {
+                connectionStatus.classList.add('bg-emerald-50', 'border', 'border-emerald-200', 'text-emerald-800', 'dark:bg-emerald-900/30', 'dark:border-emerald-700', 'dark:text-emerald-200');
+            } else {
+                connectionStatus.classList.add('bg-rose-50', 'border', 'border-rose-200', 'text-rose-800', 'dark:bg-rose-900/30', 'dark:border-rose-700', 'dark:text-rose-200');
+            }
+
+            connectionStatus.innerHTML = message;
+        }
+
+        // ========================================
+        // CONNECT FORM SUBMISSION
+        // ========================================
+        const connectForm = document.getElementById('connect-form');
+
+        if (connectForm) {
+            connectForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+
+                const name = document.getElementById('connection-name')?.value?.trim();
+                const connectionString = document.getElementById('connection-string')?.value?.trim();
+
+                if (!name || !connectionString) {
+                    showConnectionStatus('error', 'Please fill in all fields');
+                    return;
+                }
+
+                const connectBtn = document.getElementById('connect-btn');
+                if (connectBtn) {
+                    connectBtn.disabled = true;
+                    connectBtn.innerHTML = `
+                        <svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        Connecting...
+                    `;
+                }
+
+                try {
+                    const token = ensureCSRFToken();
+                    const response = await fetch('/api/datastores/connect/', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': token,
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({
+                            name: name,
+                            connection_string: connectionString,
+                            db_type: selectedDbType,
+                        }),
+                    });
+
+                    const data = await response.json();
+
+                    if (response.ok && data.datastore) {
+                        showConnectionStatus('success', `
+                            <div class="flex items-center gap-2">
+                                <svg class="h-5 w-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <strong>Connected Successfully!</strong>
+                            </div>
+                            <div class="mt-2 text-sm">
+                                Found <strong>${data.tables_count}</strong> tables. Redirecting...
+                            </div>
+                        `);
+
+                        // Refresh datastore list
+                        await loadDatastores();
+
+                        // Clear form
+                        document.getElementById('connection-name').value = '';
+                        document.getElementById('connection-string').value = '';
+
+                        // Auto-select the new datastore
+                        selectedDatastore = data.datastore.id;
+
+                    } else {
+                        showConnectionStatus('error', `
+                            <div class="flex items-center gap-2">
+                                <svg class="h-5 w-5 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <strong>Connection Failed</strong>
+                            </div>
+                            <div class="mt-1 text-sm">${data.error || 'Unknown error'}</div>
+                        `);
+                    }
+                } catch (error) {
+                    showConnectionStatus('error', `
+                        <div class="flex items-center gap-2">
+                            <svg class="h-5 w-5 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <strong>Error</strong>
+                        </div>
+                        <div class="mt-1 text-sm">${error.message}</div>
+                    `);
+                } finally {
+                    if (connectBtn) {
+                        connectBtn.disabled = false;
+                        connectBtn.innerHTML = `
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                            Connect & Explore
+                        `;
+                    }
+                }
+            });
+        }
+
 
         function getCookie(name) {
             const value = `; ${document.cookie}`;
@@ -500,6 +910,7 @@
                 const isActive = selectedDatastore === ds.id;
                 const isIncluded = relatedSelections.has(ds.id);
                 const isSelectedForDelete = deleteSelections.has(ds.id);
+                const isOnline = ds.is_online || ds.source_type === 'online';
 
                 item.className =
                     'flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white/90 p-5 shadow-slate-200/40 transition duration-150 hover:border-brand-500/60 hover:shadow-lg dark:border-slate-700/90 dark:bg-slate-800/30 dark:hover:border-brand-500/50 dark:hover:shadow-surface ' +
@@ -510,15 +921,51 @@
                 const totalRows = ds.metadata?.total_rows;
                 const fileSize = ds.file_size ? formatBytes(ds.file_size) : null;
 
-                // Use original_filename as the main display name
-                const displayName = ds.original_filename || ds.name;
+                // Use display_name if available, otherwise fallback
+                const displayName = ds.display_name || ds.original_filename || ds.name;
+
+                // Database type badge for online databases
+                const dbTypeBadge = isOnline ? `
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${ds.db_type === 'postgresql' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' :
+                        ds.db_type === 'mysql' ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300' :
+                            ds.db_type === 'mssql' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' :
+                                'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
+                    }">
+                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z" />
+                        </svg>
+                        ${ds.db_type_display || ds.db_type?.toUpperCase() || 'ONLINE'}
+                    </span>
+                ` : `
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                        </svg>
+                        LOCAL
+                    </span>
+                `;
+
+                // Connection status indicator for online databases
+                const connectionStatus = isOnline ? `
+                    <span class="inline-flex items-center gap-1 text-xs ${ds.is_connected !== false ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+                        <span class="h-2 w-2 rounded-full ${ds.is_connected !== false ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}"></span>
+                        ${ds.is_connected !== false ? 'Connected' : 'Disconnected'}
+                    </span>
+                ` : '';
 
                 item.innerHTML = `
             <div class="flex flex-col gap-3">
               <div class="flex items-start justify-between gap-4">
                 <div class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer" data-toggle-delete="${ds.id}">
                   <input type="checkbox" data-delete-select value="${ds.id}" ${isSelectedForDelete ? 'checked' : ''} class="h-5 w-5 rounded text-rose-600 focus:ring-rose-400 border-slate-300 cursor-pointer flex-shrink-0" title="Select for deletion" />
-                  <strong class="text-base font-semibold text-slate-900 dark:text-white block truncate hover:text-brand-600 dark:hover:text-brand-400 transition-colors" title="${displayName}">${displayName}</strong>
+                  <div class="flex flex-col gap-1 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <strong class="text-base font-semibold text-slate-900 dark:text-white truncate hover:text-brand-600 dark:hover:text-brand-400 transition-colors" title="${displayName}">${displayName}</strong>
+                      ${dbTypeBadge}
+                      ${connectionStatus}
+                    </div>
+                    ${isOnline && ds.host ? `<span class="text-xs text-slate-500 dark:text-slate-400 truncate">${ds.host}${ds.database_name ? '/' + ds.database_name : ''}</span>` : ''}
+                  </div>
                 </div>
                 <div class="flex items-center gap-4 flex-shrink-0">
                   <label class="inline-flex items-center gap-2 text-sm cursor-pointer ${isActive ? 'text-brand-600 font-semibold dark:text-brand-400' : 'text-slate-600 dark:text-slate-100 hover:text-brand-500'}">
@@ -533,7 +980,7 @@
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 ${tableCount !== null ? metaPill('Tables', tableCount, 'M12 4v16m8-8H4') : ''}
-                ${typeof totalRows === 'number' ? metaPill('Rows', totalRows, 'M4 6h16M4 12h16M4 18h16') : ''}
+                ${typeof totalRows === 'number' ? metaPill('Rows', formatNumber(totalRows), 'M4 6h16M4 12h16M4 18h16') : ''}
                 ${fileSize ? metaPill('Size', fileSize, 'M6 2h9l5 5v15H6z') : ''}
               </div>
               <div class="flex flex-wrap items-center gap-3 text-sm">
@@ -544,6 +991,12 @@
                   </svg>
                   View data
                 </button>
+                ${isOnline ? `<button type="button" data-refresh-datastore="${ds.id}" class="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 font-medium text-white transition hover:bg-teal-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 dark:bg-teal-500 dark:hover:bg-teal-400">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                  Refresh
+                </button>` : ''}
                 ${ds.download_url ? `<button type="button" data-download-url="${ds.download_url}" data-filename="${displayName}" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white transition hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 dark:bg-emerald-500 dark:hover:bg-emerald-400">
                   <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -645,6 +1098,46 @@
                     });
                 }
 
+                // Refresh button handler for online databases
+                const refreshButton = item.querySelector('button[data-refresh-datastore]');
+                if (refreshButton) {
+                    refreshButton.addEventListener('click', async (event) => {
+                        event.stopPropagation();
+                        const originalContent = refreshButton.innerHTML;
+                        refreshButton.disabled = true;
+                        refreshButton.innerHTML = `
+                            <svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            Refreshing...
+                        `;
+
+                        try {
+                            const token = ensureCSRFToken();
+                            const response = await fetch(`/api/datastores/${ds.id}/refresh/`, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-CSRFToken': token,
+                                },
+                                credentials: 'same-origin',
+                            });
+
+                            if (response.ok) {
+                                await loadDatastores();
+                            } else {
+                                const data = await response.json();
+                                alert(`Refresh failed: ${data.error || 'Unknown error'}`);
+                            }
+                        } catch (error) {
+                            alert(`Refresh failed: ${error.message}`);
+                        } finally {
+                            refreshButton.disabled = false;
+                            refreshButton.innerHTML = originalContent;
+                        }
+                    });
+                }
+
                 const deleteButton = item.querySelector('button[data-datastore]');
                 if (deleteButton) {
                     deleteButton.addEventListener('click', async (event) => {
@@ -731,6 +1224,14 @@
             const i = Math.floor(Math.log(bytes) / Math.log(1024));
             const value = bytes / Math.pow(1024, i);
             return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${sizes[i]}`;
+        }
+
+        function formatNumber(num) {
+            if (num === null || num === undefined) return '';
+            if (num < 1000) return num.toString();
+            if (num < 1000000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+            if (num < 1000000000) return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+            return (num / 1000000000).toFixed(1).replace(/\.0$/, '') + 'B';
         }
 
         clearSelectionsBtn.addEventListener('click', () => {

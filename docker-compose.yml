@@ -10,6 +10,8 @@ services:
     ports:
       - "8000:8000"
     volumes:
+      # Mount entire project for development (live reload)
+      - .:/app
       # Persist SQLite database
       - ./db.sqlite3:/app/db.sqlite3
       # Persist ChromaDB embeddings

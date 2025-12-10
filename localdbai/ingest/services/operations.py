@@ -219,6 +219,11 @@ def ask_datastore(
     if related_ids is None:
         related_ids = []
 
+    # Check if this is an online database
+    if datastore.is_online_database:
+        return _ask_online_datastore(datastore, question)
+    
+    # Local SQLite file handling
     context = _build_context(datastore, question, related_ids)
     operation = OperationLog.objects.create(
         datastore=datastore,
@@ -252,6 +257,89 @@ def ask_datastore(
         }
     except Exception as exc:  # pylint: disable=broad-except
         logger.exception("Failed to run query")
+        operation.status = OperationLog.STATUS_FAILED
+        operation.error_message = str(exc)
+        operation.save(update_fields=["status", "error_message"])
+        raise
+
+
+def _ask_online_datastore(datastore: DataStore, question: str) -> Dict[str, object]:
+    """Handle queries for online databases using native database connections."""
+    from .db_connection import (
+        parse_connection_string,
+        execute_query,
+        list_tables,
+        get_table_schema,
+    )
+    
+    operation = OperationLog.objects.create(
+        datastore=datastore,
+        action="query",
+        prompt=question,
+        llm_plan={},
+    )
+    
+    try:
+        config = parse_connection_string(datastore.connection_string)
+        
+        # Build context for online database
+        tables_data = list_tables(config, str(datastore.id))
+        
+        context = {
+            "question": question,
+            "datastore": str(datastore.id),
+            "datastore_name": datastore.name,
+            "db_type": datastore.db_type,
+            "is_online": True,
+            "metadata": {
+                "tables": tables_data,
+            },
+            "top_matches": [],  # No embeddings for online databases yet
+            "related": [],
+        }
+        
+        # Get AI to generate SQL for the online database
+        plan = _plan_operation(context)
+        operation.llm_plan = plan
+        
+        # Execute query on online database
+        results: Dict[str, object] = {}
+        sql_statements = plan.get("sql")
+        if isinstance(sql_statements, str):
+            sql_statements = [sql_statements]
+        
+        if sql_statements:
+            # Execute only the last SELECT statement on the online database
+            # Combine multiple statements if needed
+            combined_results = []
+            for sql in sql_statements:
+                sql_stripped = sql.strip().upper()
+                # Only allow SELECT statements for online databases (read-only)
+                if sql_stripped.startswith("SELECT"):
+                    try:
+                        query_result = execute_query(config, sql, str(datastore.id))
+                        combined_results.extend(query_result.get("rows", []))
+                    except Exception as e:
+                        logger.warning(f"Query failed: {e}")
+                        results["error"] = str(e)
+                else:
+                    logger.warning(f"Skipping non-SELECT statement for online database: {sql[:50]}...")
+            
+            results["primary_sql"] = combined_results
+        
+        results["commentary"] = plan.get("commentary", "Query executed on online database.")
+        
+        operation.response_payload = results
+        operation.status = OperationLog.STATUS_SUCCESS
+        operation.save(update_fields=["llm_plan", "response_payload", "status"])
+        
+        return {
+            "plan": plan,
+            "results": results,
+        }
+        
+    except Exception as exc:
+        logger.exception("Failed to run online database query")
         operation.status = OperationLog.STATUS_FAILED
         operation.error_message = str(exc)
         operation.save(update_fields=["status", "error_message"])

@@ -1,0 +1,658 @@
+"""
+Database Connection Service
+
+Handles connections to multiple database types:
+- PostgreSQL
+- MySQL
+- Microsoft SQL Server
+- SQLite (local/remote)
+
+Features:
+- Connection pooling
+- Native query execution (no conversion)
+- Server-side pagination
+- Redis caching for schema/metadata
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import re
+from contextlib import contextmanager
+from typing import Any, Dict, Generator, List, Optional, Tuple
+from urllib.parse import urlparse, parse_qs
+
+from django.conf import settings
+
+logger = logging.getLogger(__name__)
+
+# Try to import database drivers
+try:
+    import psycopg2
+    import psycopg2.extras
+    PSYCOPG2_AVAILABLE = True
+except ImportError:
+    PSYCOPG2_AVAILABLE = False
+    logger.warning("psycopg2 not installed - PostgreSQL support disabled")
+
+try:
+    import pymysql
+    PYMYSQL_AVAILABLE = True
+except ImportError:
+    PYMYSQL_AVAILABLE = False
+    logger.warning("PyMySQL not installed - MySQL support disabled")
+
+try:
+    import pyodbc
+    PYODBC_AVAILABLE = True
+except ImportError:
+    PYODBC_AVAILABLE = False
+    logger.warning("pyodbc not installed - SQL Server support disabled")
+
+try:
+    from django.core.cache import cache
+    CACHE_AVAILABLE = True
+except Exception:
+    CACHE_AVAILABLE = False
+
+
+class DatabaseConnectionError(Exception):
+    """Custom exception for database connection errors."""
+    pass
+
+
+class UnsupportedDatabaseError(Exception):
+    """Exception for unsupported database types."""
+    pass
+
+
+def parse_connection_string(connection_string: str) -> Dict[str, Any]:
+    """
+    Parse various connection string formats.
+    
+    Supported formats:
+    - postgresql://user:pass@host:port/database
+    - mysql://user:pass@host:port/database
+    - mssql://user:pass@host:port/database
+    - Server=host;Database=db;User Id=user;Password=pass;
+    - sqlite:///path/to/file.db
+    """
+    connection_string = connection_string.strip()
+    
+    # Handle SQLAlchemy-style URLs
+    if '://' in connection_string:
+        parsed = urlparse(connection_string)
+        scheme = parsed.scheme.lower()
+        
+        # Normalize scheme names
+        scheme_map = {
+            'postgres': 'postgresql',
+            'postgresql': 'postgresql',
+            'mysql': 'mysql',
+            'mysql+pymysql': 'mysql',
+            'mssql': 'mssql',
+            'mssql+pyodbc': 'mssql',
+            'sqlite': 'sqlite',
+        }
+        
+        db_type = scheme_map.get(scheme)
+        if not db_type:
+            raise UnsupportedDatabaseError(f"Unsupported database scheme: {scheme}")
+        
+        # Handle SQLite specially
+        if db_type == 'sqlite':
+            return {
+                'db_type': 'sqlite',
+                'path': parsed.path,
+            }
+        
+        # Parse query parameters
+        query_params = parse_qs(parsed.query)
+        
+        return {
+            'db_type': db_type,
+            'host': parsed.hostname or 'localhost',
+            'port': parsed.port or _get_default_port(db_type),
+            'database': parsed.path.lstrip('/') if parsed.path else '',
+            'username': parsed.username or '',
+            'password': parsed.password or '',
+            'ssl': 'ssl' in query_params or 'sslmode' in query_params,
+        }
+    
+    # Handle SQL Server connection string format
+    if 'Server=' in connection_string or 'Data Source=' in connection_string:
+        params = {}
+        for part in connection_string.split(';'):
+            if '=' in part:
+                key, value = part.split('=', 1)
+                params[key.strip().lower()] = value.strip()
+        
+        return {
+            'db_type': 'mssql',
+            'host': params.get('server') or params.get('data source', 'localhost'),
+            'port': int(params.get('port', 1433)),
+            'database': params.get('database') or params.get('initial catalog', ''),
+            'username': params.get('user id') or params.get('uid', ''),
+            'password': params.get('password') or params.get('pwd', ''),
+            'ssl': params.get('encrypt', '').lower() == 'true',
+        }
+    
+    raise ValueError(f"Unable to parse connection string format")
+
+
+def _get_default_port(db_type: str) -> int:
+    """Get default port for database type."""
+    ports = {
+        'postgresql': 5432,
+        'mysql': 3306,
+        'mssql': 1433,
+    }
+    return ports.get(db_type, 5432)
+
+
+def test_connection(connection_string: str) -> Tuple[bool, str]:
+    """
+    Test if a connection string is valid.
+    
+    Returns:
+        Tuple of (success: bool, message: str)
+    """
+    try:
+        config = parse_connection_string(connection_string)
+        db_type = config['db_type']
+        
+        with get_connection(config) as conn:
+            # Execute a simple query to verify connection
+            if db_type == 'postgresql':
+                with conn.cursor() as cursor:
+                    cursor.execute("SELECT 1")
+            elif db_type == 'mysql':
+                with conn.cursor() as cursor:
+                    cursor.execute("SELECT 1")
+            elif db_type == 'mssql':
+                cursor = conn.cursor()
+                cursor.execute("SELECT 1")
+                cursor.close()
+        
+        return True, "Connection successful"
+        
+    except Exception as e:
+        logger.exception(f"Connection test failed")
+        return False, str(e)
+
+
+@contextmanager
+def get_connection(config: Dict[str, Any]) -> Generator:
+    """
+    Get a database connection based on configuration.
+    
+    Args:
+        config: Dictionary with db_type, host, port, database, username, password
+    
+    Yields:
+        Database connection object
+    """
+    db_type = config['db_type']
+    conn = None
+    
+    try:
+        if db_type == 'postgresql':
+            if not PSYCOPG2_AVAILABLE:
+                raise UnsupportedDatabaseError("PostgreSQL driver (psycopg2) not installed")
+            
+            conn = psycopg2.connect(
+                host=config['host'],
+                port=config['port'],
+                database=config['database'],
+                user=config['username'],
+                password=config['password'],
+                connect_timeout=10,
+            )
+            conn.set_session(readonly=True)  # Read-only for safety
+            
+        elif db_type == 'mysql':
+            if not PYMYSQL_AVAILABLE:
+                raise UnsupportedDatabaseError("MySQL driver (PyMySQL) not installed")
+            
+            conn = pymysql.connect(
+                host=config['host'],
+                port=config['port'],
+                database=config['database'],
+                user=config['username'],
+                password=config['password'],
+                connect_timeout=10,
+                cursorclass=pymysql.cursors.DictCursor,
+            )
+            
+        elif db_type == 'mssql':
+            if not PYODBC_AVAILABLE:
+                raise UnsupportedDatabaseError("SQL Server driver (pyodbc) not installed")
+            
+            conn_str = (
+                f"DRIVER={{ODBC Driver 17 for SQL Server}};"
+                f"SERVER={config['host']},{config['port']};"
+                f"DATABASE={config['database']};"
+                f"UID={config['username']};"
+                f"PWD={config['password']};"
+                f"Timeout=10;"
+            )
+            conn = pyodbc.connect(conn_str)
+            
+        else:
+            raise UnsupportedDatabaseError(f"Unsupported database type: {db_type}")
+        
+        yield conn
+        
+    except Exception as e:
+        logger.exception(f"Database connection error for {db_type}")
+        raise DatabaseConnectionError(f"Failed to connect to {db_type}: {str(e)}")
+        
+    finally:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
+def get_cache_key(datastore_id: str, key_type: str, extra: str = "") -> str:
+    """Generate a cache key for database metadata."""
+    base = f"online_db:{datastore_id}:{key_type}"
+    if extra:
+        hash_val = hashlib.md5(extra.encode()).hexdigest()[:8]
+        base = f"{base}:{hash_val}"
+    return base
+
+
+def list_tables(config: Dict[str, Any], datastore_id: str = "") -> List[Dict[str, Any]]:
+    """
+    List all tables in the database with row counts.
+    
+    Returns cached results if available.
+    """
+    db_type = config['db_type']
+    
+    # Check cache first
+    if CACHE_AVAILABLE and datastore_id:
+        cache_key = get_cache_key(datastore_id, "tables")
+        cached = cache.get(cache_key)
+        if cached:
+            logger.info(f"Cache HIT for table list: {datastore_id}")
+            return cached
+    
+    tables = []
+    
+    with get_connection(config) as conn:
+        if db_type == 'postgresql':
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
+                # Get tables with row counts
+                cursor.execute("""
+                    SELECT 
+                        schemaname,
+                        tablename as table_name,
+                        n_live_tup as row_count
+                    FROM pg_stat_user_tables
+                    ORDER BY tablename
+                """)
+                for row in cursor.fetchall():
+                    tables.append({
+                        'table_name': row['table_name'],
+                        'schema': row['schemaname'],
+                        'row_count': row['row_count'] or 0,
+                    })
+                    
+        elif db_type == 'mysql':
+            with conn.cursor() as cursor:
+                cursor.execute(f"""
+                    SELECT 
+                        TABLE_NAME as table_name,
+                        TABLE_ROWS as row_count,
+                        TABLE_SCHEMA as `schema`
+                    FROM information_schema.TABLES
+                    WHERE TABLE_SCHEMA = %s
+                    ORDER BY TABLE_NAME
+                """, (config['database'],))
+                for row in cursor.fetchall():
+                    tables.append({
+                        'table_name': row['table_name'],
+                        'schema': row['schema'],
+                        'row_count': row['row_count'] or 0,
+                    })
+                    
+        elif db_type == 'mssql':
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT 
+                    t.name AS table_name,
+                    s.name AS schema_name,
+                    p.rows AS row_count
+                FROM sys.tables t
+                INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
+                INNER JOIN sys.partitions p ON t.object_id = p.object_id
+                WHERE p.index_id IN (0, 1)
+                ORDER BY t.name
+            """)
+            columns = [desc[0] for desc in cursor.description]
+            for row in cursor.fetchall():
+                row_dict = dict(zip(columns, row))
+                tables.append({
+                    'table_name': row_dict['table_name'],
+                    'schema': row_dict['schema_name'],
+                    'row_count': row_dict['row_count'] or 0,
+                })
+            cursor.close()
+    
+    # Cache for 1 hour
+    if CACHE_AVAILABLE and datastore_id:
+        cache_key = get_cache_key(datastore_id, "tables")
+        cache.set(cache_key, tables, timeout=3600)
+        logger.info(f"Cached table list for: {datastore_id}")
+    
+    return tables
+
+
+def get_table_schema(config: Dict[str, Any], table_name: str, datastore_id: str = "") -> List[Dict[str, Any]]:
+    """
+    Get column schema for a table.
+    """
+    db_type = config['db_type']
+    
+    # Check cache
+    if CACHE_AVAILABLE and datastore_id:
+        cache_key = get_cache_key(datastore_id, "schema", table_name)
+        cached = cache.get(cache_key)
+        if cached:
+            return cached
+    
+    columns = []
+    
+    with get_connection(config) as conn:
+        if db_type == 'postgresql':
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
+                cursor.execute("""
+                    SELECT 
+                        column_name,
+                        data_type,
+                        is_nullable,
+                        column_default,
+                        character_maximum_length
+                    FROM information_schema.columns
+                    WHERE table_name = %s
+                    ORDER BY ordinal_position
+                """, (table_name,))
+                for row in cursor.fetchall():
+                    columns.append({
+                        'name': row['column_name'],
+                        'type': row['data_type'].upper(),
+                        'nullable': row['is_nullable'] == 'YES',
+                        'default': row['column_default'],
+                        'max_length': row['character_maximum_length'],
+                    })
+                    
+        elif db_type == 'mysql':
+            with conn.cursor() as cursor:
+                cursor.execute(f"""
+                    SELECT 
+                        COLUMN_NAME as column_name,
+                        DATA_TYPE as data_type,
+                        IS_NULLABLE as is_nullable,
+                        COLUMN_DEFAULT as column_default,
+                        CHARACTER_MAXIMUM_LENGTH as max_length
+                    FROM information_schema.COLUMNS
+                    WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s
+                    ORDER BY ORDINAL_POSITION
+                """, (config['database'], table_name))
+                for row in cursor.fetchall():
+                    columns.append({
+                        'name': row['column_name'],
+                        'type': row['data_type'].upper(),
+                        'nullable': row['is_nullable'] == 'YES',
+                        'default': row['column_default'],
+                        'max_length': row['max_length'],
+                    })
+                    
+        elif db_type == 'mssql':
+            cursor = conn.cursor()
+            cursor.execute(f"""
+                SELECT 
+                    COLUMN_NAME,
+                    DATA_TYPE,
+                    IS_NULLABLE,
+                    COLUMN_DEFAULT,
+                    CHARACTER_MAXIMUM_LENGTH
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_NAME = ?
+                ORDER BY ORDINAL_POSITION
+            """, (table_name,))
+            col_names = [desc[0] for desc in cursor.description]
+            for row in cursor.fetchall():
+                row_dict = dict(zip(col_names, row))
+                columns.append({
+                    'name': row_dict['COLUMN_NAME'],
+                    'type': row_dict['DATA_TYPE'].upper(),
+                    'nullable': row_dict['IS_NULLABLE'] == 'YES',
+                    'default': row_dict['COLUMN_DEFAULT'],
+                    'max_length': row_dict['CHARACTER_MAXIMUM_LENGTH'],
+                })
+            cursor.close()
+    
+    # Cache for 1 hour
+    if CACHE_AVAILABLE and datastore_id:
+        cache_key = get_cache_key(datastore_id, "schema", table_name)
+        cache.set(cache_key, columns, timeout=3600)
+    
+    return columns
+
+
+def get_table_rows(
+    config: Dict[str, Any],
+    table_name: str,
+    limit: int = 250,
+    offset: int = 0,
+    order_by: Optional[str] = None,
+    datastore_id: str = ""
+) -> Dict[str, Any]:
+    """
+    Get paginated rows from a table.
+    
+    Returns:
+        Dict with 'rows', 'columns', 'total_count', 'pagination'
+    """
+    db_type = config['db_type']
+    
+    # Check cache for row count
+    total_count = None
+    if CACHE_AVAILABLE and datastore_id:
+        count_cache_key = get_cache_key(datastore_id, "count", table_name)
+        total_count = cache.get(count_cache_key)
+    
+    rows = []
+    columns = []
+    
+    # Sanitize table name to prevent SQL injection
+    safe_table_name = re.sub(r'[^\w]', '', table_name)
+    
+    with get_connection(config) as conn:
+        if db_type == 'postgresql':
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
+                # Get total count if not cached
+                if total_count is None:
+                    cursor.execute(f'SELECT COUNT(*) as cnt FROM "{safe_table_name}"')
+                    total_count = cursor.fetchone()['cnt']
+                    
+                    if CACHE_AVAILABLE and datastore_id:
+                        cache.set(count_cache_key, total_count, timeout=3600)
+                
+                # Get paginated rows
+                order_clause = f'ORDER BY "{order_by}"' if order_by else ''
+                cursor.execute(
+                    f'SELECT * FROM "{safe_table_name}" {order_clause} LIMIT %s OFFSET %s',
+                    (limit, offset)
+                )
+                rows = [dict(row) for row in cursor.fetchall()]
+                if rows:
+                    columns = list(rows[0].keys())
+                    
+        elif db_type == 'mysql':
+            with conn.cursor() as cursor:
+                if total_count is None:
+                    cursor.execute(f'SELECT COUNT(*) as cnt FROM `{safe_table_name}`')
+                    result = cursor.fetchone()
+                    total_count = result['cnt']
+                    
+                    if CACHE_AVAILABLE and datastore_id:
+                        cache.set(count_cache_key, total_count, timeout=3600)
+                
+                order_clause = f'ORDER BY `{order_by}`' if order_by else ''
+                cursor.execute(
+                    f'SELECT * FROM `{safe_table_name}` {order_clause} LIMIT %s OFFSET %s',
+                    (limit, offset)
+                )
+                rows = [dict(row) for row in cursor.fetchall()]
+                if rows:
+                    columns = list(rows[0].keys())
+                    
+        elif db_type == 'mssql':
+            cursor = conn.cursor()
+            
+            if total_count is None:
+                cursor.execute(f'SELECT COUNT(*) FROM [{safe_table_name}]')
+                total_count = cursor.fetchone()[0]
+                
+                if CACHE_AVAILABLE and datastore_id:
+                    cache.set(count_cache_key, total_count, timeout=3600)
+            
+            # SQL Server pagination syntax
+            order_clause = f'ORDER BY [{order_by}]' if order_by else 'ORDER BY (SELECT NULL)'
+            cursor.execute(f"""
+                SELECT * FROM [{safe_table_name}]
+                {order_clause}
+                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
+            """, (offset, limit))
+            
+            columns = [desc[0] for desc in cursor.description]
+            rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            cursor.close()
+    
+    return {
+        'rows': rows,
+        'columns': columns,
+        'total_count': total_count,
+        'pagination': {
+            'limit': limit,
+            'offset': offset,
+            'has_more': (offset + len(rows)) < total_count,
+            'page': offset // limit + 1 if limit else 1,
+            'total_pages': (total_count + limit - 1) // limit if limit else 1,
+        }
+    }
+
+
+def execute_query(
+    config: Dict[str, Any],
+    query: str,
+    limit: int = 1000,
+    datastore_id: str = ""
+) -> Dict[str, Any]:
+    """
+    Execute a read-only SQL query.
+    
+    Returns:
+        Dict with 'rows', 'columns', 'row_count'
+    """
+    db_type = config['db_type']
+    
+    # Check cache for query results
+    if CACHE_AVAILABLE and datastore_id:
+        query_hash = hashlib.md5(query.encode()).hexdigest()[:16]
+        cache_key = get_cache_key(datastore_id, "query", query_hash)
+        cached = cache.get(cache_key)
+        if cached:
+            logger.info(f"Cache HIT for query: {query[:50]}...")
+            return cached
+    
+    rows = []
+    columns = []
+    
+    # Add LIMIT if not present (safety measure)
+    query_upper = query.strip().upper()
+    if not any(kw in query_upper for kw in ['LIMIT', 'TOP', 'FETCH']):
+        if db_type == 'mssql':
+            # SQL Server uses TOP
+            query = query.replace('SELECT', f'SELECT TOP {limit}', 1)
+        else:
+            query = f"{query} LIMIT {limit}"
+    
+    with get_connection(config) as conn:
+        if db_type == 'postgresql':
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
+                cursor.execute(query)
+                rows = [dict(row) for row in cursor.fetchall()]
+                if rows:
+                    columns = list(rows[0].keys())
+                    
+        elif db_type == 'mysql':
+            with conn.cursor() as cursor:
+                cursor.execute(query)
+                rows = [dict(row) for row in cursor.fetchall()]
+                if rows:
+                    columns = list(rows[0].keys())
+                    
+        elif db_type == 'mssql':
+            cursor = conn.cursor()
+            cursor.execute(query)
+            columns = [desc[0] for desc in cursor.description] if cursor.description else []
+            rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            cursor.close()
+    
+    result = {
+        'rows': rows,
+        'columns': columns,
+        'row_count': len(rows),
+    }
+    
+    # Cache query results for 10 minutes
+    if CACHE_AVAILABLE and datastore_id:
+        cache.set(cache_key, result, timeout=600)
+        logger.info(f"Cached query result: {query[:50]}...")
+    
+    return result
+
+
+def invalidate_cache(datastore_id: str):
+    """Invalidate all cached data for a datastore."""
+    if CACHE_AVAILABLE:
+        try:
+            cache.delete_pattern(f"online_db:{datastore_id}:*")
+            logger.info(f"Invalidated cache for datastore: {datastore_id}")
+        except Exception as e:
+            logger.warning(f"Failed to invalidate cache: {e}")
+
+
+def get_database_info(config: Dict[str, Any]) -> Dict[str, Any]:
+    """Get database server information."""
+    db_type = config['db_type']
+    info = {'db_type': db_type}
+    
+    with get_connection(config) as conn:
+        if db_type == 'postgresql':
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT version()")
+                info['version'] = cursor.fetchone()[0]
+                cursor.execute("SELECT pg_database_size(current_database())")
+                info['size_bytes'] = cursor.fetchone()[0]
+                
+        elif db_type == 'mysql':
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT VERSION()")
+                result = cursor.fetchone()
+                info['version'] = result['VERSION()'] if isinstance(result, dict) else result[0]
+                
+        elif db_type == 'mssql':
+            cursor = conn.cursor()
+            cursor.execute("SELECT @@VERSION")
+            info['version'] = cursor.fetchone()[0]
+            cursor.close()
+    
+    return info

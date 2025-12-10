@@ -7,6 +7,10 @@ gunicorn>=21.2.0
 
 # Database
 # SQLite is included in Python standard library
+# Online database drivers
+psycopg2-binary>=2.9.0  # PostgreSQL
+PyMySQL>=1.1.0          # MySQL
+# pyodbc requires system ODBC drivers - install separately if needed
 
 # AI/ML Dependencies
 chromadb>=0.4.0
