@@ -13,15 +13,15 @@ This guide provides **step-by-step implementation instructions** for scaling you
 ### Implementation Order
 
 ```
-Week 1: ┌─────────────────────────────────────┐
-        │ 1. Redis Setup          (Day 1-2)   │
-        │ 2. Query Caching        (Day 2-3)   │
-        │ 3. Table Pagination     (Day 4-5)   │ 
-        │ 4. Smart Reindexing     (Day 5)     │
+Week 1: ┌────────────────────────────────────┐
+        │ 1. Redis Setup          (Day 1-2) │
+        │ 2. Query Caching        (Day 2-3) │
+        │ 3. Table Pagination     (Day 4-5) │ 
+        │ 4. Smart Reindexing     (Day 5)   │
         └────────────────────────────────────┘
 
 Week 2: ┌────────────────────────────────────┐
-        │ 5. Celery Setup         (Day 1-2) │
+        │ 5. Celery Setup         (Day 1-2) │   
         │ 6. Async File Upload    (Day 2-3) │
         │ 7. Connection Pooling   (Day 4)   │
         │ 8. Testing & Monitoring (Day 5)   │
