@@ -10,7 +10,8 @@ gunicorn>=21.2.0
 # Online database drivers
 psycopg2-binary>=2.9.0  # PostgreSQL
 PyMySQL>=1.1.0          # MySQL
-# pyodbc requires system ODBC drivers - install separately if needed
+cryptography>=41.0.0    # Required for MySQL sha256/caching_sha2 auth
+pyodbc>=4.0.39           # SQL Server (requires ODBC driver in Dockerfile)
 
 # AI/ML Dependencies
 chromadb>=0.4.0
@@ -24,3 +25,8 @@ numpy>=1.24.0
 # Utilities
 Pillow>=10.0.0
 chardet>=5.0.0
+
+# Caching (Redis)
+django-redis>=5.4.0
+redis>=5.0.0
+

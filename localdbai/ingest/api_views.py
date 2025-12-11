@@ -32,6 +32,7 @@ try:
     from .services.db_connection import (
         parse_connection_string,
         test_connection,
+        get_connection,
         list_tables,
         get_table_schema,
         get_table_rows,
@@ -213,9 +214,14 @@ class DataStoreConnectView(APIView):
     Connect to an online database using a connection string.
     
     Supports: PostgreSQL, MySQL, Microsoft SQL Server
+    
+    OPTIMIZED: Connection is now instant! Schema is fetched lazily when needed.
     """
     
     def post(self, request, *args, **kwargs):
+        import time
+        from django.db import transaction
+        
         if not DB_CONNECTION_AVAILABLE:
             return Response(
                 {"error": "Online database connections are not available. Install required drivers."},
@@ -234,7 +240,7 @@ class DataStoreConnectView(APIView):
             config = parse_connection_string(connection_string)
             db_type = data.get('db_type') or config['db_type']
             
-            # Test the connection
+            # Test the connection (fast - just one query)
             success, message = test_connection(connection_string)
             if not success:
                 return Response(
@@ -242,68 +248,103 @@ class DataStoreConnectView(APIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
             
-            # Get database info
-            try:
-                db_info = get_database_info(config)
-            except Exception:
-                db_info = {}
+            # =====================================================================
+            # FAST PATH: Just count tables, don't fetch schemas yet!
+            # This makes connection instant like MySQL Workbench
+            # =====================================================================
             
-            # Get table list
-            tables_data = list_tables(config)
+            # Quick table count (single query - no row counts yet)
+            with get_connection(config) as conn:
+                if db_type == 'postgresql':
+                    with conn.cursor() as cursor:
+                        cursor.execute("""
+                            SELECT table_name 
+                            FROM information_schema.tables 
+                            WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+                        """)
+                        table_names = [row[0] for row in cursor.fetchall()]
+                elif db_type == 'mysql':
+                    with conn.cursor() as cursor:
+                        cursor.execute("""
+                            SELECT TABLE_NAME 
+                            FROM information_schema.tables 
+                            WHERE table_schema = DATABASE()
+                        """)
+                        raw_rows = cursor.fetchall()
+                        # MySQL DictCursor returns dict with uppercase keys
+                        table_names = []
+                        for row in raw_rows:
+                            if isinstance(row, dict):
+                                # Try uppercase first (standard), then lowercase
+                                name = row.get('TABLE_NAME') or row.get('table_name')
+                            else:
+                                name = row[0]
+                            if name:
+                                table_names.append(name)
+                elif db_type == 'mssql':
+                    cursor = conn.cursor()
+                    cursor.execute("SELECT name FROM sys.tables")
+                    table_names = [row[0] for row in cursor.fetchall()]
+                    cursor.close()
+                else:
+                    table_names = []
             
-            # Create the datastore
-            datastore = DataStore.objects.create(
-                name=name,
-                source_type=DataStore.SOURCE_ONLINE,
-                db_type=db_type,
-                connection_string=connection_string,
-                host=config.get('host', ''),
-                port=config.get('port'),
-                database_name=config.get('database', ''),
-                username=config.get('username', ''),
-                is_connected=True,
-                last_synced_at=timezone.now(),
-                notes=data.get('notes', ''),
-                embedding_collection=f"online_{uuid.uuid4().hex[:12]}",
-                metadata={
-                    'db_version': db_info.get('version', 'Unknown'),
-                    'table_count': len(tables_data),
-                    'total_rows': sum(t.get('row_count', 0) for t in tables_data),
-                }
-            )
+            tables_count = len(table_names)
+            logger.info(f"Quick connect: found {tables_count} tables in {db_type} database")
             
-            # Create TableProfile entries for each table
-            for table_data in tables_data:
-                table_name = table_data['table_name']
+            # =====================================================================
+            # Create datastore WITHOUT detailed table profiles (instant!)
+            # Table profiles will be created lazily when user views them
+            # =====================================================================
+            max_retries = 3
+            retry_delay = 1
+            
+            for attempt in range(max_retries):
                 try:
-                    columns = get_table_schema(config, table_name)
-                    column_details = [
-                        {
-                            'name': col['name'],
-                            'type': col['type'],
-                            'nullable': col.get('nullable', True),
-                        }
-                        for col in columns
-                    ]
-                except Exception as e:
-                    logger.warning(f"Failed to get schema for {table_name}: {e}")
-                    column_details = []
-                
-                TableProfile.objects.create(
-                    datastore=datastore,
-                    table_name=table_name,
-                    row_count=table_data.get('row_count', 0),
-                    column_details=column_details,
-                    schema_sql=f"-- {db_type.upper()} table",
-                )
-            
-            logger.info(f"Connected to online database: {name} ({db_type})")
+                    with transaction.atomic():
+                        # Create the datastore (minimal metadata)
+                        datastore = DataStore.objects.create(
+                            name=name,
+                            source_type=DataStore.SOURCE_ONLINE,
+                            db_type=db_type,
+                            connection_string=connection_string,
+                            host=config.get('host', ''),
+                            port=config.get('port'),
+                            database_name=config.get('database', ''),
+                            username=config.get('username', ''),
+                            is_connected=True,
+                            last_synced_at=timezone.now(),
+                            notes=data.get('notes', ''),
+                            embedding_collection=f"online_{uuid.uuid4().hex[:12]}",
+                            metadata={
+                                'table_count': tables_count,
+                                'table_names': table_names[:100],  # Store first 100 names for quick access
+                                'schema_loaded': False,  # Mark that detailed schema not loaded yet
+                            }
+                        )
+                        
+                        # DON'T create TableProfile entries now - too slow!
+                        # They will be created on-demand when user views a table
+                    
+                    logger.info(f"✅ INSTANT connect to {name} ({db_type}): {tables_count} tables")
+                    break
+                    
+                except Exception as db_error:
+                    error_str = str(db_error).lower()
+                    if ("database is locked" in error_str or "operational" in error_str) and attempt < max_retries - 1:
+                        logger.warning(f"Database locked, retrying (attempt {attempt + 1}/{max_retries})...")
+                        from django.db import connections
+                        connections.close_all()
+                        time.sleep(retry_delay * (attempt + 1))
+                        continue
+                    else:
+                        raise
             
             return Response(
                 {
                     "datastore": DataStoreSerializer(datastore, context={"request": request}).data,
-                    "message": f"Successfully connected to {db_type} database",
-                    "tables_count": len(tables_data),
+                    "message": f"✅ Connected instantly to {db_type} database!",
+                    "tables_count": tables_count,
                 },
                 status=status.HTTP_201_CREATED
             )
@@ -319,6 +360,7 @@ class DataStoreConnectView(APIView):
                 {"error": f"Connection failed: {str(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
 
 
 class DataStoreTestConnectionView(APIView):
@@ -602,12 +644,36 @@ class DataStoreTableRowsView(APIView):
         }, status=status.HTTP_200_OK)
     
     def _handle_online_database(self, datastore, table_name, limit, offset, order_by):
-        """Handle row fetching for online databases."""
+        """Handle row fetching for online databases with Redis caching."""
+        import hashlib
+        from django.core.cache import cache
+        
         if not DB_CONNECTION_AVAILABLE:
             return Response(
                 {"error": "Online database support not available"},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE
             )
+        
+        # =======================================================================
+        # CHECK REDIS CACHE FOR TABLE ROWS
+        # =======================================================================
+        def _get_rows_cache_key():
+            """Generate unique cache key for table rows with pagination."""
+            key_parts = f"{datastore.id}:{table_name}:{limit}:{offset}:{order_by}"
+            hash_val = hashlib.md5(key_parts.encode()).hexdigest()[:12]
+            return f"table_rows:{hash_val}"
+        
+        cache_key = _get_rows_cache_key()
+        cached_result = cache.get(cache_key)
+        
+        if cached_result:
+            logger.info(f"✓ Cache HIT for table rows: {table_name} (offset={offset})")
+            return Response({
+                **cached_result,
+                "from_cache": True,
+            }, status=status.HTTP_200_OK)
+        
+        logger.info(f"✗ Cache MISS for table rows: {table_name} (offset={offset})")
         
         try:
             config = parse_connection_string(datastore.connection_string)
@@ -621,7 +687,7 @@ class DataStoreTableRowsView(APIView):
                 datastore_id=str(datastore.id)
             )
             
-            return Response({
+            response_data = {
                 "source": "online",
                 "db_type": datastore.db_type,
                 "table": table_name,
@@ -630,6 +696,16 @@ class DataStoreTableRowsView(APIView):
                 "returned_count": len(result['rows']),
                 "total_count": result['total_count'],
                 "pagination": result['pagination'],
+            }
+            
+            # Cache for 5 minutes (300 seconds)
+            # Shorter TTL than query cache since table data changes more often
+            cache.set(cache_key, response_data, timeout=300)
+            logger.info(f"✓ Cached table rows: {table_name} (offset={offset})")
+            
+            return Response({
+                **response_data,
+                "from_cache": False,
             }, status=status.HTTP_200_OK)
             
         except Exception as e:
@@ -638,6 +714,7 @@ class DataStoreTableRowsView(APIView):
                 {"error": str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
 
     @staticmethod
     def _parse_int_param(value: Optional[str], default: Optional[int] = None) -> Optional[int]:
@@ -693,9 +770,20 @@ class DataStoreTableSchemaView(APIView):
 
 
 class DataStoreExecuteQueryView(APIView):
-    """Execute a SQL query on an online database."""
+    """
+    Execute a SQL query DIRECTLY on an online database.
+    This bypasses AI and executes instantly - like MySQL Workbench.
+    
+    Cached for 5 minutes for repeat query performance.
+    """
     
     def post(self, request, *args, **kwargs):
+        import time
+        import hashlib
+        from django.core.cache import cache
+        
+        start_time = time.time()
+        
         datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
         
         if not datastore.is_online_database:
@@ -720,29 +808,63 @@ class DataStoreExecuteQueryView(APIView):
         sql_upper = sql.strip().upper()
         if not sql_upper.startswith('SELECT'):
             return Response(
-                {"error": "Only SELECT queries are allowed"},
+                {"error": "Only SELECT queries are allowed. Use the AI query endpoint for other operations."},
                 status=status.HTTP_400_BAD_REQUEST
             )
         
+        # =======================================================================
+        # CHECK CACHE FOR INSTANT RESPONSE
+        # =======================================================================
+        cache_key = f"direct_sql:{datastore.id}:{hashlib.md5(sql.encode()).hexdigest()[:12]}"
+        cached_result = cache.get(cache_key)
+        
+        if cached_result:
+            execution_time = time.time() - start_time
+            logger.info(f"✓ Direct SQL cache HIT: {sql[:50]}... ({execution_time:.3f}s)")
+            return Response({
+                **cached_result,
+                "from_cache": True,
+                "execution_time_ms": round(execution_time * 1000, 2),
+            })
+        
         try:
             config = parse_connection_string(datastore.connection_string)
-            result = execute_query(config, sql, limit, str(datastore.id))
             
-            return Response({
-                "source": "online",
+            # Execute the query directly (bypass AI)
+            query_start = time.time()
+            result = execute_query(config, sql, limit, str(datastore.id))
+            query_time = time.time() - query_start
+            
+            response_data = {
+                "source": "online_direct",
                 "db_type": datastore.db_type,
                 "sql": sql,
                 "rows": result['rows'],
                 "columns": result['columns'],
                 "row_count": result['row_count'],
+                "query_time_ms": round(query_time * 1000, 2),
+            }
+            
+            # Cache for 5 minutes
+            cache.set(cache_key, response_data, timeout=300)
+            
+            execution_time = time.time() - start_time
+            logger.info(f"✓ Direct SQL executed: {sql[:50]}... ({query_time:.3f}s query, {execution_time:.3f}s total)")
+            
+            return Response({
+                **response_data,
+                "from_cache": False,
+                "execution_time_ms": round(execution_time * 1000, 2),
             })
             
         except Exception as e:
+            execution_time = time.time() - start_time
             logger.exception("Query execution failed")
             return Response(
-                {"error": str(e)},
+                {"error": str(e), "execution_time_ms": round(execution_time * 1000, 2)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
 
 
 class DataStoreDownloadView(APIView):
@@ -768,3 +890,248 @@ class DataStoreDownloadView(APIView):
         except Exception as exc:
             logger.exception("Download failed")
             raise NotFound("File not found") from exc
+
+
+# ============================================================================
+# FAST CACHE MANAGEMENT ENDPOINTS
+# ============================================================================
+
+class DataStoreCacheStatusView(APIView):
+    """Get cache status for an online database datastore."""
+    
+    def get(self, request, *args, **kwargs):
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        if not datastore.is_online_database:
+            return Response(
+                {"error": "Cache status is only available for online databases"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            from .services.online_db_cache import get_cache_status
+            
+            cache_status = get_cache_status(str(datastore.id))
+            cache_status['datastore_name'] = datastore.name
+            cache_status['db_type'] = datastore.db_type
+            
+            return Response(cache_status, status=status.HTTP_200_OK)
+            
+        except ImportError:
+            return Response(
+                {"error": "Fast cache module not available"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+        except Exception as e:
+            logger.exception("Failed to get cache status")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class DataStoreCreateMirrorView(APIView):
+    """Create or refresh SQLite mirror for fast access to online databases."""
+    
+    def post(self, request, *args, **kwargs):
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        if not datastore.is_online_database:
+            return Response(
+                {"error": "Mirrors can only be created for online databases"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Get options from request
+        force_refresh = request.data.get('force_refresh', False)
+        row_limit = request.data.get('row_limit', 50000)
+        tables = request.data.get('tables', None)  # List of specific tables to mirror
+        
+        try:
+            from .services.online_db_cache import (
+                create_sqlite_mirror,
+                export_datastore_to_json,
+                get_cache_status,
+            )
+            
+            # Create JSON export for fast AI context
+            logger.info(f"Creating JSON export for datastore {datastore.id}")
+            json_export = export_datastore_to_json(datastore, force_refresh=force_refresh)
+            
+            # Create SQLite mirror for fast queries
+            logger.info(f"Creating SQLite mirror for datastore {datastore.id}")
+            mirror_path = create_sqlite_mirror(
+                datastore,
+                tables=tables,
+                row_limit=row_limit,
+                force_refresh=force_refresh
+            )
+            
+            # Get updated cache status
+            cache_status = get_cache_status(str(datastore.id))
+            
+            return Response({
+                "message": "Cache created successfully",
+                "json_export": {
+                    "tables_count": len(json_export.get('tables', [])),
+                    "exported_at": json_export.get('exported_at'),
+                },
+                "sqlite_mirror": {
+                    "path": str(mirror_path),
+                    "tables_mirrored": cache_status.get('sqlite_mirror', {}).get('tables_mirrored', 0),
+                    "total_rows": cache_status.get('sqlite_mirror', {}).get('total_rows', 0),
+                    "size_mb": cache_status.get('sqlite_mirror', {}).get('file_size_mb', 0),
+                },
+                "cache_status": cache_status,
+            }, status=status.HTTP_201_CREATED)
+            
+        except ImportError:
+            return Response(
+                {"error": "Fast cache module not available"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+        except Exception as e:
+            logger.exception("Failed to create cache/mirror")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class DataStoreInvalidateCacheView(APIView):
+    """Invalidate all caches for an online database."""
+    
+    def post(self, request, *args, **kwargs):
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        if not datastore.is_online_database:
+            return Response(
+                {"error": "Cache invalidation is only for online databases"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            from .services.online_db_cache import invalidate_datastore_cache
+            
+            invalidate_datastore_cache(str(datastore.id))
+            
+            # Also invalidate Redis cache from db_connection module
+            if DB_CONNECTION_AVAILABLE:
+                invalidate_cache(str(datastore.id))
+            
+            return Response({
+                "message": "All caches invalidated successfully",
+                "datastore_id": str(datastore.id),
+            }, status=status.HTTP_200_OK)
+            
+        except ImportError:
+            # Fall back to just Redis invalidation
+            if DB_CONNECTION_AVAILABLE:
+                invalidate_cache(str(datastore.id))
+            return Response({
+                "message": "Redis cache invalidated (fast cache module not available)",
+                "datastore_id": str(datastore.id),
+            }, status=status.HTTP_200_OK)
+        except Exception as e:
+            logger.exception("Failed to invalidate cache")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class DataStoreExportJSONView(APIView):
+    """Export datastore metadata to JSON for fast access."""
+    
+    def get(self, request, *args, **kwargs):
+        """Get the current JSON export for a datastore."""
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        if not datastore.is_online_database:
+            return Response(
+                {"error": "JSON export is only for online databases"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            from .services.online_db_cache import export_datastore_to_json
+            
+            force_refresh = request.query_params.get('refresh', 'false').lower() == 'true'
+            json_export = export_datastore_to_json(datastore, force_refresh=force_refresh)
+            
+            return Response(json_export, status=status.HTTP_200_OK)
+            
+        except ImportError:
+            return Response(
+                {"error": "Fast cache module not available"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+        except Exception as e:
+            logger.exception("Failed to export JSON")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class DataStoreFastQueryView(APIView):
+    """Execute a fast query using SQLite mirror if available."""
+    
+    def post(self, request, *args, **kwargs):
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        if not datastore.is_online_database:
+            return Response(
+                {"error": "Fast query is for online databases. Use regular query for local files."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        sql = request.data.get('sql', '')
+        if not sql:
+            return Response(
+                {"error": "SQL query is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Security: Only allow SELECT queries
+        sql_upper = sql.strip().upper()
+        if not sql_upper.startswith('SELECT'):
+            return Response(
+                {"error": "Only SELECT queries are allowed for fast query"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        limit = request.data.get('limit', 1000)
+        
+        try:
+            from .services.online_db_cache import execute_fast_query
+            
+            result = execute_fast_query(datastore, sql, limit=limit)
+            
+            return Response({
+                "source": result.get('source', 'unknown'),
+                "query_time_ms": result.get('query_time_ms'),
+                "rows": result.get('rows', []),
+                "columns": result.get('columns', []),
+                "row_count": result.get('row_count', 0),
+            }, status=status.HTTP_200_OK)
+            
+        except ImportError:
+            # Fall back to regular online query
+            if DB_CONNECTION_AVAILABLE:
+                config = parse_connection_string(datastore.connection_string)
+                result = execute_query(config, sql, limit, str(datastore.id))
+                result['source'] = 'online_fallback'
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(
+                    {"error": "No query method available"},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE
+                )
+        except Exception as e:
+            logger.exception("Fast query failed")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+

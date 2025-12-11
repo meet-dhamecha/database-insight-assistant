@@ -92,8 +92,98 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # SQLite-specific settings for better concurrent access
+        'OPTIONS': {
+            'timeout': 60,  # Wait up to 60 seconds when database is locked
+        },
     }
 }
+
+
+# Apply SQLite optimizations on connection
+# This enables WAL mode which allows concurrent reads during writes
+import django
+if django.VERSION >= (4, 1):
+    from django.db.backends.signals import connection_created
+    
+    def configure_sqlite(sender, connection, **kwargs):
+        if connection.vendor == 'sqlite':
+            cursor = connection.cursor()
+            # WAL mode for better concurrency
+            cursor.execute("PRAGMA journal_mode=WAL;")
+            # Increase busy timeout to 60 seconds (more headroom)
+            cursor.execute("PRAGMA busy_timeout=60000;")
+            # Synchronous mode: NORMAL is a good balance
+            cursor.execute("PRAGMA synchronous=NORMAL;")
+            # Cache size: negative value = KB (64MB)
+            cursor.execute("PRAGMA cache_size=-65536;")
+            # Enable foreign key constraints
+            cursor.execute("PRAGMA foreign_keys=ON;")
+    
+    connection_created.connect(configure_sqlite)
+
+
+
+
+# =============================================================================
+# CACHING CONFIGURATION
+# =============================================================================
+# Redis cache for fast access to online database queries
+# Falls back to local memory cache if Redis is not available
+
+REDIS_URL = os.getenv('REDIS_URL', '')
+
+# Check if running in Docker (Redis available)
+# if REDIS_URL:
+#     CACHES = {
+#         'default': {
+#             'BACKEND': 'django_redis.cache.RedisCache',
+#             'LOCATION': REDIS_URL,
+#             'OPTIONS': {
+#                 'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+#                 'SOCKET_CONNECT_TIMEOUT': 5,
+#                 'SOCKET_TIMEOUT': 5,
+#                 'CONNECTION_POOL_KWARGS': {
+#                     'max_connections': 50,
+#                     'retry_on_timeout': True,
+#                 },
+#             },
+#             'KEY_PREFIX': 'localdbai',
+#             'TIMEOUT': 3600,  # 1 hour default timeout
+#         },
+#         # Separate cache for query results (shorter TTL)
+#         'queries': {
+#             'BACKEND': 'django_redis.cache.RedisCache',
+#             'LOCATION': REDIS_URL,
+#             'OPTIONS': {
+#                 'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+#             },
+#             'KEY_PREFIX': 'query',
+#             'TIMEOUT': 600,  # 10 minutes for query results
+#         },
+#     }
+#     # Session backend (use Redis if available for scalability)
+#     SESSION_ENGINE = 'django.contrib.sessions.backends.cache'
+#     SESSION_CACHE_ALIAS = 'default'
+# else:
+#     # Fallback to local memory cache for development without Redis
+#     CACHES = {
+#         'default': {
+#             'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+#             'LOCATION': 'localdbai-cache',
+#             'TIMEOUT': 3600,
+#             'OPTIONS': {
+#                 'MAX_ENTRIES': 1000,
+#             }
+#         },
+#         'queries': {
+#             'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+#             'LOCATION': 'query-cache',
+#             'TIMEOUT': 600,
+#         },
+#     }
+
+
 
 
 # Password validation

@@ -67,6 +67,34 @@ class UnsupportedDatabaseError(Exception):
     pass
 
 
+# =============================================================================
+# JSON SERIALIZATION HELPERS
+# =============================================================================
+from datetime import datetime as dt_datetime, date as dt_date, time as dt_time
+from decimal import Decimal as DecimalType
+
+def _serialize_value(val):
+    """Convert non-JSON-serializable values to strings."""
+    if val is None:
+        return None
+    if isinstance(val, (dt_datetime, dt_date, dt_time)):
+        return val.isoformat()
+    if isinstance(val, DecimalType):
+        return float(val)
+    if isinstance(val, bytes):
+        try:
+            return val.decode('utf-8', errors='replace')
+        except Exception:
+            return str(val)
+    if isinstance(val, (dict, list)):
+        return val  # Already JSON-compatible
+    return val
+
+def _serialize_row(row: dict) -> dict:
+    """Serialize all values in a row to JSON-safe types."""
+    return {k: _serialize_value(v) for k, v in row.items()}
+
+
 def parse_connection_string(connection_string: str) -> Dict[str, Any]:
     """
     Parse various connection string formats.
@@ -254,6 +282,166 @@ def get_connection(config: Dict[str, Any]) -> Generator:
                 conn.close()
             except Exception:
                 pass
+
+
+@contextmanager
+def get_connection_writable(config: Dict[str, Any]) -> Generator:
+    """
+    Get a database connection with WRITE permissions.
+    
+    WARNING: This allows DML operations (INSERT, UPDATE, DELETE).
+    Use with caution!
+    
+    Args:
+        config: Dictionary with db_type, host, port, database, username, password
+    
+    Yields:
+        Database connection object with write capabilities
+    """
+    db_type = config['db_type']
+    conn = None
+    
+    try:
+        if db_type == 'postgresql':
+            if not PSYCOPG2_AVAILABLE:
+                raise UnsupportedDatabaseError("PostgreSQL driver (psycopg2) not installed")
+            
+            conn = psycopg2.connect(
+                host=config['host'],
+                port=config['port'],
+                database=config['database'],
+                user=config['username'],
+                password=config['password'],
+                connect_timeout=10,
+            )
+            # NOTE: No readonly=True here - allows writes
+            conn.autocommit = False  # Explicit transaction control
+            
+        elif db_type == 'mysql':
+            if not PYMYSQL_AVAILABLE:
+                raise UnsupportedDatabaseError("MySQL driver (PyMySQL) not installed")
+            
+            conn = pymysql.connect(
+                host=config['host'],
+                port=config['port'],
+                database=config['database'],
+                user=config['username'],
+                password=config['password'],
+                connect_timeout=10,
+                cursorclass=pymysql.cursors.DictCursor,
+                autocommit=False,  # Explicit transaction control
+            )
+            
+        elif db_type == 'mssql':
+            if not PYODBC_AVAILABLE:
+                raise UnsupportedDatabaseError("SQL Server driver (pyodbc) not installed")
+            
+            conn_str = (
+                f"DRIVER={{ODBC Driver 17 for SQL Server}};"
+                f"SERVER={config['host']},{config['port']};"
+                f"DATABASE={config['database']};"
+                f"UID={config['username']};"
+                f"PWD={config['password']};"
+                f"Timeout=10;"
+            )
+            conn = pyodbc.connect(conn_str, autocommit=False)
+            
+        else:
+            raise UnsupportedDatabaseError(f"Unsupported database type: {db_type}")
+        
+        yield conn
+        
+    except Exception as e:
+        logger.exception(f"Writable database connection error for {db_type}")
+        raise DatabaseConnectionError(f"Failed to connect to {db_type} for write: {str(e)}")
+        
+    finally:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
+def execute_dml(
+    config: Dict[str, Any],
+    statement: str,
+    datastore_id: str = ""
+) -> Dict[str, Any]:
+    """
+    Execute a DML statement (INSERT, UPDATE, DELETE) on the database.
+    
+    Args:
+        config: Database configuration
+        statement: SQL DML statement to execute
+        datastore_id: Optional datastore ID for cache invalidation
+    
+    Returns:
+        Dict with 'success', 'affected_rows', 'message'
+    """
+    db_type = config['db_type']
+    
+    # Validate it's a DML statement (not DDL or dangerous operations)
+    stmt_upper = statement.strip().upper()
+    allowed_prefixes = ('INSERT', 'UPDATE', 'DELETE')
+    
+    if not any(stmt_upper.startswith(prefix) for prefix in allowed_prefixes):
+        raise ValueError(f"Only INSERT, UPDATE, DELETE statements are allowed. Got: {stmt_upper[:20]}...")
+    
+    # Block dangerous patterns
+    dangerous_patterns = [
+        'DROP ', 'TRUNCATE ', 'ALTER ', 'CREATE ', 'GRANT ', 'REVOKE ',
+        '--', ';--', '/*', '*/', 'EXEC ', 'EXECUTE ', 'xp_', 'sp_'
+    ]
+    for pattern in dangerous_patterns:
+        if pattern in stmt_upper:
+            raise ValueError(f"Dangerous SQL pattern detected: {pattern}")
+    
+    affected_rows = 0
+    
+    try:
+        with get_connection_writable(config) as conn:
+            if db_type == 'postgresql':
+                with conn.cursor() as cursor:
+                    cursor.execute(statement)
+                    affected_rows = cursor.rowcount
+                    conn.commit()
+                    
+            elif db_type == 'mysql':
+                with conn.cursor() as cursor:
+                    cursor.execute(statement)
+                    affected_rows = cursor.rowcount
+                    conn.commit()
+                    
+            elif db_type == 'mssql':
+                cursor = conn.cursor()
+                cursor.execute(statement)
+                affected_rows = cursor.rowcount
+                conn.commit()
+                cursor.close()
+        
+        # Invalidate cache after successful DML
+        if CACHE_AVAILABLE and datastore_id:
+            invalidate_cache(datastore_id)
+            logger.info(f"Cache invalidated after DML operation for datastore: {datastore_id}")
+        
+        logger.info(f"DML executed successfully. Affected rows: {affected_rows}")
+        
+        return {
+            'success': True,
+            'affected_rows': affected_rows,
+            'message': f"Successfully executed. {affected_rows} row(s) affected.",
+            'statement_type': stmt_upper.split()[0],
+        }
+        
+    except Exception as e:
+        logger.exception(f"DML execution failed: {statement[:50]}...")
+        return {
+            'success': False,
+            'affected_rows': 0,
+            'message': str(e),
+            'error': str(e),
+        }
 
 
 def get_cache_key(datastore_id: str, key_type: str, extra: str = "") -> str:
@@ -490,7 +678,7 @@ def get_table_rows(
                     f'SELECT * FROM "{safe_table_name}" {order_clause} LIMIT %s OFFSET %s',
                     (limit, offset)
                 )
-                rows = [dict(row) for row in cursor.fetchall()]
+                rows = [_serialize_row(dict(row)) for row in cursor.fetchall()]
                 if rows:
                     columns = list(rows[0].keys())
                     
@@ -509,7 +697,7 @@ def get_table_rows(
                     f'SELECT * FROM `{safe_table_name}` {order_clause} LIMIT %s OFFSET %s',
                     (limit, offset)
                 )
-                rows = [dict(row) for row in cursor.fetchall()]
+                rows = [_serialize_row(dict(row)) for row in cursor.fetchall()]
                 if rows:
                     columns = list(rows[0].keys())
                     
@@ -532,7 +720,7 @@ def get_table_rows(
             """, (offset, limit))
             
             columns = [desc[0] for desc in cursor.description]
-            rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            rows = [_serialize_row(dict(zip(columns, row))) for row in cursor.fetchall()]
             cursor.close()
     
     return {
@@ -562,6 +750,7 @@ def execute_query(
         Dict with 'rows', 'columns', 'row_count'
     """
     db_type = config['db_type']
+
     
     # Check cache for query results
     if CACHE_AVAILABLE and datastore_id:
@@ -576,26 +765,53 @@ def execute_query(
     columns = []
     
     # Add LIMIT if not present (safety measure)
+    # Be very careful - only add LIMIT to truly simple SELECT queries
     query_upper = query.strip().upper()
-    if not any(kw in query_upper for kw in ['LIMIT', 'TOP', 'FETCH']):
+    query_trimmed = query.strip().rstrip(';')
+    
+    # Check if LIMIT is already present
+    has_limit = any(kw in query_upper for kw in ['LIMIT ', 'TOP ', 'FETCH NEXT', 'FETCH FIRST', 'ROWNUM'])
+    
+    # Don't add LIMIT to complex queries
+    is_complex = any([
+        ';' in query_trimmed,                    # Multiple statements
+        'UNION' in query_upper,                  # UNION queries
+        'GROUP BY' in query_upper,               # Aggregation
+        'HAVING' in query_upper,                 # Having clause
+        query_upper.count('SELECT') > 1,         # Subqueries
+        query_upper.count('(') > 2,              # Complex nesting
+        not query_upper.strip().startswith('SELECT'),  # Not a SELECT
+    ])
+    
+    needs_limit = not has_limit and not is_complex
+    
+    if needs_limit:
         if db_type == 'mssql':
             # SQL Server uses TOP
-            query = query.replace('SELECT', f'SELECT TOP {limit}', 1)
+            query = query_trimmed.replace('SELECT', f'SELECT TOP {limit}', 1)
         else:
-            query = f"{query} LIMIT {limit}"
+            # MySQL/PostgreSQL use LIMIT
+            query = f"{query_trimmed} LIMIT {limit}"
+    else:
+        # Use trimmed query (remove trailing semicolon)
+        query = query_trimmed
+
+
     
     with get_connection(config) as conn:
         if db_type == 'postgresql':
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
                 cursor.execute(query)
-                rows = [dict(row) for row in cursor.fetchall()]
+                raw_rows = cursor.fetchall()
+                rows = [_serialize_row(dict(row)) for row in raw_rows]
                 if rows:
                     columns = list(rows[0].keys())
                     
         elif db_type == 'mysql':
             with conn.cursor() as cursor:
                 cursor.execute(query)
-                rows = [dict(row) for row in cursor.fetchall()]
+                raw_rows = cursor.fetchall()
+                rows = [_serialize_row(dict(row)) for row in raw_rows]
                 if rows:
                     columns = list(rows[0].keys())
                     
@@ -603,7 +819,8 @@ def execute_query(
             cursor = conn.cursor()
             cursor.execute(query)
             columns = [desc[0] for desc in cursor.description] if cursor.description else []
-            rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            raw_rows = cursor.fetchall()
+            rows = [_serialize_row(dict(zip(columns, row))) for row in raw_rows]
             cursor.close()
     
     result = {
@@ -618,6 +835,7 @@ def execute_query(
         logger.info(f"Cached query result: {query[:50]}...")
     
     return result
+
 
 
 def invalidate_cache(datastore_id: str):

@@ -44,10 +44,69 @@ class GeminiClient:
         
         table_list = ", ".join(f"'{t}'" for t in tables) if tables else "No tables available"
         
+        # =======================================================================
+        # DATABASE-TYPE SPECIFIC CONFIGURATION
+        # =======================================================================
+        db_type = payload.get("db_type", "sqlite").lower()
+        is_online = payload.get("is_online", False)
+        
+        if is_online and db_type == "mysql":
+            db_assistant = "MySQL database assistant"
+            sql_dialect = (
+                "Generate MySQL-compatible SQL.\n"
+                "MySQL-specific syntax tips:\n"
+                "- Use LIMIT clause for row limits (e.g., LIMIT 10)\n"
+                "- Use CONCAT() for string concatenation, not ||\n"
+                "- Use IFNULL() instead of COALESCE() for better performance\n"
+                "- Use `backticks` for identifiers with special characters\n"
+                "- Use COUNT(*) for counting rows (very fast with InnoDB)\n"
+                "- Use information_schema.tables for table metadata\n"
+                "- For table counts: SELECT table_name, table_rows FROM information_schema.tables WHERE table_schema = DATABASE()\n"
+                "- Date functions: NOW(), CURDATE(), DATE_FORMAT()\n"
+                "DO NOT use SQLite-specific syntax like sqlite_master.\n"
+            )
+        elif is_online and db_type == "postgres":
+            db_assistant = "PostgreSQL database assistant"
+            sql_dialect = (
+                "Generate PostgreSQL-compatible SQL.\n"
+                "PostgreSQL-specific syntax tips:\n"
+                "- Use LIMIT clause for row limits\n"
+                "- Use || for string concatenation\n"
+                "- Use COALESCE() for null handling\n"
+                "- Use double quotes for identifiers with special characters\n"
+                "- Use pg_catalog.pg_tables for table metadata\n"
+                "- Use information_schema for comprehensive metadata\n"
+                "- Date functions: NOW(), CURRENT_DATE, TO_CHAR()\n"
+                "DO NOT use SQLite-specific syntax.\n"
+            )
+        elif is_online and db_type == "mssql":
+            db_assistant = "Microsoft SQL Server database assistant"
+            sql_dialect = (
+                "Generate T-SQL (SQL Server) compatible SQL.\n"
+                "SQL Server-specific syntax tips:\n"
+                "- Use TOP N instead of LIMIT (e.g., SELECT TOP 10 *)\n"
+                "- Use + for string concatenation\n"
+                "- Use ISNULL() for null handling\n"
+                "- Use [brackets] for identifiers with special characters\n"
+                "- Use sys.tables for table metadata\n"
+                "- Date functions: GETDATE(), CONVERT(), DATEPART()\n"
+                "DO NOT use SQLite-specific syntax or LIMIT clause.\n"
+            )
+        else:
+            db_assistant = "SQLite database assistant"
+            sql_dialect = (
+                "Generate SQLite-compatible SQL.\n"
+                "SQLite-specific syntax tips:\n"
+                "- Use LIMIT clause for row limits\n"
+                "- Use || for string concatenation\n"
+                "- Use COALESCE() or IFNULL() for null handling\n"
+                "- Use sqlite_master for table metadata\n"
+            )
+        
         # Check if there are related databases
         related_dbs = payload.get("related_datastores", [])
         cross_db_note = ""
-        if related_dbs:
+        if related_dbs and not is_online:  # Cross-DB only for SQLite
             cross_db_note = (
                 "\n\nCROSS-DATABASE OPERATIONS ENABLED:\n"
                 "You can use ATTACH DATABASE to work with multiple databases.\n"
@@ -61,10 +120,20 @@ class GeminiClient:
                 "Always DELETE existing records before INSERT to prevent duplicates.\n"
                 "Use the related_datastores metadata to get the correct database paths.\n"
             )
-
         
+        # DML note for online databases
+        dml_note = ""
+        if payload.get("dml_enabled"):
+            dml_note = (
+                "DML ENABLED: You CAN use INSERT, UPDATE, DELETE statements.\n"
+                "For data modifications, always confirm with commentary explaining what will change.\n"
+            )
+
         return (
-            f"{PROMPT_SYSTEM}\n"
+            f"You are an expert {db_assistant} with full query capabilities. "
+            "Given metadata and user questions, generate optimal SQL plans.\n"
+            f"{sql_dialect}\n"
+            f"{dml_note}"
             "Return a concise JSON plan with keys: "
             "action (describe operation), sql (list of SQL statements), "
             "needs_confirmation (bool), commentary (human readable guidance).\n"
@@ -78,15 +147,12 @@ class GeminiClient:
             "  - description: human-readable description of the transfer\n"
             "CRITICAL: Never invent, create, or reference tables that do not exist.\n"
             f"Available tables in this database: {table_list}\n"
-            "You can use SELECT, INSERT, UPDATE, DELETE, CREATE TABLE, DROP TABLE, ALTER TABLE, "
-            "ATTACH DATABASE, DETACH DATABASE, WITH (CTE), and PRAGMA statements.\n"
-            "IMPORTANT: When creating new tables, ALWAYS use 'CREATE TABLE IF NOT EXISTS' to avoid errors if the table already exists.\n"
-            "For cross-database operations, use ATTACH DATABASE to connect other databases.\n"
             "For any temporary results, use WITH clauses (CTEs) instead of CREATE TABLE.\n"
             "Always reference only the exact table names listed above.\n"
             f"{cross_db_note}"
             f"METADATA: {json.dumps(payload, default=str)}"
         )
+
 
     def _safe_json(self, text: str) -> Dict[str, Any]:
         try:

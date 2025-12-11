@@ -75,4 +75,34 @@ urlpatterns = [
         api_views.DataStoreTableSchemaView.as_view(),
         name="datastore-table-schema",
     ),
+    
+    # ==========================================================================
+    # FAST CACHE MANAGEMENT (for online databases)
+    # ==========================================================================
+    path(
+        "datastores/<uuid:id>/cache/status/",
+        api_views.DataStoreCacheStatusView.as_view(),
+        name="datastore-cache-status",
+    ),
+    path(
+        "datastores/<uuid:id>/cache/create-mirror/",
+        api_views.DataStoreCreateMirrorView.as_view(),
+        name="datastore-create-mirror",
+    ),
+    path(
+        "datastores/<uuid:id>/cache/invalidate/",
+        api_views.DataStoreInvalidateCacheView.as_view(),
+        name="datastore-invalidate-cache",
+    ),
+    path(
+        "datastores/<uuid:id>/cache/export-json/",
+        api_views.DataStoreExportJSONView.as_view(),
+        name="datastore-export-json",
+    ),
+    path(
+        "datastores/<uuid:id>/fast-query/",
+        api_views.DataStoreFastQueryView.as_view(),
+        name="datastore-fast-query",
+    ),
 ]
+

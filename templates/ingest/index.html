@@ -326,19 +326,37 @@
         <section
             class="group hover-lift mt-8 rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl transition-all hover:shadow-glow dark:border-slate-700/50">
             <div class="flex flex-col gap-3">
-                <div class="flex items-center gap-2">
-                    <div
-                        class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-purple-400 to-purple-600">
-                        <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-                        </svg>
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <div
+                            class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-purple-400 to-purple-600">
+                            <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                            </svg>
+                        </div>
+                        <h2 class="text-xl font-bold text-slate-900 dark:text-white">Query Database</h2>
                     </div>
-                    <h2 class="text-xl font-bold text-slate-900 dark:text-white">Ask a Question</h2>
+                    <!-- Query Mode Tabs -->
+                    <div class="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+                        <button type="button" id="tab-ai-query"
+                            class="query-mode-tab active px-4 py-2 text-sm font-semibold rounded-lg transition-all bg-white dark:bg-slate-700 text-brand-600 dark:text-brand-400 shadow-sm"
+                            onclick="switchQueryMode('ai')">
+                            🤖 AI Query
+                        </button>
+                        <button type="button" id="tab-direct-sql"
+                            class="query-mode-tab px-4 py-2 text-sm font-semibold rounded-lg transition-all text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                            onclick="switchQueryMode('direct')">
+                            ⚡ Direct SQL
+                        </button>
+                    </div>
                 </div>
-                <p class="text-sm text-slate-600 dark:text-slate-300">We run a semantic analysis against your selected
-                    datastores.</p>
+                <p id="query-mode-description" class="text-sm text-slate-600 dark:text-slate-300">
+                    Ask questions in natural language. AI generates and executes SQL for you.
+                </p>
             </div>
+
+            <!-- AI Query Form -->
             <form id="query-form" class="mt-6 space-y-6">
                 {% csrf_token %}
                 <textarea id="question" placeholder="Ask about your data..." required
@@ -351,15 +369,45 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M13 10V3L4 14h7v7l9-11h-7z" />
                         </svg>
-                        Run Query
+                        Run AI Query
                     </button>
                     <p class="text-xs text-slate-500 dark:text-slate-400">💡 Tip: reference columns or tables to get
-                        more
-                        accurate answers.</p>
+                        more accurate answers.</p>
                 </div>
             </form>
+
+            <!-- Direct SQL Form (hidden by default) -->
+            <form id="direct-sql-form" class="mt-6 space-y-6 hidden">
+                {% csrf_token %}
+                <div class="relative">
+                    <textarea id="direct-sql-input" placeholder="SELECT * FROM your_table LIMIT 10;" required
+                        class="min-h-[140px] w-full rounded-2xl border-2 border-emerald-200/80 bg-white/80 p-4 text-base text-slate-700 shadow-inner backdrop-blur-sm transition-all focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-emerald-400/30 dark:border-emerald-600/80 dark:bg-slate-800/80 dark:text-slate-50 dark:focus:bg-slate-800 dark:focus:ring-emerald-500/30 dark:placeholder-slate-400 font-mono text-sm"></textarea>
+                    <span
+                        class="absolute top-2 right-3 text-xs bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded-full">SQL</span>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <button type="submit"
+                        class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-500 px-8 py-3.5 text-sm font-bold text-white shadow-md transition-all hover:from-emerald-500 hover:to-emerald-400 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-100 dark:focus-visible:ring-offset-slate-950">
+                        <svg class="h-5 w-5 transition-transform group-hover:scale-110" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        Execute SQL
+                    </button>
+                    <div class="flex items-center gap-4">
+                        <span id="execution-time"
+                            class="text-xs text-emerald-600 dark:text-emerald-400 font-mono hidden">
+                            ⚡ Execution: 0ms
+                        </span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">⚡ Instant execution - no AI processing</p>
+                    </div>
+                </div>
+            </form>
+
             <div id="query-result" class="mt-6 space-y-4 text-sm text-slate-600 dark:text-slate-100"></div>
         </section>
+
     </main>
 
     <script>
@@ -416,6 +464,48 @@
                 activePanel.classList.remove('hidden');
             }
         }
+
+        // ========================================
+        // QUERY MODE SWITCHING (AI vs Direct SQL)
+        // ========================================
+        let currentQueryMode = 'ai';
+
+        function switchQueryMode(mode) {
+            currentQueryMode = mode;
+
+            const aiTab = document.getElementById('tab-ai-query');
+            const directTab = document.getElementById('tab-direct-sql');
+            const aiForm = document.getElementById('query-form');
+            const directForm = document.getElementById('direct-sql-form');
+            const description = document.getElementById('query-mode-description');
+
+            // Reset tab styles
+            [aiTab, directTab].forEach(tab => {
+                if (tab) {
+                    tab.classList.remove('bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
+                    tab.classList.add('text-slate-500', 'dark:text-slate-400');
+                }
+            });
+
+            if (mode === 'ai') {
+                if (aiTab) {
+                    aiTab.classList.add('bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
+                    aiTab.classList.remove('text-slate-500', 'dark:text-slate-400');
+                }
+                if (aiForm) aiForm.classList.remove('hidden');
+                if (directForm) directForm.classList.add('hidden');
+                if (description) description.textContent = 'Ask questions in natural language. AI generates and executes SQL for you.';
+            } else {
+                if (directTab) {
+                    directTab.classList.add('bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
+                    directTab.classList.remove('text-slate-500', 'dark:text-slate-400');
+                }
+                if (aiForm) aiForm.classList.add('hidden');
+                if (directForm) directForm.classList.remove('hidden');
+                if (description) description.textContent = '⚡ Execute SQL instantly - like MySQL Workbench. No AI processing delay.';
+            }
+        }
+
 
         // ========================================
         // DATABASE TYPE SELECTION
@@ -1308,9 +1398,35 @@
                 const question = document.getElementById('question').value;
                 const relatedIds = Array.from(relatedSelections);
 
+                // Show animated progress indicator with timer
+                const startTime = Date.now();
+                let timerInterval;
+
                 if (queryResult) {
-                    queryResult.innerHTML = '<p class="text-brand-500 dark:text-brand-300">Running query...</p>';
+                    queryResult.innerHTML = `
+                        <div class="flex items-center gap-3 p-4 bg-brand-50 dark:bg-brand-900/30 rounded-xl border border-brand-200 dark:border-brand-700">
+                            <svg class="h-6 w-6 animate-spin text-brand-500" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <div>
+                                <p class="font-medium text-brand-700 dark:text-brand-300">🤖 AI is analyzing your question...</p>
+                                <p class="text-sm text-brand-600 dark:text-brand-400" id="ai-query-timer">Elapsed: 0s</p>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">💡 Tip: For instant results, use <strong>⚡ Direct SQL</strong> mode with your own SQL query.</p>
+                    `;
+
+                    // Update timer every second
+                    timerInterval = setInterval(() => {
+                        const elapsed = Math.round((Date.now() - startTime) / 1000);
+                        const timerEl = document.getElementById('ai-query-timer');
+                        if (timerEl) {
+                            timerEl.textContent = `Elapsed: ${elapsed}s`;
+                        }
+                    }, 1000);
                 }
+
 
                 try {
                     const response = await fetch(`/api/datastores/${selectedDatastore}/query/`, {
@@ -1322,19 +1438,232 @@
                         credentials: 'same-origin',
                         body: JSON.stringify({ question, related_datastores: relatedIds }),
                     });
+
+                    // Clear timer
+                    if (timerInterval) clearInterval(timerInterval);
+
                     if (!response.ok) {
                         const errorText = await response.text();
                         throw new Error(errorText || 'Query failed');
                     }
                     const data = await response.json();
+
+                    // Add timing info to data
+                    const totalTime = Math.round((Date.now() - startTime) / 1000);
+                    data.frontend_time_seconds = totalTime;
+
                     renderQueryResult(data);
                 } catch (error) {
+                    // Clear timer on error
+                    if (timerInterval) clearInterval(timerInterval);
+
                     if (queryResult) {
-                        queryResult.innerHTML = `<p class="text-rose-500 dark:text-rose-300">${error.message}</p>`;
+                        queryResult.innerHTML = `<p class="text-rose-500 dark:text-rose-300">Error: ${error.message}</p>`;
                     }
                 }
             });
         }
+
+
+        // ========================================
+        // DIRECT SQL EXECUTION (Instant - no AI)
+        // ========================================
+        const directSqlForm = document.getElementById('direct-sql-form');
+        if (directSqlForm) {
+            directSqlForm.addEventListener('submit', async (event) => {
+                event.preventDefault();
+
+                if (!selectedDatastore) {
+                    alert('Select an online database datastore first.');
+                    return;
+                }
+
+                const token = ensureCSRFToken();
+                const sql = document.getElementById('direct-sql-input').value.trim();
+                const executionTimeSpan = document.getElementById('execution-time');
+
+                if (!sql) {
+                    alert('Please enter a SQL query.');
+                    return;
+                }
+
+                if (queryResult) {
+                    queryResult.innerHTML = '<p class="text-emerald-500 dark:text-emerald-300">⚡ Executing SQL...</p>';
+                }
+
+                const startTime = performance.now();
+
+                try {
+                    const response = await fetch(`/api/datastores/${selectedDatastore}/execute/`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...(token ? { 'X-CSRFToken': token } : {}),
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ sql, limit: 1000 }),
+                    });
+
+                    const endTime = performance.now();
+                    const totalTime = Math.round(endTime - startTime);
+
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(errorData.error || 'Query execution failed');
+                    }
+
+                    const data = await response.json();
+
+                    // Show execution time
+                    if (executionTimeSpan) {
+                        executionTimeSpan.classList.remove('hidden');
+                        const queryTime = data.query_time_ms || data.execution_time_ms || totalTime;
+                        const cacheNote = data.from_cache ? ' (cached)' : '';
+                        executionTimeSpan.textContent = `⚡ ${queryTime}ms${cacheNote}`;
+                    }
+
+                    // Render results
+                    renderDirectSqlResult(data);
+
+                } catch (error) {
+                    const endTime = performance.now();
+                    const totalTime = Math.round(endTime - startTime);
+
+                    if (executionTimeSpan) {
+                        executionTimeSpan.classList.remove('hidden');
+                        executionTimeSpan.textContent = `❌ ${totalTime}ms (error)`;
+                    }
+
+                    if (queryResult) {
+                        queryResult.innerHTML = `<p class="text-rose-500 dark:text-rose-300">Error: ${error.message}</p>`;
+                    }
+                }
+            });
+        }
+
+        // Store current Direct SQL results for pagination
+        let directSqlCurrentData = null;
+        let directSqlCurrentPage = 1;
+        const directSqlPageSize = 20;
+
+        function renderDirectSqlResult(data, page = 1) {
+            if (!queryResult) return;
+
+            // Store data for pagination
+            directSqlCurrentData = data;
+            directSqlCurrentPage = page;
+
+            const rows = data.rows || [];
+            const columns = data.columns || [];
+            const rowCount = data.row_count || rows.length;
+            const queryTime = data.query_time_ms || data.execution_time_ms || 0;
+            const fromCache = data.from_cache ? '(cached)' : '';
+
+            // Pagination calculations
+            const totalPages = Math.ceil(rows.length / directSqlPageSize);
+            const startIdx = (page - 1) * directSqlPageSize;
+            const endIdx = Math.min(startIdx + directSqlPageSize, rows.length);
+            const currentRows = rows.slice(startIdx, endIdx);
+
+            let html = `
+                <div class="bg-emerald-50 dark:bg-emerald-900/30 rounded-xl p-4 border border-emerald-200 dark:border-emerald-700">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-semibold text-emerald-700 dark:text-emerald-300">⚡ Direct SQL Result</span>
+                        <div class="flex items-center gap-3">
+                            <span class="text-xs text-emerald-600 dark:text-emerald-400 font-mono">
+                                ${rowCount} rows in ${queryTime}ms ${fromCache}
+                            </span>
+                            <button type="button" onclick="closeDirectSqlResult()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <code class="text-xs text-emerald-800 dark:text-emerald-200 bg-emerald-100 dark:bg-emerald-900/50 px-2 py-1 rounded block overflow-x-auto">
+                        ${data.sql || 'SQL executed'}
+                    </code>
+                </div>
+            `;
+
+            if (rows.length > 0) {
+                html += `
+                    <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 mt-4">
+                        <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+                            <thead class="bg-slate-50 dark:bg-slate-800">
+                                <tr>
+                                    <th class="px-4 py-2 text-left text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">#</th>
+                                    ${columns.map(col => `<th class="px-4 py-2 text-left text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">${col}</th>`).join('')}
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-700">
+                                ${currentRows.map((row, idx) => `
+                                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
+                                        <td class="px-4 py-2 text-sm text-slate-500 dark:text-slate-400">${startIdx + idx + 1}</td>
+                                        ${columns.map(col => `<td class="px-4 py-2 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap max-w-xs truncate" title="${row[col] !== null ? String(row[col]).replace(/"/g, '&quot;') : 'NULL'}">${row[col] !== null ? row[col] : '<span class="text-slate-400">NULL</span>'}</td>`).join('')}
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+                // Pagination controls
+                if (totalPages > 1) {
+                    html += `
+                        <div class="flex items-center justify-between mt-4 px-2">
+                            <span class="text-sm text-slate-600 dark:text-slate-400">
+                                Showing ${startIdx + 1}-${endIdx} of ${rows.length} rows
+                            </span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="directSqlPrevPage()" 
+                                    class="px-3 py-1.5 text-sm font-medium rounded-lg transition-all ${page <= 1 ? 'bg-slate-100 text-slate-400 cursor-not-allowed dark:bg-slate-800' : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:hover:bg-emerald-800/50'}"
+                                    ${page <= 1 ? 'disabled' : ''}>
+                                    ← Prev
+                                </button>
+                                <span class="text-sm font-medium text-slate-600 dark:text-slate-400">
+                                    Page ${page} of ${totalPages}
+                                </span>
+                                <button type="button" onclick="directSqlNextPage()" 
+                                    class="px-3 py-1.5 text-sm font-medium rounded-lg transition-all ${page >= totalPages ? 'bg-slate-100 text-slate-400 cursor-not-allowed dark:bg-slate-800' : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:hover:bg-emerald-800/50'}"
+                                    ${page >= totalPages ? 'disabled' : ''}>
+                                    Next →
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+            } else {
+                html += `<p class="text-slate-500 dark:text-slate-400 mt-4">Query executed successfully. No rows returned.</p>`;
+            }
+
+            queryResult.innerHTML = html;
+        }
+
+        function directSqlPrevPage() {
+            if (directSqlCurrentData && directSqlCurrentPage > 1) {
+                renderDirectSqlResult(directSqlCurrentData, directSqlCurrentPage - 1);
+            }
+        }
+
+        function directSqlNextPage() {
+            if (directSqlCurrentData) {
+                const totalPages = Math.ceil((directSqlCurrentData.rows || []).length / directSqlPageSize);
+                if (directSqlCurrentPage < totalPages) {
+                    renderDirectSqlResult(directSqlCurrentData, directSqlCurrentPage + 1);
+                }
+            }
+        }
+
+        function closeDirectSqlResult() {
+            if (queryResult) {
+                queryResult.innerHTML = '';
+            }
+            directSqlCurrentData = null;
+            directSqlCurrentPage = 1;
+        }
+
+
 
         function renderQueryResult(data) {
             if (!queryResult) return;
@@ -1636,16 +1965,19 @@
 
         loadDatastores();
 
-        // Auto-refresh datastores when page gains focus (user returns from another tab/window)
-        let lastFocusTime = Date.now();
-        window.addEventListener('focus', () => {
-            const now = Date.now();
-            // Only refresh if more than 5 seconds have passed since last focus
-            if (now - lastFocusTime > 5000) {
-                loadDatastores(true);  // Pass true to refresh row counts from database
-            }
-            lastFocusTime = now;
-        });
+        // NOTE: Auto-refresh on window focus has been disabled to prevent
+        // unnecessary API calls and slow loading when switching windows (Alt+Tab).
+        //
+        // If you want to enable it with a much longer delay (e.g., 5 minutes), uncomment:
+        // let lastFocusTime = Date.now();
+        // window.addEventListener('focus', () => {
+        //     const now = Date.now();
+        //     // Only refresh if more than 5 MINUTES have passed since last focus
+        //     if (now - lastFocusTime > 300000) {  // 5 minutes = 300000ms
+        //         loadDatastores(true);
+        //     }
+        //     lastFocusTime = now;
+        // });
     </script>
 </body>
 

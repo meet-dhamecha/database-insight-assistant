@@ -264,26 +264,184 @@ def ask_datastore(
 
 
 def _ask_online_datastore(datastore: DataStore, question: str) -> Dict[str, object]:
-    """Handle queries for online databases using native database connections."""
+    """Handle queries for online databases using native database connections.
+    
+    Supports both read (SELECT) and write (INSERT, UPDATE, DELETE) operations.
+    Uses SQLite mirror for fast SELECT queries when available.
+    Caches query results in Redis for faster repeat queries.
+    """
+    import hashlib
+    from django.core.cache import cache
+    
     from .db_connection import (
         parse_connection_string,
         execute_query,
+        execute_dml,
         list_tables,
         get_table_schema,
+        invalidate_cache,
     )
     
+    # Import fast caching utilities
+    try:
+        from .online_db_cache import (
+            export_datastore_to_json,
+            execute_fast_query,
+            invalidate_datastore_cache,
+            get_cache_status,
+            get_sqlite_mirror_path,
+            schedule_mirror_refresh,
+        )
+        FAST_CACHE_AVAILABLE = True
+    except ImportError:
+        FAST_CACHE_AVAILABLE = False
+        logger.warning("Fast cache module not available, using direct queries")
+    
+    # ==========================================================================
+    # CHECK REDIS CACHE FOR QUERY RESULTS
+    # ==========================================================================
+    def _get_query_cache_key(datastore_id: str, q: str) -> str:
+        """Generate unique cache key from question."""
+        normalized = q.lower().strip()
+        hash_val = hashlib.md5(normalized.encode()).hexdigest()[:16]
+        return f"online_query:{datastore_id}:{hash_val}"
+    
+    cache_key = _get_query_cache_key(str(datastore.id), question)
+    cached_result = cache.get(cache_key)
+    
+    if cached_result:
+        logger.info(f"✓ Cache HIT for online query: {question[:50]}...")
+        # Still create operation log for tracking
+        OperationLog.objects.create(
+            datastore=datastore,
+            action="query",
+            prompt=question,
+            llm_plan=cached_result.get("plan", {}),
+            response_payload=cached_result.get("results", {}),
+            status=OperationLog.STATUS_SUCCESS,
+        )
+        return {**cached_result, "from_cache": True}
+    
+    logger.info(f"✗ Cache MISS for online query: {question[:50]}...")
+    
+    # ==========================================================================
+    # QUICK QUERY MODE - Skip AI for common simple queries (INSTANT!)
+    # ==========================================================================
+    question_lower = question.lower().strip()
+    
+    # Patterns that can be answered instantly without AI
+    quick_query_patterns = {
+        # Table listing patterns
+        ("list", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
+        ("show", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
+        ("all", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
+        ("get", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
+        ("give", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
+        
+        # Table count patterns
+        ("how many", "table"): "SELECT COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = DATABASE()",
+        ("count", "table"): "SELECT COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = DATABASE()",
+        ("number of", "table"): "SELECT COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = DATABASE()",
+        
+        # Table with row counts
+        ("table", "row"): "SELECT table_name, table_rows as row_count FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_rows DESC",
+        ("size", "table"): "SELECT table_name, table_rows as row_count FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_rows DESC",
+    }
+    
+    # Check if question matches any quick query pattern
+    quick_sql = None
+    for (pattern1, pattern2), sql in quick_query_patterns.items():
+        if pattern1 in question_lower and pattern2 in question_lower:
+            # Adapt SQL for database type
+            if datastore.db_type == 'postgres':
+                sql = sql.replace("table_schema = DATABASE()", "table_schema = 'public'")
+                sql = sql.replace("table_rows", "(SELECT COUNT(*) FROM information_schema.tables)")
+            elif datastore.db_type == 'mssql':
+                sql = sql.replace("information_schema.tables WHERE table_schema = DATABASE()", "sys.tables")
+                sql = sql.replace("table_name", "name")
+                sql = sql.replace("table_rows", "(SELECT SUM(rows) FROM sys.partitions WHERE object_id = t.object_id)")
+            quick_sql = sql
+            logger.info(f"⚡ Quick Query Mode activated for: {question[:50]}...")
+            break
+    
+    if quick_sql:
+        # Execute directly without AI - INSTANT!
+        try:
+            config = parse_connection_string(datastore.connection_string)
+            result = execute_query(config, quick_sql, 1000, str(datastore.id))
+            
+            quick_result = {
+                "plan": {
+                    "action": "Quick query (AI bypassed for speed)",
+                    "sql": [quick_sql],
+                    "commentary": f"⚡ Instant query - AI was bypassed because this is a common question.",
+                },
+                "results": {
+                    "primary_sql": result.get("rows", []),
+                    "columns": result.get("columns", []),
+                    "row_count": result.get("row_count", 0),
+                    "commentary": f"Query completed instantly using Quick Query Mode.",
+                    "query_source": "quick_mode",
+                },
+                "quick_mode": True,
+            }
+            
+            # Cache for 10 minutes
+            cache.set(cache_key, quick_result, timeout=600)
+            
+            # Log operation
+            OperationLog.objects.create(
+                datastore=datastore,
+                action="query",
+                prompt=question,
+                llm_plan=quick_result["plan"],
+                response_payload=quick_result["results"],
+                status=OperationLog.STATUS_SUCCESS,
+            )
+            
+            return quick_result
+            
+        except Exception as e:
+            logger.warning(f"Quick query failed, falling back to AI: {e}")
+    
+    # ==========================================================================
+    # STANDARD AI QUERY MODE (with REDUCED metadata for speed)
+    # ==========================================================================
     operation = OperationLog.objects.create(
         datastore=datastore,
         action="query",
         prompt=question,
         llm_plan={},
+
     )
     
     try:
         config = parse_connection_string(datastore.connection_string)
         
-        # Build context for online database
-        tables_data = list_tables(config, str(datastore.id))
+        # Build MINIMAL context for AI - only table names and column names
+        # (Don't send sample data or full details - this is what was making it slow!)
+        if FAST_CACHE_AVAILABLE:
+            try:
+                json_export = export_datastore_to_json(datastore, force_refresh=False)
+                full_tables_data = json_export.get("tables", [])
+                
+                # REDUCE metadata size - only send table name and column names
+                tables_data = []
+                for t in full_tables_data:
+                    minimal_table = {
+                        "table_name": t.get("table_name"),
+                        "row_count": t.get("row_count", 0),
+                        "columns": [c.get("name", c) if isinstance(c, dict) else c 
+                                   for c in t.get("columns", [])[:20]],  # Max 20 columns
+                    }
+                    tables_data.append(minimal_table)
+                
+                logger.info(f"Using MINIMAL metadata for AI ({len(tables_data)} tables, reduced size)")
+            except Exception as e:
+                logger.warning(f"JSON export failed, falling back to live query: {e}")
+                tables_data = list_tables(config, str(datastore.id))
+        else:
+            tables_data = list_tables(config, str(datastore.id))
         
         context = {
             "question": question,
@@ -291,6 +449,7 @@ def _ask_online_datastore(datastore: DataStore, question: str) -> Dict[str, obje
             "datastore_name": datastore.name,
             "db_type": datastore.db_type,
             "is_online": True,
+            "dml_enabled": True,  # Inform AI that DML is allowed
             "metadata": {
                 "tables": tables_data,
             },
@@ -301,6 +460,7 @@ def _ask_online_datastore(datastore: DataStore, question: str) -> Dict[str, obje
         # Get AI to generate SQL for the online database
         plan = _plan_operation(context)
         operation.llm_plan = plan
+
         
         # Execute query on online database
         results: Dict[str, object] = {}
@@ -308,35 +468,107 @@ def _ask_online_datastore(datastore: DataStore, question: str) -> Dict[str, obje
         if isinstance(sql_statements, str):
             sql_statements = [sql_statements]
         
+        dml_executed = False
+        dml_results = []
+        select_results = []
+        
         if sql_statements:
-            # Execute only the last SELECT statement on the online database
-            # Combine multiple statements if needed
-            combined_results = []
             for sql in sql_statements:
                 sql_stripped = sql.strip().upper()
-                # Only allow SELECT statements for online databases (read-only)
+                
+                # Handle SELECT statements (read operations)
+                # Use SQLite mirror if available for MUCH faster queries
                 if sql_stripped.startswith("SELECT"):
                     try:
-                        query_result = execute_query(config, sql, str(datastore.id))
-                        combined_results.extend(query_result.get("rows", []))
+                        if FAST_CACHE_AVAILABLE:
+                            # Try fast query (SQLite mirror first, then online)
+                            query_result = execute_fast_query(datastore, sql, limit=1000)
+                            source = query_result.get('source', 'unknown')
+                            query_time = query_result.get('query_time_ms', 'N/A')
+                            logger.info(f"Query executed via {source} in {query_time}ms")
+                        else:
+                            query_result = execute_query(config, sql, str(datastore.id))
+                        
+                        select_results.extend(query_result.get("rows", []))
+                        
+                        # Track query source in results
+                        if 'query_source' not in results:
+                            results['query_source'] = query_result.get('source', 'online')
+                            
                     except Exception as e:
-                        logger.warning(f"Query failed: {e}")
+                        logger.warning(f"SELECT query failed: {e}")
                         results["error"] = str(e)
+                
+                # Handle DML statements (write operations)
+                # DML always goes to the live database (can't write to mirror)
+                elif sql_stripped.startswith(("INSERT", "UPDATE", "DELETE")):
+                    try:
+                        dml_result = execute_dml(config, sql, str(datastore.id))
+                        dml_results.append(dml_result)
+                        if dml_result.get("success"):
+                            dml_executed = True
+                            logger.info(f"DML executed on online database: {dml_result}")
+                            
+                            # Invalidate all caches after successful DML
+                            if FAST_CACHE_AVAILABLE:
+                                invalidate_datastore_cache(str(datastore.id))
+                                # Schedule background mirror refresh
+                                schedule_mirror_refresh(datastore, delay_seconds=5)
+                        else:
+                            logger.warning(f"DML failed: {dml_result.get('error')}")
+                            results["dml_error"] = dml_result.get("error")
+                    except Exception as e:
+                        logger.exception(f"DML execution failed: {e}")
+                        results["dml_error"] = str(e)
+                
                 else:
-                    logger.warning(f"Skipping non-SELECT statement for online database: {sql[:50]}...")
+                    # Block DDL and other dangerous statements
+                    logger.warning(f"Blocked statement for online database: {sql[:50]}...")
+                    results["blocked_statement"] = f"Statement type not allowed: {sql_stripped.split()[0]}"
             
-            results["primary_sql"] = combined_results
+            # Combine results
+            results["primary_sql"] = select_results
+            
+            if dml_results:
+                results["dml_operations"] = dml_results
+                total_affected = sum(r.get("affected_rows", 0) for r in dml_results if r.get("success"))
+                results["total_affected_rows"] = total_affected
         
-        results["commentary"] = plan.get("commentary", "Query executed on online database.")
+        # Generate appropriate commentary
+        if dml_executed:
+            affected = results.get("total_affected_rows", 0)
+            results["commentary"] = plan.get("commentary", f"DML operation completed. {affected} row(s) affected.")
+        else:
+            source = results.get('query_source', 'online')
+            if source == 'sqlite_mirror':
+                results["commentary"] = plan.get("commentary", "Query executed instantly from local cache.")
+            else:
+                results["commentary"] = plan.get("commentary", "Query executed on online database.")
         
         operation.response_payload = results
         operation.status = OperationLog.STATUS_SUCCESS
         operation.save(update_fields=["llm_plan", "response_payload", "status"])
         
-        return {
+        response = {
             "plan": plan,
             "results": results,
+            "from_cache": False,
         }
+        
+        # =======================================================================
+        # CACHE THE RESULT (only for SELECT queries, not DML)
+        # =======================================================================
+        if not dml_executed:
+            # Cache for 10 minutes
+            cache.set(cache_key, response, timeout=600)
+            logger.info(f"✓ Cached query result: {cache_key}")
+        else:
+            # DML was executed - invalidate any cached queries for this datastore
+            # This ensures subsequent queries get fresh data
+            cache.delete_pattern(f"online_query:{datastore.id}:*")
+            logger.info(f"✓ Invalidated query cache after DML for datastore: {datastore.id}")
+        
+        return response
         
     except Exception as exc:
         logger.exception("Failed to run online database query")
@@ -344,6 +576,7 @@ def _ask_online_datastore(datastore: DataStore, question: str) -> Dict[str, obje
         operation.error_message = str(exc)
         operation.save(update_fields=["status", "error_message"])
         raise
+
 
 
 def _validate_plan_tables(
