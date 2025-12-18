@@ -33,6 +33,7 @@ DEBUG = True
 ALLOWED_HOSTS = [
     'localhost',
     '127.0.0.1',
+    '0.0.0.0',
     '[::1]',
     'testserver',
 ]
@@ -251,6 +252,40 @@ EMBEDDING_STORAGE_PATH = BASE_DIR / 'storage' / 'chroma'
 EMBEDDING_MODEL_NAME = os.getenv('EMBEDDING_MODEL_NAME', 'sentence-transformers/all-MiniLM-L6-v2')
 GEMINI_MODEL_NAME = os.getenv('GEMINI_MODEL_NAME', 'models/gemini-2.5-flash')
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+
+# =============================================================================
+# LLAMAINDEX CONFIGURATION
+# =============================================================================
+# LlamaIndex provides advanced AI capabilities for database queries
+# Set LLAMAINDEX_ENABLED=True in .env to enable LlamaIndex integration
+
+LLAMAINDEX_ENABLED = os.getenv('LLAMAINDEX_ENABLED', 'True').lower() == 'true'
+
+# LLM Model for LlamaIndex (uses Gemini by default)
+LLAMAINDEX_MODEL_NAME = os.getenv('LLAMAINDEX_MODEL_NAME', 'models/gemini-2.0-flash')
+
+# Embedding model for LlamaIndex vector search
+LLAMAINDEX_EMBED_MODEL = os.getenv('LLAMAINDEX_EMBED_MODEL', 'sentence-transformers/all-MiniLM-L6-v2')
+
+# Chunk settings for document processing
+LLAMAINDEX_CHUNK_SIZE = int(os.getenv('LLAMAINDEX_CHUNK_SIZE', '512'))
+LLAMAINDEX_CHUNK_OVERLAP = int(os.getenv('LLAMAINDEX_CHUNK_OVERLAP', '50'))
+
+# Cache TTL for LlamaIndex query results (in seconds)
+LLAMAINDEX_CACHE_TTL = int(os.getenv('LLAMAINDEX_CACHE_TTL', '600'))  # 10 minutes
+
+# Storage path for LlamaIndex indexes
+LLAMAINDEX_STORAGE_PATH = BASE_DIR / 'storage' / 'llamaindex'
+
+# =============================================================================
+# GROQ CONFIGURATION (Free Alternative to Gemini)
+# =============================================================================
+# Groq provides FREE API access with high rate limits
+# Get your free API key at: https://console.groq.com/keys
+# Set GROQ_API_KEY in .env to use Groq instead of Gemini
+
+GROQ_API_KEY = os.getenv('GROQ_API_KEY')
+GROQ_MODEL_NAME = os.getenv('GROQ_MODEL_NAME', 'llama-3.3-70b-versatile')
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field

@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from django.conf import settings
 from django.http import FileResponse
 from django.utils import timezone
 from rest_framework import generics, status
@@ -786,13 +787,8 @@ class DataStoreExecuteQueryView(APIView):
         
         datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
         
-        if not datastore.is_online_database:
-            return Response(
-                {"error": "This endpoint is only for online databases. Use the AI query endpoint for local files."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        if not DB_CONNECTION_AVAILABLE:
+        # For online DBs, check connection availability
+        if datastore.is_online_database and not DB_CONNECTION_AVAILABLE:
             return Response(
                 {"error": "Online database support not available"},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE
@@ -828,16 +824,47 @@ class DataStoreExecuteQueryView(APIView):
             })
         
         try:
-            config = parse_connection_string(datastore.connection_string)
-            
-            # Execute the query directly (bypass AI)
             query_start = time.time()
-            result = execute_query(config, sql, limit, str(datastore.id))
+            
+            if datastore.is_online_database:
+                # Online Database Execution
+                config = parse_connection_string(datastore.connection_string)
+                result = execute_query(config, sql, limit, str(datastore.id))
+            else:
+                # Local SQLite Execution
+                if not datastore.db_file:
+                     return Response(
+                        {"error": "No database file associated with this datastore"},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+                db_path = Path(datastore.db_file.path)
+                with sqlite_connection(db_path) as conn:
+                    cursor = conn.cursor()
+                    cursor.execute(sql)
+                    
+                    # Get columns
+                    columns = [description[0] for description in cursor.description] if cursor.description else []
+                    
+                    # Fetch rows
+                    if limit:
+                        db_rows = cursor.fetchmany(limit)
+                    else:
+                        db_rows = cursor.fetchall()
+                    
+                    # Convert sqlite3.Row objects to dicts for serialization/pickling
+                    rows = [dict(row) for row in db_rows]
+                        
+                    result = {
+                        'rows': rows,
+                        'columns': columns,
+                        'row_count': len(rows)
+                    }
+            
             query_time = time.time() - query_start
             
             response_data = {
-                "source": "online_direct",
-                "db_type": datastore.db_type,
+                "source": "online_direct" if datastore.is_online_database else "local_direct",
+                "db_type": datastore.db_type or "sqlite",
                 "sql": sql,
                 "rows": result['rows'],
                 "columns": result['columns'],
@@ -1135,3 +1162,424 @@ class DataStoreFastQueryView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
+
+# ============================================================================
+# LLAMAINDEX INTEGRATION ENDPOINTS
+# ============================================================================
+# These endpoints provide LlamaIndex-powered AI capabilities:
+# - Text-to-SQL: Natural language to SQL query conversion
+# - Schema Search: Semantic search over database schemas
+# - Agent Query: Complex multi-step query handling
+# - Hybrid Query: Combined document + SQL querying
+# ============================================================================
+
+# Import LlamaIndex service (graceful degradation if not available)
+try:
+    from .services.llamaindex_service import (
+        llamaindex_service,
+        query_with_llamaindex,
+        search_database_schema,
+        get_llamaindex_status,
+        LlamaIndexQueryResult,
+        SchemaSearchResult,
+    )
+    LLAMAINDEX_AVAILABLE = True
+except ImportError as e:
+    LLAMAINDEX_AVAILABLE = False
+    logger.warning(f"LlamaIndex service not available: {e}")
+
+
+class LlamaIndexStatusView(APIView):
+    """
+    Get the status of the LlamaIndex integration.
+    
+    Returns availability of all LlamaIndex components and current configuration.
+    """
+    
+    def get(self, request, *args, **kwargs):
+        if not LLAMAINDEX_AVAILABLE:
+            return Response({
+                "available": False,
+                "message": "LlamaIndex is not installed. Run: pip install llama-index llama-index-llms-gemini llama-index-embeddings-huggingface",
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        
+        status_info = get_llamaindex_status()
+        status_info['available'] = True
+        status_info['enabled'] = getattr(settings, 'LLAMAINDEX_ENABLED', True)
+        
+        return Response(status_info, status=status.HTTP_200_OK)
+
+
+class LlamaIndexQueryView(APIView):
+    """
+    Execute a natural language query using LlamaIndex.
+    
+    Supports multiple query types:
+    - auto: Automatically select the best query approach
+    - text_to_sql: Direct Text-to-SQL conversion
+    - agent: Complex multi-step reasoning
+    - hybrid: Combined schema understanding + SQL
+    - schema_search: Semantic search over database schema
+    
+    POST body:
+    {
+        "question": "What are the top 10 customers by order total?",
+        "query_type": "auto",  // optional, defaults to "auto"
+        "use_cache": true      // optional, defaults to true
+    }
+    """
+    
+    def post(self, request, *args, **kwargs):
+        if not LLAMAINDEX_AVAILABLE:
+            return Response({
+                "error": "LlamaIndex is not available",
+                "message": "Please install LlamaIndex packages: pip install llama-index llama-index-llms-gemini",
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        # Validate request
+        question = request.data.get('question', '')
+        if not question:
+            return Response(
+                {"error": "Question is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        query_type = request.data.get('query_type', 'auto')
+        use_cache = request.data.get('use_cache', True)
+        
+        valid_types = ['auto', 'text_to_sql', 'agent', 'hybrid', 'schema_search']
+        if query_type not in valid_types:
+            return Response(
+                {"error": f"Invalid query_type. Must be one of: {valid_types}"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            result = llamaindex_service.query(
+                datastore,
+                question,
+                query_type=query_type,
+                use_cache=use_cache
+            )
+            
+            response_data = {
+                "success": result.success,
+                "query_type": result.query_type,
+                "answer": result.answer,
+                "sql_query": result.sql_query,
+                "sql_result": result.sql_result,
+                "source_nodes": result.source_nodes,
+                "metadata": result.metadata,
+                "execution_time_ms": result.execution_time_ms,
+                "from_cache": result.from_cache,
+            }
+            
+            if result.error:
+                response_data["error"] = result.error
+            
+            return Response(
+                response_data,
+                status=status.HTTP_200_OK if result.success else status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+            
+        except Exception as e:
+            logger.exception("LlamaIndex query failed")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class LlamaIndexTextToSQLView(APIView):
+    """
+    Execute a Text-to-SQL query specifically.
+    
+    This endpoint uses LlamaIndex's NLSQLTableQueryEngine for optimized
+    natural language to SQL conversion.
+    
+    POST body:
+    {
+        "question": "Show me all orders from last month",
+        "use_cache": true
+    }
+    """
+    
+    def post(self, request, *args, **kwargs):
+        if not LLAMAINDEX_AVAILABLE:
+            return Response({
+                "error": "LlamaIndex is not available",
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        question = request.data.get('question', '')
+        if not question:
+            return Response(
+                {"error": "Question is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        use_cache = request.data.get('use_cache', True)
+        
+        try:
+            result = llamaindex_service.query_text_to_sql(
+                datastore,
+                question,
+                use_cache=use_cache
+            )
+            
+            return Response({
+                "success": result.success,
+                "answer": result.answer,
+                "sql_query": result.sql_query,
+                "execution_time_ms": result.execution_time_ms,
+                "from_cache": result.from_cache,
+                "error": result.error,
+            }, status=status.HTTP_200_OK if result.success else status.HTTP_500_INTERNAL_SERVER_ERROR)
+            
+        except Exception as e:
+            logger.exception("Text-to-SQL query failed")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class LlamaIndexSchemaSearchView(APIView):
+    """
+    Semantic search over database schema.
+    
+    Find relevant tables and columns based on natural language queries.
+    
+    GET params:
+    - query: Search query (e.g., "customer orders", "product prices")
+    - top_k: Number of results to return (default: 5)
+    """
+    
+    def get(self, request, *args, **kwargs):
+        if not LLAMAINDEX_AVAILABLE:
+            return Response({
+                "error": "LlamaIndex is not available",
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        query = request.query_params.get('query', '')
+        if not query:
+            return Response(
+                {"error": "Query parameter is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            top_k = int(request.query_params.get('top_k', 5))
+        except ValueError:
+            top_k = 5
+        
+        try:
+            results = llamaindex_service.search_schema(datastore, query, top_k=top_k)
+            
+            return Response({
+                "success": True,
+                "query": query,
+                "results": [
+                    {
+                        "table_name": r.table_name,
+                        "column_name": r.column_name,
+                        "description": r.description,
+                        "relevance_score": r.relevance_score,
+                        "metadata": r.metadata,
+                    }
+                    for r in results
+                ],
+                "count": len(results),
+            }, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            logger.exception("Schema search failed")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class LlamaIndexAgentQueryView(APIView):
+    """
+    Execute a complex query using the SQL Agent.
+    
+    The agent can break down complex questions into multiple SQL operations
+    and reason about the results.
+    
+    POST body:
+    {
+        "question": "Analyze sales trends and identify the top performing categories"
+    }
+    """
+    
+    def post(self, request, *args, **kwargs):
+        if not LLAMAINDEX_AVAILABLE:
+            return Response({
+                "error": "LlamaIndex is not available",
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        question = request.data.get('question', '')
+        if not question:
+            return Response(
+                {"error": "Question is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            result = llamaindex_service.agent_query(datastore, question)
+            
+            return Response({
+                "success": result.success,
+                "answer": result.answer,
+                "sql_query": result.sql_query,
+                "metadata": result.metadata,
+                "execution_time_ms": result.execution_time_ms,
+                "error": result.error,
+            }, status=status.HTTP_200_OK if result.success else status.HTTP_500_INTERNAL_SERVER_ERROR)
+            
+        except Exception as e:
+            logger.exception("Agent query failed")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class LlamaIndexHybridQueryView(APIView):
+    """
+    Execute a hybrid query combining schema understanding with SQL.
+    
+    This approach:
+    1. Searches the schema to understand relevant tables/columns
+    2. Uses context to guide SQL generation
+    3. Executes SQL and synthesizes a comprehensive response
+    
+    POST body:
+    {
+        "question": "Compare customer behavior across different product categories"
+    }
+    """
+    
+    def post(self, request, *args, **kwargs):
+        if not LLAMAINDEX_AVAILABLE:
+            return Response({
+                "error": "LlamaIndex is not available",
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        question = request.data.get('question', '')
+        if not question:
+            return Response(
+                {"error": "Question is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            result = llamaindex_service.hybrid_query(datastore, question)
+            
+            return Response({
+                "success": result.success,
+                "answer": result.answer,
+                "sql_query": result.sql_query,
+                "source_nodes": result.source_nodes,
+                "metadata": result.metadata,
+                "execution_time_ms": result.execution_time_ms,
+                "error": result.error,
+            }, status=status.HTTP_200_OK if result.success else status.HTTP_500_INTERNAL_SERVER_ERROR)
+            
+        except Exception as e:
+            logger.exception("Hybrid query failed")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class LlamaIndexClearCacheView(APIView):
+    """
+    Clear LlamaIndex caches for a datastore.
+    
+    This clears:
+    - Query engine cache
+    - Schema index cache
+    - Query result cache
+    """
+    
+    def post(self, request, *args, **kwargs):
+        if not LLAMAINDEX_AVAILABLE:
+            return Response({
+                "error": "LlamaIndex is not available",
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        try:
+            llamaindex_service.clear_cache(str(datastore.id))
+            
+            return Response({
+                "success": True,
+                "message": f"Cleared LlamaIndex cache for datastore {datastore.id}",
+            }, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            logger.exception("Failed to clear cache")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class LlamaIndexBuildIndexView(APIView):
+    """
+    Build or rebuild the schema vector index for a datastore.
+    
+    This creates a semantic search index over the database schema,
+    enabling intelligent table/column discovery.
+    """
+    
+    def post(self, request, *args, **kwargs):
+        if not LLAMAINDEX_AVAILABLE:
+            return Response({
+                "error": "LlamaIndex is not available",
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        # Clear existing cache to force rebuild
+        llamaindex_service.clear_cache(str(datastore.id))
+        
+        try:
+            # Build schema index
+            index = llamaindex_service.create_schema_index(datastore)
+            
+            if index is None:
+                return Response({
+                    "success": False,
+                    "message": "Failed to build schema index. Make sure the datastore has tables.",
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Get table count for confirmation
+            table_count = datastore.tables.count()
+            
+            return Response({
+                "success": True,
+                "message": f"Built schema index for {table_count} tables",
+                "datastore_id": str(datastore.id),
+                "tables_indexed": table_count,
+            }, status=status.HTTP_201_CREATED)
+            
+        except Exception as e:
+            logger.exception("Failed to build index")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

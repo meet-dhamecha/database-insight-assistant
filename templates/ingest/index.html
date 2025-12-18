@@ -344,6 +344,11 @@
                             onclick="switchQueryMode('ai')">
                             🤖 AI Query
                         </button>
+                        <button type="button" id="tab-llamaindex"
+                            class="query-mode-tab px-4 py-2 text-sm font-semibold rounded-lg transition-all text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                            onclick="switchQueryMode('llamaindex')">
+                            🦙 LlamaIndex
+                        </button>
                         <button type="button" id="tab-direct-sql"
                             class="query-mode-tab px-4 py-2 text-sm font-semibold rounded-lg transition-all text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                             onclick="switchQueryMode('direct')">
@@ -401,6 +406,61 @@
                             ⚡ Execution: 0ms
                         </span>
                         <p class="text-xs text-slate-500 dark:text-slate-400">⚡ Instant execution - no AI processing</p>
+                    </div>
+                </div>
+            </form>
+
+            <!-- LlamaIndex Form (hidden by default) -->
+            <form id="llamaindex-form" class="mt-6 space-y-6 hidden">
+                {% csrf_token %}
+                <!-- Query Type Selector -->
+                <div class="flex flex-wrap gap-2 mb-4">
+                    <label class="text-sm font-medium text-slate-700 dark:text-slate-300 mr-2 self-center">Query
+                        Type:</label>
+                    <button type="button" data-llama-type="auto"
+                        class="llama-type-btn selected px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-amber-500 bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 transition-all">
+                        🔮 Auto
+                    </button>
+                    <button type="button" data-llama-type="text_to_sql"
+                        class="llama-type-btn px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all hover:border-amber-400">
+                        📝 Text-to-SQL
+                    </button>
+                    <button type="button" data-llama-type="agent"
+                        class="llama-type-btn px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all hover:border-amber-400">
+                        🤖 Agent
+                    </button>
+                    <button type="button" data-llama-type="hybrid"
+                        class="llama-type-btn px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all hover:border-amber-400">
+                        🔗 Hybrid
+                    </button>
+                    <button type="button" data-llama-type="schema_search"
+                        class="llama-type-btn px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all hover:border-amber-400">
+                        🔍 Schema Search
+                    </button>
+                </div>
+                <div class="relative">
+                    <textarea id="llamaindex-question" placeholder="Ask a question using LlamaIndex..." required
+                        class="min-h-[140px] w-full rounded-2xl border-2 border-amber-200/80 bg-white/80 p-4 text-base text-slate-700 shadow-inner backdrop-blur-sm transition-all focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-amber-400/30 dark:border-amber-600/80 dark:bg-slate-800/80 dark:text-slate-50 dark:focus:bg-slate-800 dark:focus:ring-amber-500/30 dark:placeholder-slate-400"></textarea>
+                    <span
+                        class="absolute top-2 right-3 text-xs bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 px-2 py-1 rounded-full">🦙
+                        LlamaIndex</span>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <button type="submit"
+                        class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-600 to-orange-500 px-8 py-3.5 text-sm font-bold text-white shadow-md transition-all hover:from-amber-500 hover:to-orange-400 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-100 dark:focus-visible:ring-offset-slate-950">
+                        <svg class="h-5 w-5 transition-transform group-hover:scale-110" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        Run LlamaIndex Query
+                    </button>
+                    <div class="flex items-center gap-4">
+                        <span id="llamaindex-execution-time"
+                            class="text-xs text-amber-600 dark:text-amber-400 font-mono hidden">
+                            🦙 Execution: 0ms
+                        </span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">🦙 Powered by LlamaIndex AI Framework</p>
                     </div>
                 </div>
             </form>
@@ -466,26 +526,34 @@
         }
 
         // ========================================
-        // QUERY MODE SWITCHING (AI vs Direct SQL)
+        // QUERY MODE SWITCHING (AI vs LlamaIndex vs Direct SQL)
         // ========================================
         let currentQueryMode = 'ai';
+        let selectedLlamaType = 'auto';
 
         function switchQueryMode(mode) {
             currentQueryMode = mode;
 
             const aiTab = document.getElementById('tab-ai-query');
+            const llamaTab = document.getElementById('tab-llamaindex');
             const directTab = document.getElementById('tab-direct-sql');
             const aiForm = document.getElementById('query-form');
+            const llamaForm = document.getElementById('llamaindex-form');
             const directForm = document.getElementById('direct-sql-form');
             const description = document.getElementById('query-mode-description');
 
-            // Reset tab styles
-            [aiTab, directTab].forEach(tab => {
+            // Reset all tab styles
+            [aiTab, llamaTab, directTab].forEach(tab => {
                 if (tab) {
                     tab.classList.remove('bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
                     tab.classList.add('text-slate-500', 'dark:text-slate-400');
                 }
             });
+
+            // Hide all forms
+            if (aiForm) aiForm.classList.add('hidden');
+            if (llamaForm) llamaForm.classList.add('hidden');
+            if (directForm) directForm.classList.add('hidden');
 
             if (mode === 'ai') {
                 if (aiTab) {
@@ -493,14 +561,19 @@
                     aiTab.classList.remove('text-slate-500', 'dark:text-slate-400');
                 }
                 if (aiForm) aiForm.classList.remove('hidden');
-                if (directForm) directForm.classList.add('hidden');
                 if (description) description.textContent = 'Ask questions in natural language. AI generates and executes SQL for you.';
+            } else if (mode === 'llamaindex') {
+                if (llamaTab) {
+                    llamaTab.classList.add('bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
+                    llamaTab.classList.remove('text-slate-500', 'dark:text-slate-400');
+                }
+                if (llamaForm) llamaForm.classList.remove('hidden');
+                if (description) description.textContent = '🦙 LlamaIndex: Advanced AI with Text-to-SQL, Agent reasoning, and schema understanding.';
             } else {
                 if (directTab) {
                     directTab.classList.add('bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
                     directTab.classList.remove('text-slate-500', 'dark:text-slate-400');
                 }
-                if (aiForm) aiForm.classList.add('hidden');
                 if (directForm) directForm.classList.remove('hidden');
                 if (description) description.textContent = '⚡ Execute SQL instantly - like MySQL Workbench. No AI processing delay.';
             }
@@ -1539,6 +1612,245 @@
                     }
                 }
             });
+        }
+
+        // ========================================
+        // LLAMAINDEX QUERY EXECUTION
+        // ========================================
+        const llamaIndexForm = document.getElementById('llamaindex-form');
+
+        // LlamaIndex query type selection
+        document.querySelectorAll('.llama-type-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+
+                // Remove selected styles from all
+                document.querySelectorAll('.llama-type-btn').forEach(b => {
+                    b.classList.remove('selected', 'border-amber-500', 'bg-amber-50', 'dark:bg-amber-900/30', 'text-amber-700', 'dark:text-amber-300');
+                    b.classList.add('border-slate-200', 'dark:border-slate-600', 'bg-white', 'dark:bg-slate-800', 'text-slate-600', 'dark:text-slate-300');
+                });
+
+                // Add selected styles to clicked button
+                btn.classList.remove('border-slate-200', 'dark:border-slate-600', 'bg-white', 'dark:bg-slate-800', 'text-slate-600', 'dark:text-slate-300');
+                btn.classList.add('selected', 'border-amber-500', 'bg-amber-50', 'dark:bg-amber-900/30', 'text-amber-700', 'dark:text-amber-300');
+
+                selectedLlamaType = btn.dataset.llamaType;
+            });
+        });
+
+        if (llamaIndexForm) {
+            llamaIndexForm.addEventListener('submit', async (event) => {
+                event.preventDefault();
+
+                if (!selectedDatastore) {
+                    alert('Select a datastore first.');
+                    return;
+                }
+
+                const token = ensureCSRFToken();
+                const question = document.getElementById('llamaindex-question').value.trim();
+                const executionTimeSpan = document.getElementById('llamaindex-execution-time');
+
+                if (!question) {
+                    alert('Please enter a question.');
+                    return;
+                }
+
+                if (queryResult) {
+                    queryResult.innerHTML = `
+                        <div class="flex items-center gap-3 text-amber-600 dark:text-amber-300">
+                            <svg class="h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <span>🦙 Running LlamaIndex ${selectedLlamaType === 'auto' ? '(Auto)' : selectedLlamaType.replace('_', '-')}...</span>
+                        </div>
+                    `;
+                }
+
+                const startTime = performance.now();
+
+                try {
+                    const response = await fetch(`/api/datastores/${selectedDatastore}/llamaindex/query/`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...(token ? { 'X-CSRFToken': token } : {}),
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({
+                            question: question,
+                            query_type: selectedLlamaType,
+                            use_cache: true
+                        }),
+                    });
+
+                    const endTime = performance.now();
+                    const totalTime = Math.round(endTime - startTime);
+
+                    const data = await response.json();
+
+                    // Show execution time
+                    if (executionTimeSpan) {
+                        executionTimeSpan.classList.remove('hidden');
+                        const queryTime = data.execution_time_ms || totalTime;
+                        const cacheNote = data.from_cache ? ' (cached)' : '';
+                        executionTimeSpan.textContent = `🦙 ${queryTime}ms${cacheNote}`;
+                    }
+
+                    // Render LlamaIndex results
+                    renderLlamaIndexResult(data);
+
+                } catch (error) {
+                    const endTime = performance.now();
+                    const totalTime = Math.round(endTime - startTime);
+
+                    if (executionTimeSpan) {
+                        executionTimeSpan.classList.remove('hidden');
+                        executionTimeSpan.textContent = `❌ ${totalTime}ms (error)`;
+                    }
+
+                    if (queryResult) {
+                        queryResult.innerHTML = `<p class="text-rose-500 dark:text-rose-300">Error: ${error.message}</p>`;
+                    }
+                }
+            });
+        }
+
+        function renderLlamaIndexResult(data) {
+            if (!queryResult) return;
+
+            const success = data.success;
+            const answer = data.answer || 'No answer generated.';
+            const sqlQuery = data.sql_query;
+            const queryType = data.query_type || selectedLlamaType;
+            const executionTime = data.execution_time_ms || 0;
+            const fromCache = data.from_cache ? '(cached)' : '';
+            const error = data.error;
+
+            // Query type badge colors
+            const typeColors = {
+                'text_to_sql': 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300',
+                'agent': 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300',
+                'hybrid': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300',
+                'schema_search': 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300',
+                'auto': 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
+            };
+
+            const typeLabels = {
+                'text_to_sql': '📝 Text-to-SQL',
+                'agent': '🤖 Agent',
+                'hybrid': '🔗 Hybrid',
+                'schema_search': '🔍 Schema Search',
+                'auto': '🔮 Auto'
+            };
+
+            let html = `
+                <div class="bg-amber-50 dark:bg-amber-900/20 rounded-xl p-4 border border-amber-200 dark:border-amber-700">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="font-semibold text-amber-700 dark:text-amber-300">🦙 LlamaIndex Result</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full ${typeColors[queryType] || typeColors['auto']}">${typeLabels[queryType] || queryType}</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="text-xs text-amber-600 dark:text-amber-400 font-mono">
+                                ${executionTime}ms ${fromCache}
+                            </span>
+                            <button type="button" onclick="closeLlamaIndexResult()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+            `;
+
+            if (!success && error) {
+                html += `
+                    <div class="bg-rose-100 dark:bg-rose-900/30 rounded-lg p-3 mb-3">
+                        <p class="text-rose-700 dark:text-rose-300 text-sm"><strong>Error:</strong> ${error}</p>
+                    </div>
+                `;
+            }
+
+            // Answer section
+            html += `
+                <div class="bg-white dark:bg-slate-800 rounded-lg p-4 mb-3">
+                    <h4 class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">📋 Answer</h4>
+                    <p class="text-slate-600 dark:text-slate-300 whitespace-pre-wrap">${escapeHtml(answer)}</p>
+                </div>
+            `;
+
+            // SQL Query section (if available)
+            if (sqlQuery) {
+                html += `
+                    <div class="bg-slate-100 dark:bg-slate-800/50 rounded-lg p-4 mb-3">
+                        <h4 class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">💻 Generated SQL</h4>
+                        <pre class="text-xs text-slate-600 dark:text-slate-300 font-mono overflow-x-auto bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-700">${escapeHtml(sqlQuery)}</pre>
+                    </div>
+                `;
+            }
+
+            // SQL Result section (if available)
+            if (data.sql_result && Array.isArray(data.sql_result) && data.sql_result.length > 0) {
+                const rows = data.sql_result;
+                const columns = Object.keys(rows[0] || {});
+
+                html += `
+                    <div class="bg-white dark:bg-slate-800/50 rounded-lg p-4 mb-3">
+                        <h4 class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">📊 Query Results (${rows.length} rows)</h4>
+                        <div class="overflow-x-auto max-h-64 overflow-y-auto">
+                            <table class="w-full text-xs">
+                                <thead class="sticky top-0 bg-slate-100 dark:bg-slate-900">
+                                    <tr>
+                                        ${columns.map(col => `<th class="px-2 py-1 text-left font-semibold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">${escapeHtml(col)}</th>`).join('')}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${rows.slice(0, 50).map(row => `
+                                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">
+                                            ${columns.map(col => `<td class="px-2 py-1 text-slate-600 dark:text-slate-300 border-b border-slate-100 dark:border-slate-700/50">${escapeHtml(String(row[col] ?? ''))}</td>`).join('')}
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                        ${rows.length > 50 ? `<p class="text-xs text-slate-500 mt-2">Showing first 50 of ${rows.length} rows</p>` : ''}
+                    </div>
+                `;
+            }
+
+            // Schema search results (if available)
+            if (data.source_nodes && Array.isArray(data.source_nodes) && data.source_nodes.length > 0) {
+                html += `
+                    <div class="bg-cyan-50 dark:bg-cyan-900/20 rounded-lg p-4">
+                        <h4 class="text-sm font-semibold text-cyan-700 dark:text-cyan-300 mb-2">🔍 Schema Context</h4>
+                        <div class="space-y-2">
+                            ${data.source_nodes.map(node => `
+                                <div class="bg-white dark:bg-slate-800 rounded p-2 text-xs text-slate-600 dark:text-slate-300">
+                                    ${escapeHtml(typeof node === 'string' ? node : JSON.stringify(node))}
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            html += '</div>';
+            queryResult.innerHTML = html;
+        }
+
+        function closeLlamaIndexResult() {
+            if (queryResult) {
+                queryResult.innerHTML = '';
+            }
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
         }
 
         // Store current Direct SQL results for pagination

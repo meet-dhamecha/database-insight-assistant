@@ -101,6 +101,11 @@ class GeminiClient:
                 "- Use || for string concatenation\n"
                 "- Use COALESCE() or IFNULL() for null handling\n"
                 "- Use sqlite_master for table metadata\n"
+                "CRITICAL SQL SYNTAX RULES:\n"
+                "- When using UNION or UNION ALL, ORDER BY must come AFTER ALL unions (at the very end)\n"
+                "- WRONG: SELECT * FROM t1 ORDER BY x UNION ALL SELECT * FROM t2\n"
+                "- CORRECT: SELECT * FROM t1 UNION ALL SELECT * FROM t2 ORDER BY x\n"
+                "- For max/min queries, use subqueries or CTEs instead of UNION with ORDER BY\n"
             )
         
         # Check if there are related databases

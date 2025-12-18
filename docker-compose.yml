@@ -26,6 +26,8 @@ services:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME:-sentence-transformers/all-MiniLM-L6-v2}
       - GEMINI_MODEL_NAME=${GEMINI_MODEL_NAME:-models/gemini-2.5-flash}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GROQ_MODEL_NAME=${GROQ_MODEL_NAME:-llama-3.3-70b-versatile}
       - REDIS_URL=redis://redis:6379/1
     env_file:
       - .env

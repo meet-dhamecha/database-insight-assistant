@@ -1,7 +1,7 @@
 # 📊 Database Insight Assistant - Complete Project Documentation
 
-**Version:** 2.0 (with Power BI-Inspired Features Roadmap)  
-**Last Updated:** November 25, 2025  
+**Version:** 3.0 (with LlamaIndex, Groq & Docker Support)  
+**Last Updated:** December 18, 2025  
 **Project Type:** Django-based AI-Powered Database Analytics Platform
 
 ---
@@ -26,18 +26,21 @@
 #### Backend
 - **Framework**: Django 4.x
 - **Database**: SQLite (for app metadata), User-uploaded SQLite databases
+- **Online Databases**: PostgreSQL, MySQL, SQL Server (via pyodbc)
 - **AI/ML**:
   - Google Gemini Flash 2.5 (LLM for query planning)
+  - **Groq LLM** (FREE alternative with high rate limits)
+  - **LlamaIndex** (Advanced Text-to-SQL and Agent queries)
   - Sentence Transformers (all-MiniLM-L6-v2) for embeddings
   - ChromaDB for vector storage
-- **Data Processing**: Pandas, NumPy
+- **Data Processing**: Pandas, NumPy, SQLAlchemy
 - **API**: Django REST Framework
+- **Caching**: Redis (optional, for online database query caching)
 
-#### Frontend
-- **UI Framework**: TailwindCSS 3.x
-- **JavaScript**: jQuery, Vanilla JS
-- **Charting**: Chart.js 4.4.0
-- **Design**: Glassmorphism, gradient animations, dark mode support
+#### Deployment
+- **Docker**: Full Docker Compose setup with multi-service orchestration
+- **Services**: Web (Django + Gunicorn), Redis
+- **Production**: Gunicorn with thread-based workers for SQLite compatibility
 
 ### Project Structure
 
@@ -56,8 +59,10 @@ localdbai/
 │       └── services/            # Business logic layer
 │           ├── operations.py    # Core orchestration
 │           ├── llm_client.py    # Gemini AI integration
+│           ├── llamaindex_service.py  # LlamaIndex Text-to-SQL & Agent
 │           ├── embedding_manager.py  # ChromaDB integration
 │           ├── sqlite_inspector.py   # Database introspection
+│           ├── db_connection.py      # Online database connections
 │           ├── data_profiler.py      # Data quality analysis
 │           ├── file_converter.py     # CSV/JSON/XML to SQLite
 │           ├── sandbox.py            # Safe SQL execution
@@ -67,6 +72,11 @@ localdbai/
 │   └── datastore_detail.html   # Table viewer & analytics
 ├── media/databases/             # Uploaded database files
 ├── storage/chroma/              # Vector embeddings
+├── storage/llamaindex/          # LlamaIndex indexes
+├── Dockerfile                   # Docker image definition
+├── docker-compose.yml           # Multi-service orchestration
+├── .env                         # Environment variables
+├── .env.example                 # Environment template
 └── static/                      # Static assets
 ```
 
@@ -196,6 +206,79 @@ localdbai/
 - Google Fonts (Inter)
 - Custom scrollbars
 - Shadow and glow effects
+
+### 10. **LlamaIndex Integration** 🦙
+- **Text-to-SQL**: Natural language to SQL using advanced NLSQLTableQueryEngine
+- **SQL Agent**: Autonomous agent for complex multi-step queries
+- **Schema Search**: Semantic search over table/column schemas
+- **Hybrid Queries**: Combine document understanding with SQL queries
+- **Response Caching**: Built-in caching for faster repeat queries
+
+**Query Types:**
+- **Auto**: Automatically selects best query method
+- **Text-to-SQL**: Direct natural language to SQL conversion
+- **Agent**: Multi-step reasoning for complex queries
+- **Hybrid**: Uses schema context to improve SQL generation
+- **Schema Search**: Find relevant tables/columns semantically
+
+**Technical Implementation:**
+- `llamaindex_service.py`: Comprehensive LlamaIndex integration
+- SQLAlchemy engine for database connectivity
+- VectorStoreIndex for schema embeddings
+- NLSQLTableQueryEngine for Text-to-SQL
+
+### 11. **Groq LLM Support** ⚡
+- **FREE API**: No cost with high rate limits
+- **Fast Inference**: Groq's LPU for low-latency responses
+- **Automatic Fallback**: Uses Groq when Gemini quota is exhausted
+- **Multiple Models**: Support for Llama 3.3, Mixtral, Gemma
+
+**Available Models:**
+| Model | Description |
+|-------|-------------|
+| `llama-3.3-70b-versatile` | Best quality (default) |
+| `llama-3.1-8b-instant` | Fastest, good for quick queries |
+| `mixtral-8x7b-32768` | Good balance of speed and quality |
+| `gemma2-9b-it` | Google's Gemma model |
+
+**Technical Implementation:**
+- `llama-index-llms-groq` package
+- Automatic detection of GROQ_API_KEY
+- Falls back to Gemini if Groq not configured
+
+### 12. **Online Database Connections** 🌐
+- **PostgreSQL**: Full support via psycopg2
+- **MySQL**: Full support via PyMySQL
+- **SQL Server**: Full support via pyodbc
+- **Live Queries**: Execute SQL directly on remote databases
+- **Schema Discovery**: Auto-detect tables and columns
+
+**Technical Implementation:**
+- `db_connection.py`: Unified connection manager
+- SQLAlchemy for database abstraction
+- Connection pooling for performance
+- Secure credential handling
+
+### 13. **Docker Deployment** 🐳
+- **Multi-Service Architecture**: Web + Redis containers
+- **Production Ready**: Gunicorn with thread-based workers
+- **Volume Persistence**: Data survives container restarts
+- **Health Checks**: Automatic container health monitoring
+- **Easy Scaling**: Ready for Kubernetes deployment
+
+**Docker Services:**
+| Service | Description | Port |
+|---------|-------------|------|
+| `web` | Django + Gunicorn | 8000 |
+| `redis` | Query result caching | 6379 |
+
+**Commands:**
+```bash
+docker-compose up --build -d    # Start all services
+docker-compose logs -f web      # View logs
+docker-compose down             # Stop services
+docker-compose build --no-cache # Rebuild images
+```
 
 ---
 
@@ -618,18 +701,32 @@ Semantic Colors:
 
 ### Environment Variables
 ```env
-# Required
+# Required - Choose ONE LLM provider
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL_NAME=models/gemini-2.5-flash
+
+# OR use Groq (FREE with high rate limits!)
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL_NAME=llama-3.3-70b-versatile
+
+# Embedding Model
 EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2
+
+# LlamaIndex Configuration
+LLAMAINDEX_ENABLED=True
+LLAMAINDEX_MODEL_NAME=models/gemini-2.0-flash
+LLAMAINDEX_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
+LLAMAINDEX_CHUNK_SIZE=512
+LLAMAINDEX_CACHE_TTL=600
 
 # Optional
 DEBUG=True
 SECRET_KEY=your_secret_key
-ALLOWED_HOSTS=localhost,127.0.0.1
+ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0
+REDIS_URL=redis://redis:6379/1
 ```
 
-### Installation
+### Installation (Virtual Environment)
 ```bash
 # Create virtual environment
 python -m venv venv
@@ -646,16 +743,53 @@ python manage.py migrate
 python manage.py runserver
 ```
 
+### Installation (Docker - Recommended)
+```bash
+# Build and start all services
+docker-compose up --build -d
+
+# View logs
+docker-compose logs -f web
+
+# Stop services
+docker-compose down
+
+# Rebuild after code changes
+docker-compose build --no-cache && docker-compose up -d
+```
+
 ### Dependencies (Key Packages)
 ```
+# Core Framework
 Django>=4.2
 djangorestframework>=3.14
-pandas>=2.0
-numpy>=1.24
+django-cors-headers>=4.3.0
+gunicorn>=21.2.0
+
+# AI/ML
 chromadb>=0.4
 sentence-transformers>=2.2
 google-generativeai>=0.3
-python-dotenv>=1.0
+
+# LlamaIndex (Advanced AI)
+llama-index>=0.10.0
+llama-index-llms-gemini>=0.1.0
+llama-index-llms-groq>=0.1.0
+llama-index-embeddings-huggingface>=0.1.0
+
+# Database Connectors
+psycopg2-binary>=2.9.0    # PostgreSQL
+PyMySQL>=1.1.0            # MySQL
+pyodbc>=4.0.39            # SQL Server
+sqlalchemy>=2.0.0
+
+# Data Processing
+pandas>=2.0
+numpy>=1.24
+
+# Caching
+django-redis>=5.4.0
+redis>=5.0.0
 ```
 
 ---
@@ -831,6 +965,6 @@ docs: Update API documentation
 
 ---
 
-**Last Updated**: November 25, 2025  
+**Last Updated**: December 18, 2025  
 **Project Status**: Active Development  
-**Version**: 2.0 (Roadmap)
+**Version**: 3.0 (LlamaIndex + Groq + Docker)

@@ -104,5 +104,70 @@ urlpatterns = [
         api_views.DataStoreFastQueryView.as_view(),
         name="datastore-fast-query",
     ),
+    
+    # ==========================================================================
+    # LLAMAINDEX INTEGRATION ENDPOINTS
+    # ==========================================================================
+    # LlamaIndex provides advanced AI capabilities including:
+    # - Text-to-SQL: Natural language to SQL conversion
+    # - Schema Search: Semantic search over database schemas
+    # - Agent Query: Complex multi-step query handling
+    # - Hybrid Query: Combined document + SQL querying
+    
+    # Status endpoint - check LlamaIndex availability
+    path(
+        "llamaindex/status/",
+        api_views.LlamaIndexStatusView.as_view(),
+        name="llamaindex-status",
+    ),
+    
+    # Unified query endpoint (auto-selects best approach)
+    path(
+        "datastores/<uuid:id>/llamaindex/query/",
+        api_views.LlamaIndexQueryView.as_view(),
+        name="llamaindex-query",
+    ),
+    
+    # Text-to-SQL specific endpoint
+    path(
+        "datastores/<uuid:id>/llamaindex/text-to-sql/",
+        api_views.LlamaIndexTextToSQLView.as_view(),
+        name="llamaindex-text-to-sql",
+    ),
+    
+    # Schema semantic search
+    path(
+        "datastores/<uuid:id>/llamaindex/schema-search/",
+        api_views.LlamaIndexSchemaSearchView.as_view(),
+        name="llamaindex-schema-search",
+    ),
+    
+    # Agent-based complex queries
+    path(
+        "datastores/<uuid:id>/llamaindex/agent/",
+        api_views.LlamaIndexAgentQueryView.as_view(),
+        name="llamaindex-agent",
+    ),
+    
+    # Hybrid (document + SQL) queries
+    path(
+        "datastores/<uuid:id>/llamaindex/hybrid/",
+        api_views.LlamaIndexHybridQueryView.as_view(),
+        name="llamaindex-hybrid",
+    ),
+    
+    # Cache management
+    path(
+        "datastores/<uuid:id>/llamaindex/clear-cache/",
+        api_views.LlamaIndexClearCacheView.as_view(),
+        name="llamaindex-clear-cache",
+    ),
+    
+    # Build/rebuild schema index
+    path(
+        "datastores/<uuid:id>/llamaindex/build-index/",
+        api_views.LlamaIndexBuildIndexView.as_view(),
+        name="llamaindex-build-index",
+    ),
 ]
 
