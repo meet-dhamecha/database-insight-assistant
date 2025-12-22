@@ -11,6 +11,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
         rel="stylesheet">
     <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- D3.js for advanced visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.8.5/dist/d3.min.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -354,6 +358,12 @@
                             onclick="switchQueryMode('direct')">
                             ⚡ Direct SQL
                         </button>
+                        <div class="w-px bg-slate-200 dark:bg-slate-700 mx-1"></div>
+                        <button type="button"
+                            class="px-4 py-2 text-sm font-semibold rounded-lg transition-all text-pink-600 dark:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-900/30"
+                            onclick="toggleDashboard()">
+                            📊 Dashboards
+                        </button>
                     </div>
                 </div>
                 <p id="query-mode-description" class="text-sm text-slate-600 dark:text-slate-300">
@@ -466,6 +476,164 @@
             </form>
 
             <div id="query-result" class="mt-6 space-y-4 text-sm text-slate-600 dark:text-slate-100"></div>
+        </section>
+
+        <!-- DASHBOARD SECTION -->
+        <section id="dashboard-section"
+            class="hidden mt-8 group hover-lift rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl transition-all hover:shadow-glow dark:border-slate-700/50">
+            <div class="flex flex-col gap-3 mb-6">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <div
+                            class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-pink-400 to-rose-600">
+                            <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                        </div>
+                        <h2 class="text-xl font-bold text-slate-900 dark:text-white">AI Dashboard Generator</h2>
+                    </div>
+                    <button onclick="toggleDashboard()"
+                        class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-700 transition-all">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                        Close
+                    </button>
+                </div>
+                <p class="text-sm text-slate-600 dark:text-slate-300">
+                    Generate multiple visualization charts instantly. Just enter table names or describe what you want
+                    to analyze!
+                </p>
+            </div>
+
+            <!-- Datastore Selection Warning -->
+            <div id="dashboard-no-datastore-warning"
+                class="hidden mb-6 rounded-xl bg-amber-50 border border-amber-200 p-4 dark:bg-amber-900/30 dark:border-amber-700">
+                <div class="flex items-center gap-3">
+                    <svg class="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0" fill="none"
+                        viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <p class="text-sm font-medium text-amber-800 dark:text-amber-200">Please select a datastore first
+                        from the Datastores section above.</p>
+                </div>
+            </div>
+
+            <!-- Selected Datastore Info -->
+            <div id="dashboard-datastore-info"
+                class="hidden mb-6 rounded-xl bg-gradient-to-r from-pink-50 to-rose-50 border border-pink-200 p-4 dark:from-pink-900/20 dark:to-rose-900/20 dark:border-pink-700/50">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div
+                            class="h-10 w-10 rounded-xl bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center">
+                            <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-pink-800 dark:text-pink-200">Active Datastore</p>
+                            <p id="dashboard-datastore-name" class="text-lg font-bold text-slate-900 dark:text-white">-
+                            </p>
+                        </div>
+                    </div>
+                    <div id="dashboard-table-count" class="text-right">
+                        <p class="text-2xl font-bold text-pink-600 dark:text-pink-400">-</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Tables Available</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Table Suggestions -->
+            <div id="dashboard-table-chips" class="mb-6">
+                <p class="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-3 uppercase tracking-wider">📊
+                    Quick Select Tables (click to add):</p>
+                <div id="table-chips-container" class="flex flex-wrap gap-2">
+                    <span class="text-xs text-slate-400 dark:text-slate-500 italic">Loading tables...</span>
+                </div>
+            </div>
+
+            <!-- Input Section -->
+            <div class="space-y-4 mb-8">
+                <!-- Main Input -->
+                <div class="relative">
+                    <textarea id="dashboard-goal" rows="2"
+                        placeholder="Enter table names (e.g., 'orders, customers, products') or describe your analysis goal (e.g., 'Show sales trends and customer distribution')"
+                        class="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-3 text-slate-700 focus:border-pink-500 focus:outline-none focus:ring-4 focus:ring-pink-400/20 dark:border-slate-600 dark:bg-slate-800 dark:text-white resize-none"></textarea>
+                    <div class="absolute bottom-2 right-2 flex items-center gap-2">
+                        <button onclick="clearDashboardInput()" type="button"
+                            class="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
+                            Clear
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <button onclick="generateDashboard()"
+                        class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 px-6 py-3 text-sm font-bold text-white shadow-lg transition-all hover:from-pink-500 hover:to-rose-500 hover:shadow-xl hover:scale-[1.02] active:scale-[0.98]">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        ✨ Generate AI Dashboard
+                    </button>
+
+                    <button onclick="generateFullDashboard()"
+                        class="inline-flex items-center gap-2 rounded-xl border-2 border-pink-300 bg-pink-50 px-4 py-2.5 text-sm font-semibold text-pink-700 transition-all hover:bg-pink-100 hover:border-pink-400 dark:border-pink-600 dark:bg-pink-900/30 dark:text-pink-300 dark:hover:bg-pink-900/50">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+                        </svg>
+                        📊 All Tables Dashboard
+                    </button>
+
+                    <span class="text-xs text-slate-500 dark:text-slate-400">
+                        💡 Tip: Just type table names like "orders, products" for quick analysis
+                    </span>
+                </div>
+
+                <!-- Example Prompts -->
+                <div class="flex flex-wrap gap-2">
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Try:</span>
+                    <button onclick="setDashboardPrompt('Analyze all tables and show key metrics')"
+                        class="text-xs px-3 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-pink-100 hover:text-pink-700 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-pink-900/40 dark:hover:text-pink-300 transition-all">
+                        "Analyze all tables"
+                    </button>
+                    <button onclick="setDashboardPrompt('Show distribution and trends')"
+                        class="text-xs px-3 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-pink-100 hover:text-pink-700 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-pink-900/40 dark:hover:text-pink-300 transition-all">
+                        "Distribution & trends"
+                    </button>
+                    <button onclick="setDashboardPrompt('Top 10 analysis with comparisons')"
+                        class="text-xs px-3 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-pink-100 hover:text-pink-700 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-pink-900/40 dark:hover:text-pink-300 transition-all">
+                        "Top 10 analysis"
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dashboard Grid -->
+            <div id="dashboard-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6 auto-rows-min">
+                <!-- Empty state when no dashboard generated -->
+                <div id="dashboard-empty-state"
+                    class="col-span-full flex flex-col items-center justify-center py-16 text-center">
+                    <div
+                        class="h-20 w-20 rounded-2xl bg-gradient-to-br from-pink-100 to-rose-100 dark:from-pink-900/30 dark:to-rose-900/30 flex items-center justify-center mb-4">
+                        <svg class="h-10 w-10 text-pink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-semibold text-slate-700 dark:text-slate-200 mb-2">Ready to Generate Your
+                        Dashboard</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md">
+                        Enter table names or an analysis goal above, then click "Generate AI Dashboard" to create
+                        multiple visualizations instantly.
+                    </p>
+                </div>
+            </div>
         </section>
 
     </main>
@@ -1180,6 +1348,8 @@
                     radio.addEventListener('change', () => {
                         if (radio.checked) {
                             selectedDatastore = radio.value;
+                            // Set the current datastore name for dashboard display
+                            currentDatastoreName = displayName;
                             // Auto-deselect from Include if it was included
                             relatedSelections.delete(selectedDatastore);
                             renderDatastores(datastores);
@@ -1871,6 +2041,12 @@
             const queryTime = data.query_time_ms || data.execution_time_ms || 0;
             const fromCache = data.from_cache ? '(cached)' : '';
 
+            // Initialize ChartViewManager for Direct SQL results
+            if (rows.length > 0 && page === 1) {
+                ChartViewManager.init(rows, columns);
+                ChartViewManager.currentView = 'table';
+            }
+
             // Pagination calculations
             const totalPages = Math.ceil(rows.length / directSqlPageSize);
             const startIdx = (page - 1) * directSqlPageSize;
@@ -1899,8 +2075,21 @@
             `;
 
             if (rows.length > 0) {
+                // Add View Toggle for Direct SQL results
                 html += `
-                    <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 mt-4">
+                    <div id="results-container" class="mt-4">
+                        <!-- View Toggle: Table / Chart -->
+                        ${ChartViewManager.renderViewToggle()}
+                        
+                        <!-- Chart Controls Container (hidden initially) -->
+                        <div id="chart-controls-container"></div>
+                        
+                        <!-- Content Container -->
+                        <div id="view-content-container">
+                `;
+
+                html += `
+                    <div id="results-table-wrapper" class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
                         <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
                             <thead class="bg-slate-50 dark:bg-slate-800">
                                 <tr>
@@ -1923,7 +2112,7 @@
                 // Pagination controls
                 if (totalPages > 1) {
                     html += `
-                        <div class="flex items-center justify-between mt-4 px-2">
+                        <div id="pagination-controls" class="flex items-center justify-between mt-4 px-2">
                             <span class="text-sm text-slate-600 dark:text-slate-400">
                                 Showing ${startIdx + 1}-${endIdx} of ${rows.length} rows
                             </span>
@@ -1945,6 +2134,8 @@
                         </div>
                     `;
                 }
+
+                html += `</div></div>`; // Close view-content-container and results-container
             } else {
                 html += `<p class="text-slate-500 dark:text-slate-400 mt-4">Query executed successfully. No rows returned.</p>`;
             }
@@ -2034,6 +2225,10 @@
                     pageSize: 15
                 };
 
+                // Initialize ChartViewManager with the data
+                ChartViewManager.init(rows, columns);
+                ChartViewManager.currentView = 'table'; // Reset to table view
+
                 html += `
                 <div id="results-container" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-md dark:border-slate-700 dark:bg-slate-800/50">
                     <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
@@ -2055,11 +2250,21 @@
                             </select>
                         </div>
                     </div>
-                    <div id="results-table-wrapper" class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                        <!-- Table will be rendered here -->
-                    </div>
-                    <div id="pagination-controls" class="flex flex-wrap items-center justify-between gap-4 mt-4">
-                        <!-- Pagination controls will be rendered here -->
+                    
+                    <!-- View Toggle: Table / Chart -->
+                    ${ChartViewManager.renderViewToggle()}
+                    
+                    <!-- Chart Controls Container (hidden initially) -->
+                    <div id="chart-controls-container"></div>
+                    
+                    <!-- Content Container for Table/Chart -->
+                    <div id="view-content-container">
+                        <div id="results-table-wrapper" class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                            <!-- Table will be rendered here -->
+                        </div>
+                        <div id="pagination-controls" class="flex flex-wrap items-center justify-between gap-4 mt-4">
+                            <!-- Pagination controls will be rendered here -->
+                        </div>
                     </div>
                 </div>`;
 
@@ -2274,6 +2479,833 @@
             }
             return escapeHtml(String(value));
         }
+
+        // ========================================
+        // CHART VIEW MANAGER - Table/Chart Toggle System
+        // ========================================
+        const ChartViewManager = {
+            currentChart: null,
+            currentData: null,
+            currentView: 'table', // 'table' or 'chart'
+            chartConfig: {
+                type: 'bar',
+                xAxis: null,
+                yAxis: null,
+                aggregation: 'none' // 'none', 'sum', 'avg', 'count', 'min', 'max'
+            },
+
+            // Color palettes for charts
+            colorPalettes: {
+                default: [
+                    'rgba(99, 102, 241, 0.8)',   // Indigo
+                    'rgba(16, 185, 129, 0.8)',   // Emerald
+                    'rgba(245, 158, 11, 0.8)',   // Amber
+                    'rgba(239, 68, 68, 0.8)',    // Red
+                    'rgba(139, 92, 246, 0.8)',   // Violet
+                    'rgba(6, 182, 212, 0.8)',    // Cyan
+                    'rgba(236, 72, 153, 0.8)',   // Pink
+                    'rgba(34, 197, 94, 0.8)',    // Green
+                    'rgba(249, 115, 22, 0.8)',   // Orange
+                    'rgba(59, 130, 246, 0.8)',   // Blue
+                ],
+                pie: [
+                    'rgba(99, 102, 241, 0.85)',
+                    'rgba(16, 185, 129, 0.85)',
+                    'rgba(245, 158, 11, 0.85)',
+                    'rgba(239, 68, 68, 0.85)',
+                    'rgba(139, 92, 246, 0.85)',
+                    'rgba(6, 182, 212, 0.85)',
+                    'rgba(236, 72, 153, 0.85)',
+                    'rgba(34, 197, 94, 0.85)',
+                    'rgba(249, 115, 22, 0.85)',
+                    'rgba(59, 130, 246, 0.85)',
+                ]
+            },
+
+            // Initialize with data
+            init(rows, columns) {
+                this.currentData = { rows, columns };
+                this.analyzeColumns(columns, rows);
+            },
+
+            // Analyze columns to determine types
+            analyzeColumns(columns, rows) {
+                this.columnTypes = {};
+                columns.forEach(col => {
+                    const values = rows.slice(0, 100).map(r => r[col]).filter(v => v !== null && v !== undefined);
+                    const numericCount = values.filter(v => !isNaN(parseFloat(v)) && isFinite(v)).length;
+                    const isDate = values.some(v => this.isDateLike(v));
+
+                    if (numericCount / values.length > 0.8) {
+                        this.columnTypes[col] = 'numeric';
+                    } else if (isDate) {
+                        this.columnTypes[col] = 'date';
+                    } else {
+                        this.columnTypes[col] = 'categorical';
+                    }
+                });
+            },
+
+            isDateLike(value) {
+                if (!value) return false;
+                const str = String(value);
+                return /^\d{4}-\d{2}-\d{2}/.test(str) || /^\d{2}\/\d{2}\/\d{4}/.test(str);
+            },
+
+            // Get columns by type
+            getNumericColumns() {
+                return Object.entries(this.columnTypes || {})
+                    .filter(([_, type]) => type === 'numeric')
+                    .map(([col]) => col);
+            },
+
+            getCategoricalColumns() {
+                return Object.entries(this.columnTypes || {})
+                    .filter(([_, type]) => type === 'categorical' || type === 'date')
+                    .map(([col]) => col);
+            },
+
+            // Render the view toggle UI
+            renderViewToggle() {
+                return `
+                    <div class="flex items-center gap-4 mb-4">
+                        <div class="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+                            <button type="button" onclick="ChartViewManager.switchView('table')" 
+                                class="view-toggle-btn ${this.currentView === 'table' ? 'active bg-white dark:bg-slate-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'} px-4 py-2 text-sm font-semibold rounded-lg transition-all flex items-center gap-2">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                                </svg>
+                                Table View
+                            </button>
+                            <button type="button" onclick="ChartViewManager.switchView('chart')" 
+                                class="view-toggle-btn ${this.currentView === 'chart' ? 'active bg-white dark:bg-slate-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'} px-4 py-2 text-sm font-semibold rounded-lg transition-all flex items-center gap-2">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                                </svg>
+                                Chart View
+                            </button>
+                        </div>
+                    </div>
+                `;
+            },
+
+            // Render chart controls
+            renderChartControls() {
+                const numericCols = this.getNumericColumns();
+                const categoricalCols = this.getCategoricalColumns();
+                const allCols = this.currentData?.columns || [];
+
+                return `
+                    <div id="chart-controls" class="bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-900/30 dark:to-purple-900/30 rounded-xl p-4 mb-4 border border-indigo-200 dark:border-indigo-700">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                            <!-- Chart Type -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">📊 Chart Type</label>
+                                <select id="chart-type-select" onchange="ChartViewManager.updateChartConfig('type', this.value)" 
+                                    class="w-full rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 focus:border-brand-500 focus:outline-none">
+                                    <option value="bar" ${this.chartConfig.type === 'bar' ? 'selected' : ''}>📊 Bar Chart</option>
+                                    <option value="line" ${this.chartConfig.type === 'line' ? 'selected' : ''}>📈 Line Chart</option>
+                                    <option value="pie" ${this.chartConfig.type === 'pie' ? 'selected' : ''}>🥧 Pie Chart</option>
+                                    <option value="doughnut" ${this.chartConfig.type === 'doughnut' ? 'selected' : ''}>🍩 Doughnut</option>
+                                    <option value="scatter" ${this.chartConfig.type === 'scatter' ? 'selected' : ''}>⚬ Scatter Plot</option>
+                                    <option value="area" ${this.chartConfig.type === 'area' ? 'selected' : ''}>📉 Area Chart</option>
+                                    <option value="horizontalBar" ${this.chartConfig.type === 'horizontalBar' ? 'selected' : ''}>📊 Horizontal Bar</option>
+                                </select>
+                            </div>
+                            
+                            <!-- X-Axis -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">↔️ X-Axis (Category)</label>
+                                <select id="chart-x-axis" onchange="ChartViewManager.updateChartConfig('xAxis', this.value)"
+                                    class="w-full rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 focus:border-brand-500 focus:outline-none">
+                                    <option value="">Select column...</option>
+                                    ${allCols.map(col => `<option value="${col}" ${this.chartConfig.xAxis === col ? 'selected' : ''}>${col} ${categoricalCols.includes(col) ? '🏷️' : '🔢'}</option>`).join('')}
+                                </select>
+                            </div>
+                            
+                            <!-- Y-Axis -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">↕️ Y-Axis (Value)</label>
+                                <select id="chart-y-axis" onchange="ChartViewManager.updateChartConfig('yAxis', this.value)"
+                                    class="w-full rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 focus:border-brand-500 focus:outline-none">
+                                    <option value="">Select column...</option>
+                                    ${numericCols.map(col => `<option value="${col}" ${this.chartConfig.yAxis === col ? 'selected' : ''}>${col} 🔢</option>`).join('')}
+                                    ${allCols.filter(c => !numericCols.includes(c)).map(col => `<option value="${col}" ${this.chartConfig.yAxis === col ? 'selected' : ''}>${col}</option>`).join('')}
+                                </select>
+                            </div>
+                            
+                            <!-- Aggregation -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">🔧 Aggregation</label>
+                                <select id="chart-aggregation" onchange="ChartViewManager.updateChartConfig('aggregation', this.value)"
+                                    class="w-full rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 focus:border-brand-500 focus:outline-none">
+                                    <option value="none" ${this.chartConfig.aggregation === 'none' ? 'selected' : ''}>None (Raw)</option>
+                                    <option value="sum" ${this.chartConfig.aggregation === 'sum' ? 'selected' : ''}>SUM</option>
+                                    <option value="avg" ${this.chartConfig.aggregation === 'avg' ? 'selected' : ''}>AVG (Average)</option>
+                                    <option value="count" ${this.chartConfig.aggregation === 'count' ? 'selected' : ''}>COUNT</option>
+                                    <option value="min" ${this.chartConfig.aggregation === 'min' ? 'selected' : ''}>MIN</option>
+                                    <option value="max" ${this.chartConfig.aggregation === 'max' ? 'selected' : ''}>MAX</option>
+                                </select>
+                            </div>
+                            
+                            <!-- Generate Button -->
+                            <div class="flex items-end">
+                                <button type="button" onclick="ChartViewManager.generateChart()"
+                                    class="w-full rounded-xl bg-gradient-to-r from-brand-600 to-purple-600 px-4 py-2 text-sm font-bold text-white shadow-md transition-all hover:from-brand-500 hover:to-purple-500 hover:shadow-lg">
+                                    🎨 Generate Chart
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            },
+
+            // Switch between table and chart view
+            switchView(view) {
+                this.currentView = view;
+                this.renderCurrentView();
+            },
+
+            // Update chart configuration
+            updateChartConfig(key, value) {
+                this.chartConfig[key] = value;
+            },
+
+            // Render current view (table or chart)
+            renderCurrentView() {
+                const container = document.getElementById('view-content-container');
+                if (!container) return;
+
+                if (this.currentView === 'table') {
+                    // Show table, hide chart
+                    const tableWrapper = document.getElementById('results-table-wrapper');
+                    const chartContainer = document.getElementById('chart-view-container');
+                    const chartControls = document.getElementById('chart-controls');
+
+                    if (tableWrapper) tableWrapper.classList.remove('hidden');
+                    if (chartContainer) chartContainer.classList.add('hidden');
+                    if (chartControls) chartControls.classList.add('hidden');
+
+                    // Update toggle buttons
+                    this.updateToggleButtons();
+
+                    // Re-render table pagination
+                    if (window.queryResultData) {
+                        renderPaginatedTable();
+                    }
+                } else {
+                    // Show chart controls and container, hide table
+                    const tableWrapper = document.getElementById('results-table-wrapper');
+                    const paginationControls = document.getElementById('pagination-controls');
+                    let chartContainer = document.getElementById('chart-view-container');
+                    let chartControls = document.getElementById('chart-controls');
+
+                    if (tableWrapper) tableWrapper.classList.add('hidden');
+                    if (paginationControls) paginationControls.classList.add('hidden');
+
+                    // Create chart controls if they don't exist
+                    if (!chartControls) {
+                        const controlsContainer = document.getElementById('chart-controls-container');
+                        if (controlsContainer) {
+                            controlsContainer.innerHTML = this.renderChartControls();
+                        }
+                    } else {
+                        chartControls.classList.remove('hidden');
+                    }
+
+                    // Create chart container if it doesn't exist
+                    if (!chartContainer) {
+                        const resultsContainer = document.getElementById('results-container');
+                        if (resultsContainer) {
+                            const chartDiv = document.createElement('div');
+                            chartDiv.id = 'chart-view-container';
+                            chartDiv.className = 'bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700';
+                            chartDiv.innerHTML = `
+                                <div class="flex items-center justify-center h-80">
+                                    <div class="text-center text-slate-500 dark:text-slate-400">
+                                        <svg class="h-16 w-16 mx-auto mb-4 text-slate-300 dark:text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                                        </svg>
+                                        <p class="font-medium">Select X-Axis and Y-Axis columns above</p>
+                                        <p class="text-sm mt-1">Then click "Generate Chart" to visualize your data</p>
+                                    </div>
+                                </div>
+                            `;
+                            resultsContainer.appendChild(chartDiv);
+                        }
+                    } else {
+                        chartContainer.classList.remove('hidden');
+                    }
+
+                    this.updateToggleButtons();
+                }
+            },
+
+            updateToggleButtons() {
+                document.querySelectorAll('.view-toggle-btn').forEach(btn => {
+                    const isTable = btn.textContent.includes('Table');
+                    const isActive = (isTable && this.currentView === 'table') || (!isTable && this.currentView === 'chart');
+
+                    btn.classList.remove('active', 'bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm', 'text-slate-500', 'dark:text-slate-400');
+
+                    if (isActive) {
+                        btn.classList.add('active', 'bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
+                    } else {
+                        btn.classList.add('text-slate-500', 'dark:text-slate-400');
+                    }
+                });
+            },
+
+            // Generate chart based on current configuration
+            generateChart() {
+                const { xAxis, yAxis, type, aggregation } = this.chartConfig;
+                const data = this.currentData;
+
+                if (!data || !xAxis) {
+                    alert('Please select at least an X-Axis column');
+                    return;
+                }
+
+                // For pie/doughnut, we need aggregation
+                const needsAggregation = ['pie', 'doughnut'].includes(type);
+                const effectiveAgg = needsAggregation && aggregation === 'none' ? 'count' : aggregation;
+
+                // Process data
+                const chartData = this.processDataForChart(data.rows, xAxis, yAxis, effectiveAgg);
+
+                // Render chart
+                this.renderChart(chartData, type);
+            },
+
+            // Process data for charting (with aggregation)
+            processDataForChart(rows, xAxis, yAxis, aggregation) {
+                if (aggregation === 'none') {
+                    // Raw data - limit to first 50 points for performance
+                    const limitedRows = rows.slice(0, 50);
+                    return {
+                        labels: limitedRows.map(r => String(r[xAxis] || '')),
+                        values: yAxis ? limitedRows.map(r => parseFloat(r[yAxis]) || 0) : limitedRows.map(() => 1)
+                    };
+                }
+
+                // Aggregate data by xAxis
+                const groups = {};
+                rows.forEach(row => {
+                    const key = String(row[xAxis] || 'Unknown');
+                    if (!groups[key]) {
+                        groups[key] = { values: [], count: 0 };
+                    }
+                    if (yAxis) {
+                        const val = parseFloat(row[yAxis]);
+                        if (!isNaN(val)) {
+                            groups[key].values.push(val);
+                        }
+                    }
+                    groups[key].count++;
+                });
+
+                const labels = Object.keys(groups).slice(0, 30); // Limit to 30 categories
+                let values;
+
+                switch (aggregation) {
+                    case 'sum':
+                        values = labels.map(k => groups[k].values.reduce((a, b) => a + b, 0));
+                        break;
+                    case 'avg':
+                        values = labels.map(k => {
+                            const arr = groups[k].values;
+                            return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+                        });
+                        break;
+                    case 'count':
+                        values = labels.map(k => groups[k].count);
+                        break;
+                    case 'min':
+                        values = labels.map(k => Math.min(...groups[k].values) || 0);
+                        break;
+                    case 'max':
+                        values = labels.map(k => Math.max(...groups[k].values) || 0);
+                        break;
+                    default:
+                        values = labels.map(k => groups[k].values[0] || 0);
+                }
+
+                return { labels, values };
+            },
+
+            // Render chart using Chart.js
+            renderChart(chartData, type) {
+                const container = document.getElementById('chart-view-container');
+                if (!container) return;
+
+                // Destroy existing chart
+                if (this.currentChart) {
+                    this.currentChart.destroy();
+                    this.currentChart = null;
+                }
+
+                // Create canvas
+                container.innerHTML = `
+                    <div class="relative" style="height: 400px;">
+                        <canvas id="data-chart"></canvas>
+                    </div>
+                    <div class="mt-4 text-center">
+                        <p class="text-xs text-slate-500 dark:text-slate-400">
+                            📊 ${chartData.labels.length} data points | 
+                            Chart Type: <span class="font-semibold">${type.charAt(0).toUpperCase() + type.slice(1)}</span> |
+                            Aggregation: <span class="font-semibold">${this.chartConfig.aggregation.toUpperCase()}</span>
+                        </p>
+                    </div>
+                `;
+
+                const canvas = document.getElementById('data-chart');
+                const ctx = canvas.getContext('2d');
+
+                const isDark = document.documentElement.classList.contains('dark');
+                const textColor = isDark ? '#e2e8f0' : '#334155';
+                const gridColor = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+
+                // Map area to line with fill
+                let chartType = type;
+                let fill = false;
+                if (type === 'area') {
+                    chartType = 'line';
+                    fill = true;
+                }
+                if (type === 'horizontalBar') {
+                    chartType = 'bar';
+                }
+
+                const config = {
+                    type: chartType,
+                    data: {
+                        labels: chartData.labels,
+                        datasets: [{
+                            label: this.chartConfig.yAxis || 'Value',
+                            data: chartData.values,
+                            backgroundColor: ['pie', 'doughnut'].includes(type)
+                                ? this.colorPalettes.pie
+                                : this.colorPalettes.default[0],
+                            borderColor: ['pie', 'doughnut'].includes(type)
+                                ? 'rgba(255,255,255,0.8)'
+                                : this.colorPalettes.default[0].replace('0.8', '1'),
+                            borderWidth: ['pie', 'doughnut'].includes(type) ? 2 : 2,
+                            fill: fill,
+                            tension: 0.4,
+                            pointRadius: type === 'scatter' ? 6 : 4,
+                            pointHoverRadius: type === 'scatter' ? 8 : 6,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        indexAxis: type === 'horizontalBar' ? 'y' : 'x',
+                        plugins: {
+                            legend: {
+                                display: ['pie', 'doughnut'].includes(type),
+                                position: 'right',
+                                labels: { color: textColor }
+                            },
+                            tooltip: {
+                                backgroundColor: isDark ? '#1e293b' : 'white',
+                                titleColor: textColor,
+                                bodyColor: textColor,
+                                borderColor: gridColor,
+                                borderWidth: 1,
+                                padding: 12,
+                                displayColors: true,
+                                callbacks: {
+                                    label: (context) => {
+                                        const value = context.parsed.y ?? context.parsed;
+                                        return ` ${this.chartConfig.yAxis || 'Value'}: ${typeof value === 'number' ? value.toLocaleString() : value}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: ['pie', 'doughnut'].includes(type) ? {} : {
+                            x: {
+                                grid: { color: gridColor },
+                                ticks: { color: textColor, maxRotation: 45, minRotation: 0 }
+                            },
+                            y: {
+                                grid: { color: gridColor },
+                                ticks: { color: textColor },
+                                beginAtZero: true
+                            }
+                        },
+                        animation: {
+                            duration: 800,
+                            easing: 'easeOutQuart'
+                        }
+                    }
+                };
+
+                this.currentChart = new Chart(ctx, config);
+            },
+
+            // Clean up
+            destroy() {
+                if (this.currentChart) {
+                    this.currentChart.destroy();
+                    this.currentChart = null;
+                }
+                this.currentData = null;
+                this.currentView = 'table';
+            }
+        };
+
+        // Make ChartViewManager globally accessible
+        window.ChartViewManager = ChartViewManager;
+
+        // ========================================
+        // AI AUTOMATED DASHBOARD MANAGER
+        // ========================================
+        const DashboardManager = {
+            currentDatastoreId: null,
+
+            // Toggle between Query View and Dashboard View
+            toggleView() {
+                const querySection = document.querySelector('.group.hover-lift.mt-8'); // Existing query section
+                const dashboardSection = document.getElementById('dashboard-section');
+
+                if (dashboardSection.classList.contains('hidden')) {
+                    // Show Dashboard
+                    querySection.classList.add('hidden');
+                    dashboardSection.classList.remove('hidden');
+
+                    if (!this.currentDatastoreId && selectedDatastore) {
+                        this.currentDatastoreId = selectedDatastore;
+                    }
+                } else {
+                    // Show Query
+                    querySection.classList.remove('hidden');
+                    dashboardSection.classList.add('hidden');
+                }
+            },
+
+            async generate(goal) {
+                if (!selectedDatastore) {
+                    alert("Please select a datastore first.");
+                    return;
+                }
+
+                const grid = document.getElementById('dashboard-grid');
+                grid.innerHTML = `
+                    <div class="col-span-full flex flex-col items-center justify-center p-12 text-center text-slate-500">
+                        <svg class="h-10 w-10 animate-spin text-pink-500 mb-4" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <p class="text-lg font-medium">AI is designing your dashboard...</p>
+                        <p class="text-sm">Analyzing schema &bull; Crafting SQL &bull; Building charts</p>
+                    </div>
+                `;
+
+                try {
+                    // 1. Get Dashboard Config from AI
+                    const response = await fetch(`/api/datastores/${selectedDatastore}/dashboard/generate/`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                        },
+                        body: JSON.stringify({ question: goal })
+                    });
+
+                    const result = await response.json();
+                    if (!result.success || !result.config) throw new Error(result.error || "No config returned");
+
+                    const config = result.config;
+                    grid.innerHTML = ''; // Clear loading
+
+                    // 2. Render Widgets
+                    for (const [index, widget] of config.widgets.entries()) {
+                        await this.renderWidget(index, widget, grid);
+                    }
+
+                } catch (err) {
+                    console.error("Dashboard failed:", err);
+                    grid.innerHTML = `
+                        <div class="col-span-full p-8 text-center text-red-500 bg-red-50 dark:bg-red-900/20 rounded-xl border border-red-200">
+                            <p class="font-bold">Dashboard Generation Failed</p>
+                            <p>${err.message}</p>
+                        </div>
+                    `;
+                }
+            },
+
+            async renderWidget(index, widget, container) {
+                // Layout class (responsive)
+                // If w > 6 (full width), use col-span-full. Else col-span-1 (half width on MD)
+                const colSpan = (widget.w && widget.w > 6) ? 'md:col-span-2 lg:col-span-6' : 'md:col-span-1 lg:col-span-6';
+
+                const widgetId = `widget-${index}`;
+                const canvasId = `chart-${index}`;
+
+                const widgetHtml = `
+                    <div id="${widgetId}" class="${colSpan} bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col h-[400px]">
+                        <div class="mb-4">
+                            <h3 class="font-bold text-lg text-slate-800 dark:text-white">${widget.title}</h3>
+                            <p class="text-xs text-slate-500">${widget.description || ''}</p>
+                        </div>
+                        <div class="flex-1 relative min-h-0">
+                            <div id="loading-${index}" class="absolute inset-0 flex items-center justify-center bg-white/50 dark:bg-slate-800/50 z-10">
+                                <span class="animate-pulse text-xs text-slate-400">Loading data...</span>
+                            </div>
+                            <canvas id="${canvasId}"></canvas>
+                        </div>
+                    </div>
+                `;
+
+                container.insertAdjacentHTML('beforeend', widgetHtml);
+
+                // Fetch Data for this widget
+                try {
+                    const dataRes = await fetch(`/api/datastores/${selectedDatastore}/execute/`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                        },
+                        body: JSON.stringify({ sql: widget.sql, limit: 100 }) // Safety limit
+                    });
+
+                    const data = await dataRes.json();
+                    document.getElementById(`loading-${index}`).remove();
+
+                    if (data.error) throw new Error(data.error);
+
+                    // Prepare Chart Data
+                    const rows = data.rows || [];
+                    if (rows.length === 0) {
+                        document.getElementById(widgetId).innerHTML += `<div class="p-4 text-center text-slate-500">No data returned</div>`;
+                        return;
+                    }
+
+                    const xKey = widget.x_column;
+                    const yKey = widget.y_column;
+
+                    const labels = rows.map(r => r[xKey]);
+                    const values = rows.map(r => r[yKey]);
+
+                    // Render Chart
+                    const ctx = document.getElementById(canvasId).getContext('2d');
+
+                    // Simple color palette
+                    const colors = [
+                        'rgba(255, 99, 132, 0.7)', 'rgba(54, 162, 235, 0.7)', 'rgba(255, 206, 86, 0.7)',
+                        'rgba(75, 192, 192, 0.7)', 'rgba(153, 102, 255, 0.7)', 'rgba(255, 159, 64, 0.7)'
+                    ];
+
+                    new Chart(ctx, {
+                        type: this.mapChartType(widget.type),
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: yKey,
+                                data: values,
+                                backgroundColor: this.isPie(widget.type) ? colors : colors[index % colors.length],
+                                borderColor: this.isPie(widget.type) ? '#fff' : colors[index % colors.length].replace('0.7', '1'),
+                                borderWidth: 1,
+                                fill: widget.type === 'area',
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: this.isPie(widget.type) },
+                                tooltip: { mode: 'index', intersect: false }
+                            },
+                            scales: this.isPie(widget.type) ? {} : {
+                                y: { beginAtZero: true }
+                            }
+                        }
+                    });
+
+                } catch (err) {
+                    console.error("Widget render failed", err);
+                    document.getElementById(`loading-${index}`).textContent = "Error: " + err.message;
+                }
+            },
+
+            mapChartType(type) {
+                const map = { 'bar': 'bar', 'line': 'line', 'pie': 'pie', 'doughnut': 'doughnut', 'area': 'line', 'scatter': 'scatter' };
+                return map[type.toLowerCase()] || 'bar';
+            },
+
+            isPie(type) {
+                return ['pie', 'doughnut'].includes(type.toLowerCase());
+            }
+        };
+
+        function toggleDashboard() {
+            DashboardManager.toggleView();
+        }
+
+        function generateDashboard() {
+            const goal = document.getElementById('dashboard-goal').value;
+            DashboardManager.generate(goal);
+        }
+
+        // ========================================
+        // DASHBOARD HELPER FUNCTIONS
+        // ========================================
+
+        // Clear dashboard input
+        function clearDashboardInput() {
+            document.getElementById('dashboard-goal').value = '';
+            updateTableChipStates();
+        }
+
+        // Set a predefined prompt
+        function setDashboardPrompt(prompt) {
+            document.getElementById('dashboard-goal').value = prompt;
+        }
+
+        // Generate dashboard for all tables
+        function generateFullDashboard() {
+            setDashboardPrompt('Analyze all tables and create a comprehensive dashboard with key metrics, trends, and distributions');
+            generateDashboard();
+        }
+
+        // Add table name to the dashboard input
+        function addTableToDashboard(tableName) {
+            const input = document.getElementById('dashboard-goal');
+            const currentValue = input.value.trim();
+
+            // Check if table is already in the input
+            const tablePattern = new RegExp('\\b' + tableName + '\\b', 'i');
+            if (tablePattern.test(currentValue)) {
+                // Remove the table name
+                input.value = currentValue
+                    .replace(new RegExp('\\b' + tableName + '\\b,?\\s*', 'gi'), '')
+                    .replace(/,\s*,/g, ',')
+                    .replace(/^,\s*|,\s*$/g, '')
+                    .trim();
+            } else {
+                // Add the table name
+                if (currentValue) {
+                    input.value = currentValue + ', ' + tableName;
+                } else {
+                    input.value = tableName;
+                }
+            }
+
+            // Update chip active state
+            updateTableChipStates();
+        }
+
+        // Update table chip active states based on input
+        function updateTableChipStates() {
+            const inputEl = document.getElementById('dashboard-goal');
+            if (!inputEl) return;
+            const input = inputEl.value.toLowerCase();
+            document.querySelectorAll('[data-table-chip]').forEach(function (chip) {
+                const tableName = chip.dataset.tableChip.toLowerCase();
+                const isSelected = input.includes(tableName);
+
+                if (isSelected) {
+                    chip.classList.remove('bg-slate-100', 'text-slate-700', 'dark:bg-slate-700', 'dark:text-slate-300');
+                    chip.classList.add('bg-pink-500', 'text-white', 'dark:bg-pink-600');
+                } else {
+                    chip.classList.add('bg-slate-100', 'text-slate-700', 'dark:bg-slate-700', 'dark:text-slate-300');
+                    chip.classList.remove('bg-pink-500', 'text-white', 'dark:bg-pink-600');
+                }
+            });
+        }
+
+        // Update dashboard UI based on selected datastore
+        async function updateDashboardUI() {
+            const warning = document.getElementById('dashboard-no-datastore-warning');
+            const info = document.getElementById('dashboard-datastore-info');
+            const chipsContainer = document.getElementById('table-chips-container');
+
+            if (!selectedDatastore) {
+                // No datastore selected
+                if (warning) warning.classList.remove('hidden');
+                if (info) info.classList.add('hidden');
+                if (chipsContainer) chipsContainer.innerHTML = '<span class="text-xs text-slate-400 dark:text-slate-500 italic">Select a datastore first</span>';
+                return;
+            }
+
+            // Datastore is selected
+            if (warning) warning.classList.add('hidden');
+            if (info) info.classList.remove('hidden');
+
+            try {
+                // Fetch tables for the selected datastore
+                const response = await fetch('/api/datastores/' + selectedDatastore + '/tables/', {
+                    credentials: 'same-origin'
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const tables = data.tables || data.results || data || [];
+
+                    // Update datastore name
+                    const nameEl = document.getElementById('dashboard-datastore-name');
+                    if (nameEl) {
+                        nameEl.textContent = currentDatastoreName || 'Selected Datastore';
+                    }
+
+                    // Update table count
+                    const countEl = document.getElementById('dashboard-table-count');
+                    if (countEl) {
+                        countEl.innerHTML = '<p class="text-2xl font-bold text-pink-600 dark:text-pink-400">' + tables.length + '</p><p class="text-xs text-slate-500 dark:text-slate-400">Tables Available</p>';
+                    }
+
+                    // Generate table chips
+                    if (chipsContainer && tables.length > 0) {
+                        var tableNames = tables.map(function (t) { return t.table_name || t.name || t; });
+                        var chipsHtml = tableNames.slice(0, 15).map(function (name) {
+                            return '<button type="button" data-table-chip="' + name + '" onclick="addTableToDashboard(\'' + name + '\')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-pink-100 hover:text-pink-700 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-pink-900/40 dark:hover:text-pink-300 transition-all cursor-pointer border border-transparent hover:border-pink-300 dark:hover:border-pink-600"><svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>' + name + '</button>';
+                        }).join('');
+
+                        // Add "Select All" button if more than 3 tables
+                        if (tableNames.length > 3) {
+                            chipsHtml += '<button type="button" onclick="selectAllTables()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-pink-100 text-pink-700 hover:bg-pink-200 dark:bg-pink-900/40 dark:text-pink-300 dark:hover:bg-pink-900/60 transition-all cursor-pointer border border-pink-200 dark:border-pink-600"><svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Select All</button>';
+                        }
+
+                        chipsContainer.innerHTML = chipsHtml;
+
+                        // Update states after rendering
+                        updateTableChipStates();
+                    } else if (chipsContainer) {
+                        chipsContainer.innerHTML = '<span class="text-xs text-slate-400 dark:text-slate-500 italic">No tables found in this datastore</span>';
+                    }
+                }
+            } catch (err) {
+                console.error('Failed to fetch tables for dashboard:', err);
+                if (chipsContainer) {
+                    chipsContainer.innerHTML = '<span class="text-xs text-rose-400 italic">Failed to load tables</span>';
+                }
+            }
+        }
+
+        // Select all tables for analysis
+        function selectAllTables() {
+            var chips = document.querySelectorAll('[data-table-chip]');
+            var tableNames = Array.from(chips).map(function (chip) { return chip.dataset.tableChip; });
+            document.getElementById('dashboard-goal').value = tableNames.join(', ');
+            updateTableChipStates();
+        }
+
+        // Store current datastore name for display
+        var currentDatastoreName = null;
+
+        // Listen for input changes to update chip states
+        var dashboardGoalInput = document.getElementById('dashboard-goal');
+        if (dashboardGoalInput) {
+            dashboardGoalInput.addEventListener('input', updateTableChipStates);
+        }
+
+        // Override toggleDashboard to also update UI
+        var originalToggleDashboard = toggleDashboard;
+        toggleDashboard = function () {
+            originalToggleDashboard();
+            updateDashboardUI();
+        };
 
         loadDatastores();
 

@@ -186,3 +186,33 @@ class OperationLog(models.Model):
 
     def __str__(self) -> str:
         return f"Operation {self.id} ({self.status})"
+
+
+class AnalyticsDashboard(models.Model):
+    """Stores user-created or AI-generated dashboards with multiple charts."""
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    datastore = models.ForeignKey(DataStore, on_delete=models.CASCADE, related_name='dashboards')
+    
+    # Store the entire layout/chart config as JSON to allow flexibility
+    # Format: 
+    # {
+    #   "widgets": [
+    #     { "type": "bar", "title": "Sales by Region", "x": "region", "y": "amount", "agg": "sum", "w": 6, "h": 4, "sql": "SELECT..." },
+    #     ...
+    #   ]
+    # }
+    layout_config = models.JSONField(default=dict)
+    
+    is_favorite = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} ({self.datastore.name})"
+

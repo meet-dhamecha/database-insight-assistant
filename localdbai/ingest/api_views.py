@@ -341,11 +341,37 @@ class DataStoreConnectView(APIView):
                     else:
                         raise
             
+            # =================================================================
+            # AUTO-INDEX SCHEMA IN QDRANT (runs in BACKGROUND for speed!)
+            # =================================================================
+            # For large databases (50+ tables), indexing can take 30-60 seconds
+            # So we run it in a background thread and return immediately
+            import threading
+            
+            def _background_index():
+                """Run indexing in background thread."""
+                try:
+                    from .services.operations import index_online_datastore
+                    result = index_online_datastore(datastore)
+                    if result.get('success'):
+                        logger.info(f"✅ Background indexed {result.get('indexed_tables')} tables for {datastore.name}")
+                    else:
+                        logger.warning(f"Background indexing partial: {result.get('error')}")
+                except Exception as e:
+                    logger.warning(f"Background indexing failed: {e}")
+            
+            # Start indexing in background thread
+            index_thread = threading.Thread(target=_background_index, daemon=True)
+            index_thread.start()
+            logger.info(f"🚀 Started background indexing for {tables_count} tables")
+            
             return Response(
                 {
                     "datastore": DataStoreSerializer(datastore, context={"request": request}).data,
-                    "message": f"✅ Connected instantly to {db_type} database!",
+                    "message": f"✅ Connected instantly to {db_type} database! Schema indexing in background...",
                     "tables_count": tables_count,
+                    "indexing_status": "in_progress",
+                    "indexing_note": "Schema is being indexed in background. Semantic search will be available in ~30 seconds.",
                 },
                 status=status.HTTP_201_CREATED
             )
@@ -480,6 +506,60 @@ class DataStoreRefreshView(APIView):
             datastore.save()
             return Response(
                 {"error": f"Refresh failed: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class DataStoreIndexView(APIView):
+    """
+    Index online database schema into Qdrant for semantic search.
+    
+    This creates embeddings for:
+    - Table names and column definitions
+    - Foreign key relationships
+    - Sample data (limited rows)
+    
+    This enables the AI to use semantic search for online databases,
+    similar to how local SQLite files are indexed.
+    """
+    
+    def post(self, request, *args, **kwargs):
+        from .services.operations import index_online_datastore
+        
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        if not datastore.is_online_database:
+            return Response(
+                {"error": "This endpoint is only for online databases"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        if not DB_CONNECTION_AVAILABLE:
+            return Response(
+                {"error": "Online database connections are not available."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+        
+        try:
+            result = index_online_datastore(datastore)
+            
+            if result.get('success'):
+                return Response({
+                    "message": result.get('message'),
+                    "indexed_tables": result.get('indexed_tables'),
+                    "total_tables": result.get('total_tables'),
+                    "skipped": result.get('skipped', 0),
+                }, status=status.HTTP_200_OK)
+            else:
+                return Response({
+                    "error": result.get('error', 'Unknown error'),
+                    "indexed_tables": result.get('indexed_tables', 0),
+                }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                
+        except Exception as e:
+            logger.exception("Failed to index online database")
+            return Response(
+                {"error": f"Indexing failed: {str(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
@@ -1583,3 +1663,77 @@ class LlamaIndexBuildIndexView(APIView):
                 {"error": str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+from .models import AnalyticsDashboard
+from .serializers import AnalyticsDashboardSerializer
+from .services.llm_client import gemini_client
+
+class DataStoreDashboardAIView(APIView):
+    """
+    Generate an AI dashboard configuration.
+    Ask LLM to recommend charts based on schema.
+    """
+    def post(self, request, *args, **kwargs):
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        user_query = request.data.get("question", "Analyze key trends in this data")
+        
+        try:
+            # 1. Prepare schema payload
+            tables = TableProfileSerializer(datastore.tables.all(), many=True).data
+            if not tables and datastore.is_online_database:
+                 # If no local profiles, try to get basic list (simplified for speed)
+                 config = parse_connection_string(datastore.connection_string)
+                 tables_basic = list_tables(config, str(datastore.id))
+                 # Fetch full schema for first 5 tables only to avoid timeout
+                 full_tables = []
+                 for t in tables_basic[:5]:
+                     cols = get_table_schema(config, t['table_name'], str(datastore.id))
+                     col_dict = {c['name']: c['type'] for c in cols}
+                     full_tables.append({"table_name": t['table_name'], "column_details": col_dict})
+                 tables = full_tables
+
+            payload = {
+                "tables": tables,
+                "user_query": user_query,
+                "db_type": datastore.db_type or "sqlite",
+                "is_online": datastore.is_online_database
+            }
+            
+            # 2. Call LLM
+            llm_response = gemini_client.generate_dashboard_config(payload)
+            config = llm_response.parsed
+            
+            # 3. Return suggested config (frontend will render previews)
+            return Response({
+                "success": True,
+                "config": config
+            }, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            logger.exception("Failed to generate dashboard")
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class DataStoreDashboardListView(generics.ListCreateAPIView):
+    """List or Create saved dashboards for a datastore."""
+    serializer_class = AnalyticsDashboardSerializer
+    
+    def get_queryset(self):
+        datastore_id = self.kwargs["id"]
+        return AnalyticsDashboard.objects.filter(datastore_id=datastore_id)
+
+    def perform_create(self, serializer):
+        datastore = generics.get_object_or_404(DataStore, id=self.kwargs["id"])
+        serializer.save(datastore=datastore)
+
+
+class DashboardDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Get, Update, Delete a specific dashboard."""
+    queryset = AnalyticsDashboard.objects.all()
+    serializer_class = AnalyticsDashboardSerializer
+    lookup_field = "id"

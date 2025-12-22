@@ -17,7 +17,7 @@
 - **Automated Data Quality Assessment**: Built-in data profiling and health scoring
 - **Visual Analytics**: Interactive charts and data health dashboards
 
----
+--- 
 
 ## 🏗️ Current Architecture
 

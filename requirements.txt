@@ -14,7 +14,7 @@ cryptography>=41.0.0    # Required for MySQL sha256/caching_sha2 auth
 pyodbc>=4.0.39           # SQL Server (requires ODBC driver in Dockerfile)
 
 # AI/ML Dependencies
-chromadb>=0.4.0
+qdrant-client>=1.7.0
 sentence-transformers>=2.2.0
 google-generativeai>=0.3.0
 
@@ -35,7 +35,7 @@ llama-index>=0.10.0
 llama-index-core>=0.10.0
 llama-index-llms-gemini>=0.1.0
 llama-index-embeddings-huggingface>=0.1.0
-llama-index-vector-stores-chroma>=0.1.0
+llama-index-vector-stores-qdrant>=0.1.0
 llama-index-llms-groq>=0.1.0
 
 # SQLAlchemy (required for LlamaIndex SQL features)

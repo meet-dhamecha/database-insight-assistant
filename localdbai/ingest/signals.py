@@ -17,7 +17,7 @@ def cleanup_datastore_files(sender, instance, **kwargs):
     
     Cleanup includes:
     1. Physical database file from media/databases/
-    2. ChromaDB embedding collection from storage/chroma/
+    2. Qdrant embedding collection from vector database
     3. Orphaned OperationLog records (optional)
     """
     logger.info(f"Starting cleanup for DataStore {instance.id} ({instance.name})")
@@ -34,7 +34,7 @@ def cleanup_datastore_files(sender, instance, **kwargs):
     except Exception as e:
         logger.error(f"✗ Failed to delete database file: {e}", exc_info=True)
     
-    # 2. Delete the ChromaDB embedding collection
+    # 2. Delete the Qdrant embedding collection
     try:
         if instance.embedding_collection:
             embedding_manager.delete_collection(instance.embedding_collection)

@@ -65,16 +65,17 @@ print(f"  Collection: {datastore.embedding_collection}")
 # Step 3: Verify files exist
 print("\n[3/5] Verifying files were created...")
 db_file_path = Path(datastore.db_file.path)
-chroma_base = Path("storage/chroma")
+qdrant_base = Path("storage/qdrant")
 
 print(f"  Database file: {db_file_path}")
 print(f"  Exists: {db_file_path.exists()}")
 
-if chroma_base.exists():
-    collections = list(chroma_base.glob("*"))
-    print(f"  ChromaDB collections: {len(collections)}")
+if qdrant_base.exists():
+    collections = list(qdrant_base.glob("*"))
+    print(f"  Qdrant collections: {len(collections)}")
 else:
-    print(f"  ChromaDB directory: {chroma_base} (not found)")
+    print(f"  Qdrant directory: {qdrant_base} (not found - using Docker container)")
+
 
 table_count = datastore.tables.count()
 operation_count = datastore.operations.count()

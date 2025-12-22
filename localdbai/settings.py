@@ -151,7 +151,7 @@ REDIS_URL = os.getenv('REDIS_URL', '')
 #             },
 #             'KEY_PREFIX': 'localdbai',
 #             'TIMEOUT': 3600,  # 1 hour default timeout
-#         },
+#         },        
 #         # Separate cache for query results (shorter TTL)
 #         'queries': {
 #             'BACKEND': 'django_redis.cache.RedisCache',
@@ -248,7 +248,20 @@ REST_FRAMEWORK = {
 
 CORS_ALLOW_ALL_ORIGINS = True
 
-EMBEDDING_STORAGE_PATH = BASE_DIR / 'storage' / 'chroma'
+# =============================================================================
+# QDRANT VECTOR DATABASE CONFIGURATION
+# =============================================================================
+# Qdrant is used for storing and searching vector embeddings
+# In Docker mode: connects to qdrant container via QDRANT_URL
+# In local mode: uses file-based storage at QDRANT_PATH
+
+QDRANT_URL = os.getenv('QDRANT_URL', '')  # e.g., 'http://qdrant:6333' in Docker
+QDRANT_PATH = BASE_DIR / 'storage' / 'qdrant'  # Local storage fallback
+
+# Embedding storage path (required for storage.py)
+EMBEDDING_STORAGE_PATH = BASE_DIR / 'storage' / 'embeddings'
+
+# Embedding model settings
 EMBEDDING_MODEL_NAME = os.getenv('EMBEDDING_MODEL_NAME', 'sentence-transformers/all-MiniLM-L6-v2')
 GEMINI_MODEL_NAME = os.getenv('GEMINI_MODEL_NAME', 'models/gemini-2.5-flash')
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')

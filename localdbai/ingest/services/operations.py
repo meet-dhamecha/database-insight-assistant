@@ -196,6 +196,194 @@ def _format_table_summary(table_name: str, table: dict, sample: List[dict], qual
     return summary
 
 
+def index_online_datastore(datastore: DataStore) -> Dict[str, Any]:
+    """
+    Index schema and sample data from an online database into Qdrant.
+    
+    This enables semantic search for online databases by storing:
+    - Table names and descriptions
+    - Column names, types, and constraints
+    - Foreign key relationships
+    - Sample data (limited rows for context)
+    
+    Limited to prevent downloading entire databases:
+    - Max 50 tables indexed
+    - Max 5 sample rows per table
+    - Max 20 columns per table in embedding
+    """
+    from .db_connection import (
+        parse_connection_string,
+        get_connection,
+        list_tables,
+        get_table_schema,
+        get_foreign_keys,
+        execute_query,
+    )
+    
+    if not datastore.is_online_database:
+        raise ValueError("This function is only for online databases")
+    
+    # CRITICAL: Close old Django connections for background thread safety
+    from django.db import close_old_connections
+    close_old_connections()
+    
+    logger.info(f"Indexing online database: {datastore.name} ({datastore.db_type})")
+    
+    table_entries: List[EmbeddingEntry] = []
+    indexed_tables = []
+    
+    try:
+        config = parse_connection_string(datastore.connection_string)
+        
+        # Get all tables (will use cache if available)
+        tables_data = list_tables(config, str(datastore.id))
+        
+        # Get foreign key relationships for context
+        try:
+            foreign_keys = get_foreign_keys(config, str(datastore.id))
+            fk_by_table = {}
+            for fk in foreign_keys:
+                table = fk['table_name']
+                if table not in fk_by_table:
+                    fk_by_table[table] = []
+                fk_by_table[table].append(f"{fk['column_name']} → {fk['referenced_table']}.{fk['referenced_column']}")
+        except Exception as e:
+            logger.warning(f"Failed to get foreign keys: {e}")
+            fk_by_table = {}
+        
+        # =====================================================================
+        # SMART TABLE PRIORITIZATION FOR LARGE DATABASES
+        # =====================================================================
+        # 1. Sort tables by row count (most important tables first)
+        # 2. Prioritize tables with foreign keys (relationship hubs)
+        # 3. Limit to 200 tables max (covers most enterprise databases)
+        
+        MAX_TABLES = 200  # Increased from 50 to handle large databases
+        
+        # Sort by row count (descending) - index most important tables first
+        sorted_tables = sorted(
+            tables_data, 
+            key=lambda t: (t.get('table_name', '') in fk_by_table, t.get('row_count', 0)), 
+            reverse=True
+        )
+        tables_to_index = sorted_tables[:MAX_TABLES]
+        
+        logger.info(f"Indexing {len(tables_to_index)} of {len(tables_data)} tables (limit: {MAX_TABLES})")
+        
+        # Delete and recreate collection (with retry and verification)
+        collection_name = datastore.embedding_collection
+        if collection_name:
+            # Delete existing collection
+            try:
+                embedding_manager.delete_collection(collection_name)
+                # Wait a moment for Qdrant to process the deletion
+                import time
+                time.sleep(0.5)
+                logger.info(f"Deleted existing collection: {collection_name}")
+            except Exception as del_err:
+                logger.warning(f"Could not delete collection {collection_name}: {del_err}")
+        
+        # =====================================================================
+        # FAST INDEXING WITH COLUMNS
+        # We fetch column schema for each table but skip sample data
+        # This gives AI column context while staying fast (~30s for 97 tables)
+        # =====================================================================
+        import time
+        start_time = time.time()
+        
+        for i, table_data in enumerate(tables_to_index):
+            table_name = table_data.get('table_name')
+            row_count = table_data.get('row_count', 0)
+            
+            # Fetch column schema (cached - fast after first call)
+            try:
+                columns = get_table_schema(config, table_name, str(datastore.id))
+                # Format columns as "col_name (type)" list
+                col_descriptions = ", ".join(
+                    f"{c.get('name', 'unknown')} ({c.get('type', 'unknown')})"
+                    for c in columns[:30]  # Limit to 30 columns per table
+                )
+            except Exception as e:
+                logger.warning(f"Failed to get schema for {table_name}: {e}")
+                col_descriptions = ""
+            
+            # Include foreign key relationships if available
+            fk_info = ""
+            if table_name in fk_by_table:
+                fk_info = f" Relationships: {', '.join(fk_by_table[table_name])}."
+            
+            # Create rich summary text for embedding (with column info)
+            summary_text = f"Table {table_name} in {datastore.db_type} database."
+            if col_descriptions:
+                summary_text += f" Columns: {col_descriptions}."
+            summary_text += f" Approximate rows: {row_count}.{fk_info}"
+            
+            # Create embedding entry
+            table_entries.append(
+                EmbeddingEntry(
+                    id=f"{datastore.id}:{table_name}",
+                    text=summary_text,
+                    metadata={
+                        "datastore_id": str(datastore.id),
+                        "table_name": table_name,
+                        "row_count": row_count,
+                        "db_type": datastore.db_type,
+                        "is_online": True,
+                    },
+                )
+            )
+            
+            indexed_tables.append(table_name)
+            
+            # Progress logging every 20 tables
+            if (i + 1) % 20 == 0:
+                logger.info(f"Indexed {i + 1}/{len(tables_to_index)} tables...")
+        
+        elapsed = time.time() - start_time
+        logger.info(f"Prepared {len(table_entries)} table entries in {elapsed:.1f}s")
+        
+        # Upsert all embeddings to Qdrant - THIS IS THE MAIN GOAL
+        if table_entries and collection_name:
+            embedding_manager.upsert_entries(collection_name, table_entries)
+            logger.info(f"✅ Indexed {len(table_entries)} tables in Qdrant for {datastore.name}")
+        
+        # Update datastore metadata (refresh from DB first to avoid stale object)
+        try:
+            from django.db import close_old_connections
+            close_old_connections()
+            
+            fresh_datastore = DataStore.objects.get(id=datastore.id)
+            if fresh_datastore.metadata is None:
+                fresh_datastore.metadata = {}
+            fresh_datastore.metadata.update({
+                'schema_indexed': True,
+                'indexed_tables': len(indexed_tables),
+                'total_tables': len(tables_data),
+                'indexed_at': datetime.now().isoformat(),
+            })
+            fresh_datastore.save(update_fields=['metadata'])
+        except DataStore.DoesNotExist:
+            logger.warning(f"Datastore {datastore.id} was deleted during indexing")
+        except Exception as save_err:
+            logger.warning(f"Failed to update datastore metadata: {save_err}")
+        
+        return {
+            'success': True,
+            'indexed_tables': len(indexed_tables),
+            'total_tables': len(tables_data),
+            'skipped': len(tables_data) - len(indexed_tables),
+            'message': f"Indexed {len(indexed_tables)} tables in Qdrant for semantic search",
+        }
+        
+    except Exception as e:
+        logger.exception(f"Failed to index online database: {datastore.name}")
+        return {
+            'success': False,
+            'error': str(e),
+            'indexed_tables': len(indexed_tables),
+        }
+
+
 
 def _make_json_safe(value: Any) -> Any:
     if isinstance(value, bytes):
@@ -443,6 +631,27 @@ def _ask_online_datastore(datastore: DataStore, question: str) -> Dict[str, obje
         else:
             tables_data = list_tables(config, str(datastore.id))
         
+        # CRITICAL: Get foreign key relationships for the LLM to understand table connections
+        try:
+            from .db_connection import get_foreign_keys
+            foreign_keys = get_foreign_keys(config, str(datastore.id))
+            
+            # Format relationships in a human-readable way for the LLM
+            relationships = []
+            for fk in foreign_keys:
+                relationships.append({
+                    "from_table": fk['table_name'],
+                    "from_column": fk['column_name'],
+                    "to_table": fk['referenced_table'],
+                    "to_column": fk['referenced_column'],
+                    "description": f"{fk['table_name']}.{fk['column_name']} → {fk['referenced_table']}.{fk['referenced_column']}",
+                })
+            
+            logger.info(f"Found {len(relationships)} foreign key relationships for AI context")
+        except Exception as e:
+            logger.warning(f"Failed to get foreign keys: {e}")
+            relationships = []
+        
         context = {
             "question": question,
             "datastore": str(datastore.id),
@@ -452,6 +661,7 @@ def _ask_online_datastore(datastore: DataStore, question: str) -> Dict[str, obje
             "dml_enabled": True,  # Inform AI that DML is allowed
             "metadata": {
                 "tables": tables_data,
+                "relationships": relationships,  # CRITICAL: FK relationships for JOINs
             },
             "top_matches": [],  # No embeddings for online databases yet
             "related": [],

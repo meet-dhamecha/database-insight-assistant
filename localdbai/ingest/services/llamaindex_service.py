@@ -93,13 +93,13 @@ except ImportError as e:
     logger.warning(f"⚠️ LlamaIndex HuggingFace embeddings not available: {e}")
 
 try:
-    from llama_index.vector_stores.chroma import ChromaVectorStore
-    import chromadb
-    LLAMAINDEX_CHROMA_AVAILABLE = True
-    logger.info("✅ LlamaIndex Chroma vector store loaded successfully")
+    from llama_index.vector_stores.qdrant import QdrantVectorStore
+    from qdrant_client import QdrantClient
+    LLAMAINDEX_QDRANT_AVAILABLE = True
+    logger.info("✅ LlamaIndex Qdrant vector store loaded successfully")
 except ImportError as e:
-    LLAMAINDEX_CHROMA_AVAILABLE = False
-    logger.warning(f"⚠️ LlamaIndex Chroma vector store not available: {e}")
+    LLAMAINDEX_QDRANT_AVAILABLE = False
+    logger.warning(f"⚠️ LlamaIndex Qdrant vector store not available: {e}")
 
 try:
     from sqlalchemy import create_engine, MetaData, inspect, text
@@ -208,7 +208,7 @@ class LlamaIndexService:
     def __init__(self):
         self._llm = None
         self._embed_model = None
-        self._chroma_client = None
+        self._qdrant_client = None
         self._engines_cache: Dict[str, Any] = {}
         self._index_cache: Dict[str, Any] = {}
         
@@ -951,7 +951,7 @@ Columns:
             'llamaindex_available': LLAMAINDEX_AVAILABLE,
             'gemini_available': LLAMAINDEX_GEMINI_AVAILABLE,
             'embeddings_available': LLAMAINDEX_EMBEDDINGS_AVAILABLE,
-            'chroma_available': LLAMAINDEX_CHROMA_AVAILABLE,
+            'qdrant_available': LLAMAINDEX_QDRANT_AVAILABLE,
             'sqlalchemy_available': SQLALCHEMY_AVAILABLE,
             'llm_configured': self._llm is not None,
             'embed_model_configured': self._embed_model is not None,

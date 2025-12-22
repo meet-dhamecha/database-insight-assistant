@@ -156,14 +156,32 @@ def parse_connection_string(connection_string: str) -> Dict[str, Any]:
                 key, value = part.split('=', 1)
                 params[key.strip().lower()] = value.strip()
         
+        server = params.get('server') or params.get('data source', 'localhost')
+        
+        # Check if this is a named instance (contains backslash like SERVER\INSTANCE)
+        # Named instances use dynamic ports, so we shouldn't append a port
+        is_named_instance = '\\' in server
+        
+        # Check if port is explicitly specified in the server string (e.g., SERVER,1433)
+        explicit_port = None
+        if ',' in server:
+            server_parts = server.rsplit(',', 1)
+            server = server_parts[0]
+            try:
+                explicit_port = int(server_parts[1])
+            except ValueError:
+                pass
+        
         return {
             'db_type': 'mssql',
-            'host': params.get('server') or params.get('data source', 'localhost'),
-            'port': int(params.get('port', 1433)),
+            'host': server,
+            'port': explicit_port or int(params.get('port', 1433)),
             'database': params.get('database') or params.get('initial catalog', ''),
             'username': params.get('user id') or params.get('uid', ''),
             'password': params.get('password') or params.get('pwd', ''),
             'ssl': params.get('encrypt', '').lower() == 'true',
+            'trust_server_certificate': params.get('trustservercertificate', '').lower() == 'true',
+            'is_named_instance': is_named_instance,
         }
     
     raise ValueError(f"Unable to parse connection string format")
@@ -257,15 +275,25 @@ def get_connection(config: Dict[str, Any]) -> Generator:
             if not PYODBC_AVAILABLE:
                 raise UnsupportedDatabaseError("SQL Server driver (pyodbc) not installed")
             
+            # Handle named instances (SERVER\INSTANCE) vs regular connections
+            is_named_instance = config.get('is_named_instance', False)
+            if is_named_instance:
+                # Named instances use SQL Server Browser to resolve port
+                server_part = config['host']
+            else:
+                # Regular connection with explicit port
+                server_part = f"{config['host']},{config['port']}"
+            
             conn_str = (
                 f"DRIVER={{ODBC Driver 17 for SQL Server}};"
-                f"SERVER={config['host']},{config['port']};"
+                f"SERVER={server_part};"
                 f"DATABASE={config['database']};"
                 f"UID={config['username']};"
                 f"PWD={config['password']};"
-                f"Timeout=10;"
+                f"Connection Timeout=30;"
+                f"TrustServerCertificate=yes;"
             )
-            conn = pyodbc.connect(conn_str)
+            conn = pyodbc.connect(conn_str, timeout=30)
             
         else:
             raise UnsupportedDatabaseError(f"Unsupported database type: {db_type}")
@@ -336,15 +364,25 @@ def get_connection_writable(config: Dict[str, Any]) -> Generator:
             if not PYODBC_AVAILABLE:
                 raise UnsupportedDatabaseError("SQL Server driver (pyodbc) not installed")
             
+            # Handle named instances (SERVER\INSTANCE) vs regular connections
+            is_named_instance = config.get('is_named_instance', False)
+            if is_named_instance:
+                # Named instances use SQL Server Browser to resolve port
+                server_part = config['host']
+            else:
+                # Regular connection with explicit port
+                server_part = f"{config['host']},{config['port']}"
+            
             conn_str = (
                 f"DRIVER={{ODBC Driver 17 for SQL Server}};"
-                f"SERVER={config['host']},{config['port']};"
+                f"SERVER={server_part};"
                 f"DATABASE={config['database']};"
                 f"UID={config['username']};"
                 f"PWD={config['password']};"
-                f"Timeout=10;"
+                f"Connection Timeout=30;"
+                f"TrustServerCertificate=yes;"
             )
-            conn = pyodbc.connect(conn_str, autocommit=False)
+            conn = pyodbc.connect(conn_str, autocommit=False, timeout=30)
             
         else:
             raise UnsupportedDatabaseError(f"Unsupported database type: {db_type}")
@@ -631,6 +669,125 @@ def get_table_schema(config: Dict[str, Any], table_name: str, datastore_id: str 
         cache.set(cache_key, columns, timeout=3600)
     
     return columns
+
+
+def get_foreign_keys(config: Dict[str, Any], datastore_id: str = "") -> List[Dict[str, Any]]:
+    """
+    Get all foreign key relationships for the database.
+    
+    Returns a list of relationships with:
+    - table_name: The table that has the foreign key
+    - column_name: The column that is a foreign key
+    - referenced_table: The table being referenced
+    - referenced_column: The column being referenced
+    """
+    db_type = config['db_type']
+    
+    # Check cache
+    if CACHE_AVAILABLE and datastore_id:
+        cache_key = get_cache_key(datastore_id, "foreign_keys")
+        cached = cache.get(cache_key)
+        if cached:
+            logger.info(f"Cache HIT for foreign keys: {datastore_id}")
+            return cached
+    
+    foreign_keys = []
+    
+    with get_connection(config) as conn:
+        if db_type == 'postgresql':
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
+                cursor.execute("""
+                    SELECT
+                        tc.table_name,
+                        kcu.column_name,
+                        ccu.table_name AS referenced_table,
+                        ccu.column_name AS referenced_column,
+                        tc.constraint_name
+                    FROM information_schema.table_constraints AS tc
+                    JOIN information_schema.key_column_usage AS kcu
+                        ON tc.constraint_name = kcu.constraint_name
+                        AND tc.table_schema = kcu.table_schema
+                    JOIN information_schema.constraint_column_usage AS ccu
+                        ON ccu.constraint_name = tc.constraint_name
+                        AND ccu.table_schema = tc.table_schema
+                    WHERE tc.constraint_type = 'FOREIGN KEY'
+                    ORDER BY tc.table_name, kcu.column_name
+                """)
+                for row in cursor.fetchall():
+                    foreign_keys.append({
+                        'table_name': row['table_name'],
+                        'column_name': row['column_name'],
+                        'referenced_table': row['referenced_table'],
+                        'referenced_column': row['referenced_column'],
+                        'constraint_name': row['constraint_name'],
+                    })
+                    
+        elif db_type == 'mysql':
+            with conn.cursor() as cursor:
+                cursor.execute(f"""
+                    SELECT
+                        TABLE_NAME as table_name,
+                        COLUMN_NAME as column_name,
+                        REFERENCED_TABLE_NAME as referenced_table,
+                        REFERENCED_COLUMN_NAME as referenced_column,
+                        CONSTRAINT_NAME as constraint_name
+                    FROM information_schema.KEY_COLUMN_USAGE
+                    WHERE TABLE_SCHEMA = %s
+                    AND REFERENCED_TABLE_NAME IS NOT NULL
+                    ORDER BY TABLE_NAME, COLUMN_NAME
+                """, (config['database'],))
+                for row in cursor.fetchall():
+                    foreign_keys.append({
+                        'table_name': row['table_name'],
+                        'column_name': row['column_name'],
+                        'referenced_table': row['referenced_table'],
+                        'referenced_column': row['referenced_column'],
+                        'constraint_name': row['constraint_name'],
+                    })
+                    
+        elif db_type == 'mssql':
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT
+                    tp.name AS table_name,
+                    cp.name AS column_name,
+                    tr.name AS referenced_table,
+                    cr.name AS referenced_column,
+                    fk.name AS constraint_name
+                FROM sys.foreign_keys AS fk
+                INNER JOIN sys.foreign_key_columns AS fkc
+                    ON fk.object_id = fkc.constraint_object_id
+                INNER JOIN sys.tables AS tp
+                    ON fkc.parent_object_id = tp.object_id
+                INNER JOIN sys.columns AS cp
+                    ON fkc.parent_object_id = cp.object_id
+                    AND fkc.parent_column_id = cp.column_id
+                INNER JOIN sys.tables AS tr
+                    ON fkc.referenced_object_id = tr.object_id
+                INNER JOIN sys.columns AS cr
+                    ON fkc.referenced_object_id = cr.object_id
+                    AND fkc.referenced_column_id = cr.column_id
+                ORDER BY tp.name, cp.name
+            """)
+            columns = [desc[0] for desc in cursor.description]
+            for row in cursor.fetchall():
+                row_dict = dict(zip(columns, row))
+                foreign_keys.append({
+                    'table_name': row_dict['table_name'],
+                    'column_name': row_dict['column_name'],
+                    'referenced_table': row_dict['referenced_table'],
+                    'referenced_column': row_dict['referenced_column'],
+                    'constraint_name': row_dict['constraint_name'],
+                })
+            cursor.close()
+    
+    # Cache for 1 hour
+    if CACHE_AVAILABLE and datastore_id:
+        cache_key = get_cache_key(datastore_id, "foreign_keys")
+        cache.set(cache_key, foreign_keys, timeout=3600)
+        logger.info(f"Cached {len(foreign_keys)} foreign keys for: {datastore_id}")
+    
+    return foreign_keys
 
 
 def get_table_rows(

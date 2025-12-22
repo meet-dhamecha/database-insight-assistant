@@ -114,3 +114,23 @@ class PaginationSerializer(serializers.Serializer):
     limit = serializers.IntegerField(default=250, min_value=1, max_value=1000)
     offset = serializers.IntegerField(default=0, min_value=0)
     order_by = serializers.CharField(required=False, allow_blank=True)
+
+
+from .models import AnalyticsDashboard
+
+
+class AnalyticsDashboardSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AnalyticsDashboard
+        fields = [
+            "id",
+            "name",
+            "description",
+            "datastore",
+            "layout_config",
+            "is_favorite",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+

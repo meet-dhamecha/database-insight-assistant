@@ -46,6 +46,11 @@ urlpatterns = [
         api_views.DataStoreRefreshView.as_view(),
         name="datastore-refresh",
     ),
+    path(
+        "datastores/<uuid:id>/index/",
+        api_views.DataStoreIndexView.as_view(),
+        name="datastore-index",
+    ),
     
     # Queries
     path(
@@ -169,5 +174,30 @@ urlpatterns = [
         api_views.LlamaIndexBuildIndexView.as_view(),
         name="llamaindex-build-index",
     ),
+
+    # ==========================================================================
+    # DASHBOARD ENDPOINTS
+    # ==========================================================================
+    # AI Generation
+    path(
+        "datastores/<uuid:id>/dashboard/generate/",
+        api_views.DataStoreDashboardAIView.as_view(),
+        name="dashboard-generate",
+    ),
+    
+    # List/Create Saved Dashboards
+    path(
+        "datastores/<uuid:id>/dashboards/",
+        api_views.DataStoreDashboardListView.as_view(),
+        name="dashboard-list",
+    ),
+    
+    # Detail/Update/Delete Dashboard
+    path(
+        "dashboards/<uuid:id>/",
+        api_views.DashboardDetailView.as_view(),
+        name="dashboard-detail",
+    ),
 ]
+
 

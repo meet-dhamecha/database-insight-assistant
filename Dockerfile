@@ -35,7 +35,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
 COPY . .
 
 # Create necessary directories
-RUN mkdir -p /app/storage/chroma \
+RUN mkdir -p /app/storage/qdrant \
     && mkdir -p /app/media \
     && mkdir -p /app/staticfiles
 

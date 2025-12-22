@@ -37,12 +37,28 @@ def fetch_table_schema(conn: sqlite3.Connection, table_name: str) -> Dict[str, A
 
     index_cursor = conn.execute(f"PRAGMA index_list('{table_name}')")
     indexes = [dict(index) for index in index_cursor.fetchall()]
+    
+    # Extract foreign key relationships - CRITICAL for LLM to understand table relationships
+    fk_cursor = conn.execute(f"PRAGMA foreign_key_list('{table_name}')")
+    foreign_keys = []
+    for fk in fk_cursor.fetchall():
+        foreign_keys.append({
+            "id": fk[0],
+            "seq": fk[1],
+            "table": fk[2],  # Referenced table
+            "from": fk[3],   # Column in this table
+            "to": fk[4],     # Column in referenced table
+            "on_update": fk[5],
+            "on_delete": fk[6],
+            "match": fk[7],
+        })
 
     return {
         "table": table_name,
         "schema_sql": schema_sql,
         "columns": columns,
         "indexes": indexes,
+        "foreign_keys": foreign_keys,  # Added for relationship understanding
     }
 
 
@@ -115,6 +131,7 @@ def describe_database(conn: sqlite3.Connection) -> Dict[str, Any]:
             "schema_sql": schema["schema_sql"],
             "columns": schema["columns"],
             "indexes": schema["indexes"],
+            "foreign_keys": schema.get("foreign_keys", []),  # Include FK relationships
         }
         profiles.append(profile)
     return {
