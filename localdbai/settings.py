@@ -300,6 +300,49 @@ LLAMAINDEX_STORAGE_PATH = BASE_DIR / 'storage' / 'llamaindex'
 GROQ_API_KEY = os.getenv('GROQ_API_KEY')
 GROQ_MODEL_NAME = os.getenv('GROQ_MODEL_NAME', 'llama-3.3-70b-versatile')
 
+# =============================================================================
+# CELERY CONFIGURATION (Background Task Processing)
+# =============================================================================
+# Celery is used for async background tasks like:
+# - Database indexing (Qdrant vector embeddings)
+# - Schema scanning for online databases
+# - Large query execution
+# - Data profiling
+#
+# Uses Redis as the message broker (same instance used for caching)
+# To start a Celery worker: celery -A localdbai worker -l INFO
+
+CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', os.getenv('REDIS_URL', 'redis://localhost:6379/0'))
+CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', os.getenv('REDIS_URL', 'redis://localhost:6379/0'))
+
+# Task serialization settings
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+
+# Timezone (use Django's timezone)
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_ENABLE_UTC = True
+
+# Task acknowledgment (safer)
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+
+# Result expiry (24 hours)
+CELERY_RESULT_EXPIRES = 86400
+
+# Worker settings
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1  # Fair distribution for heavy tasks
+CELERY_WORKER_MAX_TASKS_PER_CHILD = 100  # Prevent memory leaks
+
+# Task time limits (in seconds)
+CELERY_TASK_TIME_LIMIT = 600  # 10 minutes hard limit
+CELERY_TASK_SOFT_TIME_LIMIT = 540  # 9 minutes soft limit
+
+# Enable task events for monitoring (e.g., Flower)
+CELERY_WORKER_SEND_TASK_EVENTS = True
+CELERY_TASK_SEND_SENT_EVENT = True
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
 

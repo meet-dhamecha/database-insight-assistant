@@ -84,6 +84,25 @@ class HealthCheckView(APIView):
         except Exception as e:
             health_status["services"]["cache"] = f"unavailable: {str(e)}"
         
+        # Check Celery worker connectivity
+        try:
+            from localdbai.celery import app as celery_app
+            
+            # Ping the message broker
+            inspector = celery_app.control.inspect()
+            active_workers = inspector.active()
+            
+            if active_workers:
+                worker_count = len(active_workers)
+                active_tasks = sum(len(tasks) for tasks in active_workers.values())
+                health_status["services"]["celery"] = f"healthy ({worker_count} workers, {active_tasks} active tasks)"
+            else:
+                health_status["services"]["celery"] = "no workers available"
+        except ImportError:
+            health_status["services"]["celery"] = "not configured"
+        except Exception as e:
+            health_status["services"]["celery"] = f"unavailable: {str(e)}"
+        
         status_code = status.HTTP_200_OK if health_status["status"] == "healthy" else status.HTTP_503_SERVICE_UNAVAILABLE
         return Response(health_status, status=status_code)
 
@@ -178,6 +197,12 @@ class DataStoreDeleteView(APIView):
 
 
 class DataStoreUploadView(APIView):
+    """
+    Upload database files (SQLite, CSV, JSON, XML, SQL).
+    
+    Files are saved instantly and indexing runs in the background via Celery.
+    Response includes task_id(s) for polling indexing status.
+    """
     parser_classes = [MultiPartParser]
 
     def post(self, request, *args, **kwargs):
@@ -191,9 +216,36 @@ class DataStoreUploadView(APIView):
         serializer.is_valid(raise_exception=True)
         datastores = []
         errors = []
+        indexing_tasks = []
+        
+        # Check if Celery is available
+        celery_available = True
+        try:
+            from .tasks import index_datastore_task
+        except ImportError:
+            celery_available = False
+            logger.warning("Celery not available, using synchronous indexing")
+        
         for file_obj in serializer.validated_data["files"]:
             try:
-                datastore = ingest_sqlite(file_obj)
+                if celery_available:
+                    # Fast path: Save file instantly, index in background
+                    datastore = ingest_sqlite(file_obj, async_index=True)
+                    
+                    # Queue indexing task
+                    result = index_datastore_task.delay(str(datastore.id))
+                    
+                    indexing_tasks.append({
+                        "datastore_id": str(datastore.id),
+                        "task_id": result.id,
+                        "status_url": f"/api/tasks/{result.id}/status/",
+                    })
+                    
+                    logger.info(f"Queued async indexing for {datastore.name}, task_id: {result.id}")
+                else:
+                    # Fallback: Synchronous indexing (original behavior)
+                    datastore = ingest_sqlite(file_obj, async_index=False)
+                
                 datastores.append(
                     DataStoreSerializer(datastore, context={"request": request}).data
                 )
@@ -207,7 +259,18 @@ class DataStoreUploadView(APIView):
                 )
 
         http_status = status.HTTP_201_CREATED if datastores else status.HTTP_400_BAD_REQUEST
-        return Response({"datastores": datastores, "errors": errors}, status=http_status)
+        
+        response_data = {
+            "datastores": datastores, 
+            "errors": errors,
+        }
+        
+        if indexing_tasks:
+            response_data["indexing_tasks"] = indexing_tasks
+            response_data["message"] = f"Uploaded {len(datastores)} file(s). Indexing in background..."
+            response_data["indexing_note"] = "Files are being indexed asynchronously. Query features will be available shortly."
+        
+        return Response(response_data, status=http_status)
 
 
 class DataStoreConnectView(APIView):
@@ -342,39 +405,60 @@ class DataStoreConnectView(APIView):
                         raise
             
             # =================================================================
-            # AUTO-INDEX SCHEMA IN QDRANT (runs in BACKGROUND for speed!)
+            # AUTO-INDEX SCHEMA IN QDRANT (runs in BACKGROUND via Celery!)
             # =================================================================
             # For large databases (50+ tables), indexing can take 30-60 seconds
-            # So we run it in a background thread and return immediately
-            import threading
+            # We use Celery for reliable background processing with task tracking
             
-            def _background_index():
-                """Run indexing in background thread."""
-                try:
-                    from .services.operations import index_online_datastore
-                    result = index_online_datastore(datastore)
-                    if result.get('success'):
-                        logger.info(f"✅ Background indexed {result.get('indexed_tables')} tables for {datastore.name}")
-                    else:
-                        logger.warning(f"Background indexing partial: {result.get('error')}")
-                except Exception as e:
-                    logger.warning(f"Background indexing failed: {e}")
+            indexing_task_id = None
+            indexing_method = "none"
             
-            # Start indexing in background thread
-            index_thread = threading.Thread(target=_background_index, daemon=True)
-            index_thread.start()
-            logger.info(f"🚀 Started background indexing for {tables_count} tables")
+            try:
+                # Try Celery first (preferred for production)
+                from .tasks import index_online_datastore_task
+                
+                result = index_online_datastore_task.delay(str(datastore.id))
+                indexing_task_id = result.id
+                indexing_method = "celery"
+                
+                logger.info(f"🚀 Started Celery background indexing for {tables_count} tables, task_id: {result.id}")
+                
+            except ImportError:
+                # Celery not available, fall back to threading
+                import threading
+                
+                def _background_index():
+                    """Run indexing in background thread."""
+                    try:
+                        from .services.operations import index_online_datastore
+                        result = index_online_datastore(datastore)
+                        if result.get('success'):
+                            logger.info(f"✅ Background indexed {result.get('indexed_tables')} tables for {datastore.name}")
+                        else:
+                            logger.warning(f"Background indexing partial: {result.get('error')}")
+                    except Exception as e:
+                        logger.warning(f"Background indexing failed: {e}")
+                
+                index_thread = threading.Thread(target=_background_index, daemon=True)
+                index_thread.start()
+                indexing_method = "threading"
+                
+                logger.info(f"🚀 Started thread background indexing for {tables_count} tables (Celery unavailable)")
             
-            return Response(
-                {
-                    "datastore": DataStoreSerializer(datastore, context={"request": request}).data,
-                    "message": f"✅ Connected instantly to {db_type} database! Schema indexing in background...",
-                    "tables_count": tables_count,
-                    "indexing_status": "in_progress",
-                    "indexing_note": "Schema is being indexed in background. Semantic search will be available in ~30 seconds.",
-                },
-                status=status.HTTP_201_CREATED
-            )
+            response_data = {
+                "datastore": DataStoreSerializer(datastore, context={"request": request}).data,
+                "message": f"✅ Connected instantly to {db_type} database! Schema indexing in background...",
+                "tables_count": tables_count,
+                "indexing_status": "in_progress",
+                "indexing_method": indexing_method,
+                "indexing_note": "Schema is being indexed in background. Semantic search will be available in ~30 seconds.",
+            }
+            
+            if indexing_task_id:
+                response_data["indexing_task_id"] = indexing_task_id
+                response_data["status_url"] = f"/api/tasks/{indexing_task_id}/status/"
+            
+            return Response(response_data, status=status.HTTP_201_CREATED)
             
         except UnsupportedDatabaseError as e:
             return Response(
@@ -476,13 +560,13 @@ class DataStoreRefreshView(APIView):
                     table.row_count = table_data.get('row_count', 0)
                     table.save(update_fields=['row_count', 'updated_at'])
                 else:
-                    # New table
-                    columns = get_table_schema(config, table_name, str(datastore.id))
+                    # New table - Create profile WITHOUT fetching detailed schema (Too slow!)
+                    # Schema will be fetched lazily when user views the table
                     TableProfile.objects.create(
                         datastore=datastore,
                         table_name=table_name,
                         row_count=table_data.get('row_count', 0),
-                        column_details=[{'name': c['name'], 'type': c['type']} for c in columns],
+                        column_details=[],  # Empty list, will be populated on-demand
                     )
             
             # Update metadata
@@ -1737,3 +1821,324 @@ class DashboardDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = AnalyticsDashboard.objects.all()
     serializer_class = AnalyticsDashboardSerializer
     lookup_field = "id"
+
+
+# =============================================================================
+# CELERY TASK MANAGEMENT VIEWS
+# =============================================================================
+
+class CeleryTaskStatusView(APIView):
+    """
+    Get the status of a Celery background task with progress tracking.
+    
+    Returns task status, progress info, result (if complete), or error (if failed).
+    Useful for polling task status from the frontend with progress bar updates.
+    
+    GET /api/tasks/{task_id}/status/
+    
+    Response (in progress):
+    {
+        "task_id": "abc123...",
+        "status": "PROGRESS",
+        "ready": false,
+        "progress": {
+            "current": 45,
+            "total": 100,
+            "percent": 45,
+            "step": "Processing Tables",
+            "message": "Scanning: users (5/10)",
+            "eta_seconds": 30,
+            "details": {"current_table": "users"}
+        }
+    }
+    
+    Response (completed):
+    {
+        "task_id": "abc123...",
+        "status": "SUCCESS",
+        "ready": true,
+        "successful": true,
+        "result": {...}
+    }
+    """
+    
+    def get(self, request, *args, **kwargs):
+        task_id = kwargs.get('task_id')
+        
+        if not task_id:
+            return Response(
+                {"error": "task_id is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            from celery.result import AsyncResult
+            
+            result = AsyncResult(task_id)
+            
+            response = {
+                'task_id': task_id,
+                'status': result.status,
+                'ready': result.ready(),
+                'successful': result.successful() if result.ready() else None,
+            }
+            
+            # Include progress information for running tasks
+            if result.state == 'PROGRESS':
+                info = result.info or {}
+                response['progress'] = {
+                    'current': info.get('current', 0),
+                    'total': info.get('total', 0),
+                    'percent': info.get('percent', 0),
+                    'step': info.get('step', 'Processing'),
+                    'message': info.get('message', ''),
+                    'eta_seconds': info.get('eta_seconds', 0),
+                    'datastore_id': info.get('datastore_id'),
+                    'datastore_name': info.get('datastore_name'),
+                    'details': info.get('details', {}),
+                }
+            elif result.state == 'STARTED':
+                # Task just started
+                response['progress'] = {
+                    'current': 0,
+                    'total': 100,
+                    'percent': 0,
+                    'step': 'Starting',
+                    'message': 'Task is starting...',
+                }
+            elif result.state == 'PENDING':
+                # Task is queued but not yet started
+                response['progress'] = {
+                    'current': 0,
+                    'total': 100,
+                    'percent': 0,
+                    'step': 'Queued',
+                    'message': 'Waiting for worker...',
+                }
+            elif result.ready():
+                if result.successful():
+                    response['result'] = result.result
+                    response['progress'] = {
+                        'current': 100,
+                        'total': 100,
+                        'percent': 100,
+                        'step': 'Complete',
+                        'message': 'Task completed successfully!',
+                    }
+                else:
+                    response['error'] = str(result.result)
+                    response['progress'] = {
+                        'current': 0,
+                        'total': 100,
+                        'percent': 0,
+                        'step': 'Failed',
+                        'message': str(result.result),
+                    }
+            
+            return Response(response, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            logger.exception(f"Failed to get task status: {task_id}")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class DataStoreAsyncIndexView(APIView):
+    """
+    Trigger async background indexing for a datastore.
+    
+    This immediately returns a task_id that can be used to poll for status.
+    The actual indexing runs in a Celery worker process.
+    
+    POST /api/datastores/{id}/index-async/
+    
+    Response:
+    {
+        "message": "Indexing started in background",
+        "task_id": "abc123...",
+        "datastore_id": "...",
+        "status_url": "/api/tasks/abc123.../status/"
+    }
+    """
+    
+    def post(self, request, *args, **kwargs):
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        try:
+            # Import Celery tasks
+            from .tasks import index_datastore_task, index_online_datastore_task
+            
+            # Choose the appropriate task
+            if datastore.is_online_database:
+                result = index_online_datastore_task.delay(str(datastore.id))
+                task_type = "online_indexing"
+            else:
+                result = index_datastore_task.delay(str(datastore.id))
+                task_type = "local_indexing"
+            
+            logger.info(f"Started async {task_type} for datastore: {datastore.id}, task_id: {result.id}")
+            
+            return Response({
+                "message": "Indexing started in background",
+                "task_id": result.id,
+                "task_type": task_type,
+                "datastore_id": str(datastore.id),
+                "datastore_name": datastore.name,
+                "status_url": f"/api/tasks/{result.id}/status/",
+            }, status=status.HTTP_202_ACCEPTED)
+            
+        except ImportError as e:
+            # Celery not available, fall back to synchronous
+            logger.warning(f"Celery not available: {e}. Running synchronously.")
+            
+            if datastore.is_online_database:
+                from .services.operations import index_online_datastore
+                result = index_online_datastore(datastore)
+            else:
+                from .services.operations import reindex_datastore
+                reindex_datastore(datastore)
+                result = {"success": True}
+            
+            return Response({
+                "message": "Indexing completed (sync mode)",
+                "result": result,
+                "sync_mode": True,
+            }, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            logger.exception(f"Failed to start async indexing: {datastore.id}")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class DataStoreAsyncQueryView(APIView):
+    """
+    Execute a query in the background for potentially slow operations.
+    
+    Useful for:
+    - Large result sets (1M+ rows)
+    - Complex JOINs across many tables
+    - Long-running aggregations
+    
+    POST /api/datastores/{id}/query-async/
+    
+    Body: {"question": "...", "related_datastores": [...]}
+    
+    Response:
+    {
+        "message": "Query started in background",
+        "task_id": "abc123...",
+        "status_url": "/api/tasks/abc123.../status/"
+    }
+    """
+    
+    def post(self, request, *args, **kwargs):
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        question = request.data.get("question", "")
+        related_ids = request.data.get("related_datastores", [])
+        
+        if not question:
+            return Response(
+                {"error": "question is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            from .tasks import execute_large_query_task
+            
+            result = execute_large_query_task.delay(
+                str(datastore.id),
+                question,
+                related_ids,
+            )
+            
+            logger.info(f"Started async query for datastore: {datastore.id}, task_id: {result.id}")
+            
+            return Response({
+                "message": "Query started in background",
+                "task_id": result.id,
+                "datastore_id": str(datastore.id),
+                "question": question,
+                "status_url": f"/api/tasks/{result.id}/status/",
+            }, status=status.HTTP_202_ACCEPTED)
+            
+        except ImportError as e:
+            # Celery not available, fall back to synchronous
+            logger.warning(f"Celery not available: {e}. Running synchronously.")
+            
+            from .services.operations import ask_datastore
+            result = ask_datastore(datastore, question, related_ids=related_ids)
+            
+            return Response({
+                "message": "Query completed (sync mode)",
+                "result": result,
+                "sync_mode": True,
+            }, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            logger.exception(f"Failed to start async query: {datastore.id}")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class DataStoreAsyncSchemaScanView(APIView):
+    """
+    Scan and cache the full schema of an online database in the background.
+    
+    This fetches table names, columns, row counts, and foreign keys.
+    Useful for large online databases with 100+ tables.
+    
+    POST /api/datastores/{id}/scan-schema-async/
+    
+    Response:
+    {
+        "message": "Schema scan started in background",
+        "task_id": "abc123...",
+        "status_url": "/api/tasks/abc123.../status/"
+    }
+    """
+    
+    def post(self, request, *args, **kwargs):
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        if not datastore.is_online_database:
+            return Response(
+                {"error": "This endpoint is only for online databases"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            from .tasks import scan_online_schema_task
+            
+            result = scan_online_schema_task.delay(str(datastore.id))
+            
+            logger.info(f"Started async schema scan for datastore: {datastore.id}, task_id: {result.id}")
+            
+            return Response({
+                "message": "Schema scan started in background",
+                "task_id": result.id,
+                "datastore_id": str(datastore.id),
+                "datastore_name": datastore.name,
+                "db_type": datastore.db_type,
+                "status_url": f"/api/tasks/{result.id}/status/",
+            }, status=status.HTTP_202_ACCEPTED)
+            
+        except ImportError as e:
+            logger.warning(f"Celery not available: {e}")
+            return Response(
+                {"error": "Background task processing not available. Try the sync endpoint: POST /api/datastores/{id}/refresh/"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+            
+        except Exception as e:
+            logger.exception(f"Failed to start async schema scan: {datastore.id}")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

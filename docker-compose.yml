@@ -25,10 +25,13 @@ services:
       - DJANGO_SETTINGS_MODULE=localdbai.settings
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME:-sentence-transformers/all-MiniLM-L6-v2}
-      - GEMINI_MODEL_NAME=${GEMINI_MODEL_NAME:-models/gemini-2.5-flash}
+      - GEMINI_MODEL_NAME=${GEMINI_MODEL_NAME:-models/gemini-2.5-pro}
       - GROQ_API_KEY=${GROQ_API_KEY}
       - GROQ_MODEL_NAME=${GROQ_MODEL_NAME:-llama-3.3-70b-versatile}
       - REDIS_URL=redis://redis:6379/1
+      # Celery broker - MUST use same database as celery-worker (db 0)
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
       # Qdrant connection - connects to qdrant container
       - QDRANT_URL=http://qdrant:6333
     env_file:
@@ -84,6 +87,76 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+    networks:
+      - localdbai-network
+
+  # ==========================================================================
+  # CELERY WORKER - Background Task Processing
+  # ==========================================================================
+  # Handles heavy operations asynchronously:
+  # - Database indexing (Qdrant embeddings)
+  # - Schema scanning for online databases
+  # - Large query execution
+  # - Data profiling
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: localdbai-celery-worker
+    restart: unless-stopped
+    command: celery -A localdbai worker -l INFO --concurrency=2 -Q default,indexing,queries
+    volumes:
+      # Mount same volumes as web for access to files
+      - .:/app
+      - ./db.sqlite3:/app/db.sqlite3
+      - ./storage:/app/storage
+      - ./media:/app/media
+    environment:
+      - DEBUG=True
+      - DJANGO_SETTINGS_MODULE=localdbai.settings
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME:-sentence-transformers/all-MiniLM-L6-v2}
+      - GEMINI_MODEL_NAME=${GEMINI_MODEL_NAME:-models/gemini-2.5-flash}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GROQ_MODEL_NAME=${GROQ_MODEL_NAME:-llama-3.3-70b-versatile}
+      - REDIS_URL=redis://redis:6379/1
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - QDRANT_URL=http://qdrant:6333
+    env_file:
+      - .env
+    depends_on:
+      - redis
+      - qdrant
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "TA:192.168.1.33"
+    networks:
+      - localdbai-network
+
+  # ==========================================================================
+  # FLOWER - Celery Monitoring Dashboard
+  # ==========================================================================
+  # Web-based monitoring UI for Celery tasks
+  # Access at: http://localhost:5555
+  flower:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: localdbai-flower
+    restart: unless-stopped
+    command: celery -A localdbai flower --port=5555
+    ports:
+      - "5555:5555"
+    environment:
+      - DJANGO_SETTINGS_MODULE=localdbai.settings
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    env_file:
+      - .env
+    depends_on:
+      - redis
+      - celery-worker
     networks:
       - localdbai-network
 

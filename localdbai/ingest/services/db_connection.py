@@ -516,10 +516,11 @@ def list_tables(config: Dict[str, Any], datastore_id: str = "") -> List[Dict[str
                 cursor.execute("""
                     SELECT 
                         schemaname,
-                        tablename as table_name,
-                        n_live_tup as row_count
+                        relname as table_name,
+                        COALESCE(n_live_tup, 0) as row_count
                     FROM pg_stat_user_tables
-                    ORDER BY tablename
+                    WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+                    ORDER BY relname
                 """)
                 for row in cursor.fetchall():
                     tables.append({

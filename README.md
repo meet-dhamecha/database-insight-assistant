@@ -77,10 +77,79 @@ This Django application lets you upload SQLite databases, automatically index th
 - Cross-database transfers happen via Python-level row copying—no database attachments.
 - Operation logs capture prompts, plans, and outcomes for traceability.
 
+## Background Task Processing (Celery)
+
+Heavy operations like database indexing, schema scanning, and large query execution now run asynchronously via **Celery** + **Redis**.
+
+### Docker Usage (Recommended)
+
+With Docker Compose, everything is set up automatically:
+
+```bash
+docker compose up -d
+```
+
+This starts:
+- **web** - Django application (http://localhost:8000)
+- **celery-worker** - Background task processor
+- **flower** - Celery monitoring dashboard (http://localhost:5555)
+- **redis** - Message broker + result backend
+- **qdrant** - Vector database for embeddings
+
+### Local Development
+
+If running locally without Docker:
+
+1. **Start Redis** (required for Celery):
+   ```bash
+   # Using Docker for just Redis:
+   docker run -d -p 6379:6379 redis:7-alpine
+   ```
+
+2. **Start Django server**:
+   ```powershell
+   python manage.py runserver
+   ```
+
+3. **Start Celery worker** (in a separate terminal):
+   ```powershell
+   celery -A localdbai worker -l INFO
+   ```
+
+4. **Optional: Start Flower monitoring**:
+   ```powershell
+   celery -A localdbai flower --port=5555
+   ```
+
+### Async API Endpoints
+
+| Endpoint | Description |
+|----------|-------------|
+| `POST /api/datastores/{id}/index-async/` | Trigger async indexing |
+| `POST /api/datastores/{id}/query-async/` | Execute query in background |
+| `POST /api/datastores/{id}/scan-schema-async/` | Scan online DB schema |
+| `GET /api/tasks/{task_id}/status/` | Check task status |
+
+Example:
+```bash
+# Start async indexing
+curl -X POST http://localhost:8000/api/datastores/{uuid}/index-async/
+
+# Response:
+# {
+#   "message": "Indexing started in background",
+#   "task_id": "abc123...",
+#   "status_url": "/api/tasks/abc123.../status/"
+# }
+
+# Poll for status
+curl http://localhost:8000/api/tasks/abc123.../status/
+```
+
 ## Next Steps
 
 - Add authentication/rate-limiting for multi-user setups.
-- Schedule background tasks for heavy operations (Celery/Django Q).
+- ~~Schedule background tasks for heavy operations (Celery/Django Q).~~ ✅ Implemented!
 - Expand tests around LLM planning and sandbox guardrails.
 - Enhance frontend with data-table rendering and pagination.
 

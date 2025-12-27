@@ -198,6 +198,39 @@ urlpatterns = [
         api_views.DashboardDetailView.as_view(),
         name="dashboard-detail",
     ),
+    
+    # ==========================================================================
+    # CELERY TASK MANAGEMENT ENDPOINTS
+    # ==========================================================================
+    # Background task status and management
+    
+    # Get status of any Celery task by ID
+    path(
+        "tasks/<str:task_id>/status/",
+        api_views.CeleryTaskStatusView.as_view(),
+        name="celery-task-status",
+    ),
+    
+    # Trigger async indexing for a datastore
+    path(
+        "datastores/<uuid:id>/index-async/",
+        api_views.DataStoreAsyncIndexView.as_view(),
+        name="datastore-index-async",
+    ),
+    
+    # Trigger async query execution
+    path(
+        "datastores/<uuid:id>/query-async/",
+        api_views.DataStoreAsyncQueryView.as_view(),
+        name="datastore-query-async",
+    ),
+    
+    # Trigger async schema scan
+    path(
+        "datastores/<uuid:id>/scan-schema-async/",
+        api_views.DataStoreAsyncSchemaScanView.as_view(),
+        name="datastore-scan-schema-async",
+    ),
 ]
 
 

@@ -638,6 +638,113 @@
 
     </main>
 
+    <!-- ========================================
+         BACKGROUND TASK PROGRESS MODAL
+         Shows real-time progress for file indexing and schema scanning
+         ======================================== -->
+    <div id="task-progress-modal" class="fixed inset-0 z-50 hidden">
+        <!-- Backdrop -->
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"></div>
+
+        <!-- Modal Content -->
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div
+                class="relative w-full max-w-md rounded-3xl border border-white/20 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-800">
+                <!-- Close Button (only shown when complete or error) -->
+                <button id="task-progress-close" type="button"
+                    class="absolute right-4 top-4 hidden rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-300 transition-colors"
+                    onclick="closeTaskProgressModal()">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+
+                <!-- Header with animated icon -->
+                <div class="flex items-center gap-4 mb-6">
+                    <div id="task-progress-icon"
+                        class="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 shadow-lg">
+                        <svg class="h-7 w-7 text-white animate-pulse" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 id="task-progress-title" class="text-lg font-bold text-slate-900 dark:text-white">
+                            Processing Database...
+                        </h3>
+                        <p id="task-progress-subtitle" class="text-sm text-slate-500 dark:text-slate-400">
+                            Please wait while we index your data
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="mb-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <span id="task-progress-step" class="text-sm font-medium text-brand-600 dark:text-brand-400">
+                            Starting...
+                        </span>
+                        <span id="task-progress-percent" class="text-sm font-bold text-slate-900 dark:text-white">
+                            0%
+                        </span>
+                    </div>
+                    <div class="h-3 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                        <div id="task-progress-bar"
+                            class="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-400 transition-all duration-500 ease-out"
+                            style="width: 0%">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Current Action Message -->
+                <div id="task-progress-message" class="text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    Initializing...
+                </div>
+
+                <!-- Details (tables being processed, etc.) -->
+                <div id="task-progress-details" class="space-y-2 text-xs text-slate-500 dark:text-slate-400">
+                    <div class="flex items-center gap-2">
+                        <svg class="h-4 w-4 animate-spin text-brand-500" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
+                            </circle>
+                            <path class="opacity-75" fill="currentColor"
+                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                            </path>
+                        </svg>
+                        <span id="task-progress-eta">Calculating...</span>
+                    </div>
+                </div>
+
+                <!-- Success/Error Message (hidden by default) -->
+                <div id="task-progress-result" class="hidden mt-4 p-4 rounded-xl">
+                    <div class="flex items-center gap-3">
+                        <div id="task-result-icon" class="flex h-10 w-10 items-center justify-center rounded-xl">
+                            <!-- Icon injected by JS -->
+                        </div>
+                        <div>
+                            <p id="task-result-title" class="font-semibold"></p>
+                            <p id="task-result-message" class="text-sm"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons (View Data button appears on success) -->
+                <div id="task-progress-actions" class="hidden mt-6 flex justify-end gap-3">
+                    <button id="task-action-cancel" type="button" onclick="closeTaskProgressModal()"
+                        class="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 transition-colors">
+                        Close
+                    </button>
+                    <button id="task-action-view" type="button"
+                        class="hidden px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-brand-600 to-brand-500 rounded-xl hover:from-brand-500 hover:to-brand-400 shadow-md transition-all">
+                        View Data
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         const THEME_KEY = 'ldai-theme';
         const themeToggle = document.getElementById('theme-toggle');
@@ -662,6 +769,394 @@
                 localStorage.setItem(THEME_KEY, nextTheme);
                 applyTheme(nextTheme);
             });
+        }
+
+        // ========================================
+        // BACKGROUND TASK PROGRESS TRACKING
+        // ========================================
+        let activeTaskPolling = null;
+        let currentTaskId = null;
+        let currentDatastoreId = null;
+
+        /**
+         * Show the task progress modal and start polling for status
+         * @param {string} taskId - Celery task ID to track
+         * @param {Object} options - Configuration options
+         */
+        function startTaskProgressTracking(taskId, options = {}) {
+            currentTaskId = taskId;
+            currentDatastoreId = options.datastoreId || null;
+
+            const modal = document.getElementById('task-progress-modal');
+            const titleEl = document.getElementById('task-progress-title');
+            const subtitleEl = document.getElementById('task-progress-subtitle');
+            const progressBar = document.getElementById('task-progress-bar');
+            const stepEl = document.getElementById('task-progress-step');
+            const percentEl = document.getElementById('task-progress-percent');
+            const messageEl = document.getElementById('task-progress-message');
+            const etaEl = document.getElementById('task-progress-eta');
+            const closeBtn = document.getElementById('task-progress-close');
+            const actionsDiv = document.getElementById('task-progress-actions');
+            const resultDiv = document.getElementById('task-progress-result');
+            const detailsDiv = document.getElementById('task-progress-details');
+
+            // Set initial content
+            if (titleEl) titleEl.textContent = options.title || 'Processing Database...';
+            if (subtitleEl) subtitleEl.textContent = options.subtitle || 'Please wait while we index your data';
+            if (progressBar) progressBar.style.width = '0%';
+            if (stepEl) stepEl.textContent = 'Starting...';
+            if (percentEl) percentEl.textContent = '0%';
+            if (messageEl) messageEl.textContent = 'Initializing...';
+            if (etaEl) etaEl.textContent = 'Calculating...';
+
+            // Reset visibility states
+            if (closeBtn) closeBtn.classList.add('hidden');
+            if (actionsDiv) actionsDiv.classList.add('hidden');
+            if (resultDiv) resultDiv.classList.add('hidden');
+            if (detailsDiv) detailsDiv.classList.remove('hidden');
+
+            // Show modal
+            if (modal) modal.classList.remove('hidden');
+
+            // Start polling
+            pollTaskStatus(taskId, options);
+        }
+
+        /**
+         * Poll for task status and update the UI
+         */
+        function pollTaskStatus(taskId, options = {}) {
+            // Clear any existing polling
+            if (activeTaskPolling) {
+                clearTimeout(activeTaskPolling);
+            }
+
+            const pollInterval = options.pollInterval || 1500; // 1.5 seconds default
+            const maxPolls = options.maxPolls || 1800; // Max ~30 minutes for large databases
+            let pollCount = 0;
+
+            async function poll() {
+                pollCount++;
+
+                if (pollCount > maxPolls) {
+                    showTaskError('Timeout', 'Task is taking too long. It may still be running in the background.');
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`/api/tasks/${taskId}/status/`, {
+                        credentials: 'same-origin'
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`Status ${response.status}: ${response.statusText}`);
+                    }
+
+                    const data = await response.json();
+                    updateProgressUI(data);
+
+                    // Check if task is complete
+                    if (data.ready) {
+                        if (data.successful) {
+                            showTaskSuccess(data.result, options);
+                        } else {
+                            showTaskError('Task Failed', data.error || 'Unknown error occurred');
+                        }
+                        return;
+                    }
+
+                    // Continue polling
+                    activeTaskPolling = setTimeout(poll, pollInterval);
+
+                } catch (error) {
+                    console.error('Task polling error:', error);
+                    // Retry a few times on network errors
+                    if (pollCount < 5) {
+                        activeTaskPolling = setTimeout(poll, pollInterval * 2);
+                    } else {
+                        showTaskError('Connection Error', 'Lost connection to server. The task may still be running.');
+                    }
+                }
+            }
+
+            // Start polling
+            poll();
+        }
+
+        /**
+         * Update the progress modal UI with current task state
+         */
+        function updateProgressUI(data) {
+            const progressBar = document.getElementById('task-progress-bar');
+            const stepEl = document.getElementById('task-progress-step');
+            const percentEl = document.getElementById('task-progress-percent');
+            const messageEl = document.getElementById('task-progress-message');
+            const etaEl = document.getElementById('task-progress-eta');
+
+            if (data.status === 'PROGRESS' && data.progress) {
+                const progress = data.progress;
+                const percent = progress.percent || 0;
+
+                if (progressBar) progressBar.style.width = `${percent}%`;
+                if (percentEl) percentEl.textContent = `${percent}%`;
+                if (stepEl) stepEl.textContent = progress.step || 'Processing...';
+                if (messageEl) messageEl.textContent = progress.message || '';
+
+                // Format ETA
+                if (etaEl) {
+                    if (progress.eta_seconds && progress.eta_seconds > 0) {
+                        etaEl.textContent = `ETA: ${formatETA(progress.eta_seconds)}`;
+                    } else if (percent >= 100) {
+                        etaEl.textContent = 'Finishing up...';
+                    } else {
+                        etaEl.textContent = `${progress.current || 0} / ${progress.total || '?'} steps`;
+                    }
+                }
+
+                // Show current table being processed if available
+                if (progress.details && progress.details.current_table) {
+                    if (messageEl) messageEl.textContent = `Processing: ${progress.details.current_table}`;
+                }
+            } else if (data.status === 'PENDING') {
+                if (stepEl) stepEl.textContent = 'Queued';
+                if (messageEl) messageEl.textContent = 'Waiting for worker...';
+            } else if (data.status === 'STARTED') {
+                if (stepEl) stepEl.textContent = 'Starting';
+                if (messageEl) messageEl.textContent = 'Task started...';
+            }
+        }
+
+        /**
+         * Format ETA seconds into human-readable string
+         */
+        function formatETA(seconds) {
+            if (seconds < 60) {
+                return `~${Math.round(seconds)}s remaining`;
+            } else if (seconds < 3600) {
+                const mins = Math.floor(seconds / 60);
+                const secs = Math.round(seconds % 60);
+                return `~${mins}m ${secs}s remaining`;
+            } else {
+                const hours = Math.floor(seconds / 3600);
+                const mins = Math.floor((seconds % 3600) / 60);
+                return `~${hours}h ${mins}m remaining`;
+            }
+        }
+
+        /**
+         * Show success state in the modal
+         */
+        function showTaskSuccess(result, options = {}) {
+            const progressBar = document.getElementById('task-progress-bar');
+            const stepEl = document.getElementById('task-progress-step');
+            const percentEl = document.getElementById('task-progress-percent');
+            const detailsDiv = document.getElementById('task-progress-details');
+            const resultDiv = document.getElementById('task-progress-result');
+            const resultIcon = document.getElementById('task-result-icon');
+            const resultTitle = document.getElementById('task-result-title');
+            const resultMessage = document.getElementById('task-result-message');
+            const closeBtn = document.getElementById('task-progress-close');
+            const actionsDiv = document.getElementById('task-progress-actions');
+            const viewBtn = document.getElementById('task-action-view');
+            const iconContainer = document.getElementById('task-progress-icon');
+
+            // Update progress to 100%
+            if (progressBar) progressBar.style.width = '100%';
+            if (percentEl) percentEl.textContent = '100%';
+            if (stepEl) stepEl.textContent = 'Complete!';
+
+            // Hide details spinner
+            if (detailsDiv) detailsDiv.classList.add('hidden');
+
+            // Show result
+            if (resultDiv) {
+                resultDiv.classList.remove('hidden');
+                resultDiv.classList.add('bg-emerald-50', 'dark:bg-emerald-900/30');
+            }
+
+            if (resultIcon) {
+                resultIcon.classList.add('bg-emerald-100', 'dark:bg-emerald-800');
+                resultIcon.innerHTML = `
+                    <svg class="h-6 w-6 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                `;
+            }
+
+            if (resultTitle) {
+                resultTitle.classList.add('text-emerald-800', 'dark:text-emerald-200');
+                resultTitle.textContent = 'Successfully Completed!';
+            }
+
+            if (resultMessage) {
+                resultMessage.classList.add('text-emerald-600', 'dark:text-emerald-400');
+                let message = '';
+                if (result) {
+                    if (result.tables_count) message = `Indexed ${result.tables_count} tables`;
+                    else if (result.indexed_tables) message = `Indexed ${result.indexed_tables} tables`;
+                    else message = 'Data is ready for querying';
+                } else {
+                    message = 'Processing complete';
+                }
+                resultMessage.textContent = message;
+            }
+
+            // Update icon to success
+            if (iconContainer) {
+                iconContainer.classList.remove('from-brand-400', 'to-brand-600');
+                iconContainer.classList.add('from-emerald-400', 'to-emerald-600');
+                iconContainer.innerHTML = `
+                    <svg class="h-7 w-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                `;
+            }
+
+            // Show close button and actions
+            if (closeBtn) closeBtn.classList.remove('hidden');
+            if (actionsDiv) actionsDiv.classList.remove('hidden');
+
+            // Setup View Data button if we have a datastore ID
+            if (viewBtn && currentDatastoreId) {
+                viewBtn.classList.remove('hidden');
+                viewBtn.onclick = () => {
+                    window.location.href = `/datastores/${currentDatastoreId}/`;
+                };
+            }
+
+            // Refresh datastores list
+            loadDatastores();
+
+            // Auto-close after 5 seconds if user doesn't interact
+            setTimeout(() => {
+                if (document.getElementById('task-progress-modal')?.classList.contains('hidden') === false) {
+                    // Don't auto-close, user might be reading
+                }
+            }, 5000);
+        }
+
+        /**
+         * Show error state in the modal
+         */
+        function showTaskError(title, message) {
+            const progressBar = document.getElementById('task-progress-bar');
+            const stepEl = document.getElementById('task-progress-step');
+            const detailsDiv = document.getElementById('task-progress-details');
+            const resultDiv = document.getElementById('task-progress-result');
+            const resultIcon = document.getElementById('task-result-icon');
+            const resultTitle = document.getElementById('task-result-title');
+            const resultMessage = document.getElementById('task-result-message');
+            const closeBtn = document.getElementById('task-progress-close');
+            const actionsDiv = document.getElementById('task-progress-actions');
+            const iconContainer = document.getElementById('task-progress-icon');
+
+            // Update progress bar to error state
+            if (progressBar) {
+                progressBar.classList.remove('from-brand-500', 'to-brand-400');
+                progressBar.classList.add('from-rose-500', 'to-rose-400');
+            }
+            if (stepEl) stepEl.textContent = 'Error';
+
+            // Hide details spinner
+            if (detailsDiv) detailsDiv.classList.add('hidden');
+
+            // Show result
+            if (resultDiv) {
+                resultDiv.classList.remove('hidden');
+                resultDiv.classList.add('bg-rose-50', 'dark:bg-rose-900/30');
+            }
+
+            if (resultIcon) {
+                resultIcon.classList.add('bg-rose-100', 'dark:bg-rose-800');
+                resultIcon.innerHTML = `
+                    <svg class="h-6 w-6 text-rose-600 dark:text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                `;
+            }
+
+            if (resultTitle) {
+                resultTitle.classList.add('text-rose-800', 'dark:text-rose-200');
+                resultTitle.textContent = title || 'Error';
+            }
+
+            if (resultMessage) {
+                resultMessage.classList.add('text-rose-600', 'dark:text-rose-400');
+                resultMessage.textContent = message || 'An unexpected error occurred';
+            }
+
+            // Update icon to error
+            if (iconContainer) {
+                iconContainer.classList.remove('from-brand-400', 'to-brand-600');
+                iconContainer.classList.add('from-rose-400', 'to-rose-600');
+                iconContainer.innerHTML = `
+                    <svg class="h-7 w-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                `;
+            }
+
+            // Show close button and actions
+            if (closeBtn) closeBtn.classList.remove('hidden');
+            if (actionsDiv) actionsDiv.classList.remove('hidden');
+        }
+
+        /**
+         * Close the task progress modal and clean up
+         */
+        function closeTaskProgressModal() {
+            const modal = document.getElementById('task-progress-modal');
+            if (modal) modal.classList.add('hidden');
+
+            // Clear any active polling
+            if (activeTaskPolling) {
+                clearTimeout(activeTaskPolling);
+                activeTaskPolling = null;
+            }
+
+            currentTaskId = null;
+            currentDatastoreId = null;
+
+            // Reset modal state for next use
+            resetModalState();
+        }
+
+        /**
+         * Reset modal to initial state
+         */
+        function resetModalState() {
+            const progressBar = document.getElementById('task-progress-bar');
+            const resultDiv = document.getElementById('task-progress-result');
+            const iconContainer = document.getElementById('task-progress-icon');
+            const viewBtn = document.getElementById('task-action-view');
+
+            // Reset progress bar colors
+            if (progressBar) {
+                progressBar.classList.remove('from-rose-500', 'to-rose-400');
+                progressBar.classList.add('from-brand-500', 'to-brand-400');
+                progressBar.style.width = '0%';
+            }
+
+            // Reset result div
+            if (resultDiv) {
+                resultDiv.classList.add('hidden');
+                resultDiv.classList.remove('bg-emerald-50', 'dark:bg-emerald-900/30', 'bg-rose-50', 'dark:bg-rose-900/30');
+            }
+
+            // Reset icon
+            if (iconContainer) {
+                iconContainer.classList.remove('from-emerald-400', 'to-emerald-600', 'from-rose-400', 'to-rose-600');
+                iconContainer.classList.add('from-brand-400', 'to-brand-600');
+                iconContainer.innerHTML = `
+                    <svg class="h-7 w-7 text-white animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                            d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+                    </svg>
+                `;
+            }
+
+            // Hide view button
+            if (viewBtn) viewBtn.classList.add('hidden');
         }
 
         // ========================================
@@ -953,7 +1448,7 @@
                                 <strong>Connected Successfully!</strong>
                             </div>
                             <div class="mt-2 text-sm">
-                                Found <strong>${data.tables_count}</strong> tables. Redirecting...
+                                Found <strong>${data.tables_count}</strong> tables. ${data.indexing_task_id ? 'Indexing in background...' : 'Ready to explore!'}
                             </div>
                         `);
 
@@ -966,6 +1461,26 @@
 
                         // Auto-select the new datastore
                         selectedDatastore = data.datastore.id;
+
+                        // =============================================
+                        // START CELERY TASK PROGRESS TRACKING
+                        // If an indexing task was returned, show real-time progress
+                        // =============================================
+                        if (data.indexing_task_id) {
+                            const dbType = data.datastore.db_type_display || data.datastore.db_type?.toUpperCase() || 'Database';
+                            const datastoreName = data.datastore.name || name;
+
+                            // Start progress tracking
+                            startTaskProgressTracking(data.indexing_task_id, {
+                                datastoreId: data.datastore.id,
+                                title: `Indexing ${dbType} Schema`,
+                                subtitle: `Setting up AI search for ${datastoreName}`,
+                            });
+
+                            // Log for debugging
+                            console.log(`🚀 Started tracking online indexing task: ${data.indexing_task_id}`);
+                        }
+
 
                     } else {
                         showConnectionStatus('error', `
@@ -1140,18 +1655,41 @@
                                 .join('; ');
                             setUploadStatus('⚠️ Upload completed with warnings: ' + messages, false);
                         } else {
-                            setUploadStatus('✅ Upload successful!', false);
+                            setUploadStatus('✅ Upload complete! Indexing in progress...', false);
                         }
 
                         if (data.datastores && data.datastores.length) {
                             selectedDatastore = data.datastores[0].id;
                         }
 
-                        await loadDatastores();
-
+                        // Hide upload progress bar
                         setTimeout(() => {
                             if (progressContainer) progressContainer.classList.add('hidden');
-                        }, 2000);
+                        }, 1000);
+
+                        // =============================================
+                        // START CELERY TASK PROGRESS TRACKING
+                        // If indexing tasks were returned, show real-time progress
+                        // =============================================
+                        if (data.indexing_tasks && data.indexing_tasks.length > 0) {
+                            const firstTask = data.indexing_tasks[0];
+                            const datastoreName = data.datastores && data.datastores.length > 0
+                                ? data.datastores[0].name || data.datastores[0].original_filename
+                                : 'database';
+
+                            // Start progress tracking for the first task
+                            startTaskProgressTracking(firstTask.task_id, {
+                                datastoreId: firstTask.datastore_id,
+                                title: 'Indexing Database',
+                                subtitle: `Setting up AI search for ${datastoreName}`,
+                            });
+
+                            // Log for debugging
+                            console.log(`🚀 Started tracking indexing task: ${firstTask.task_id}`);
+                        } else {
+                            // No background tasks - just refresh datastores
+                            await loadDatastores();
+                        }
 
                     } catch (error) {
                         console.error('Parse error:', error);

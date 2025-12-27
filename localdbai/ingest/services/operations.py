@@ -33,7 +33,18 @@ from .data_profiler import generate_profile, assess_quality
 logger = logging.getLogger(__name__)
 
 
-def ingest_sqlite(uploaded_file) -> DataStore:
+def ingest_sqlite(uploaded_file, async_index: bool = False) -> DataStore:
+    """
+    Ingest an uploaded file (SQLite, CSV, JSON, XML, SQL) into a DataStore.
+    
+    Args:
+        uploaded_file: The uploaded file object
+        async_index: If True, skip indexing (caller will trigger Celery task).
+                     If False, index synchronously (original behavior).
+    
+    Returns:
+        The created DataStore object
+    """
     storage.ensure_storage_dirs()
     name = Path(uploaded_file.name).stem
     file_ext = Path(uploaded_file.name).suffix.lower().lstrip('.')
@@ -90,8 +101,17 @@ def ingest_sqlite(uploaded_file) -> DataStore:
         datastore.db_file.name = f"databases/{temp_db_path.name}"
         datastore.checksum = checksum
         datastore.embedding_collection = f"datastore-{datastore.id}"
-        datastore.save()
-        _index_datastore(datastore, temp_db_path)
+        
+        if async_index:
+            # Mark as pending indexing - Celery will handle it
+            datastore.metadata = datastore.metadata or {}
+            datastore.metadata['indexing_status'] = 'pending'
+            datastore.save()
+        else:
+            # Original synchronous behavior
+            datastore.save()
+            _index_datastore(datastore, temp_db_path)
+    
     return datastore
 
 
@@ -101,12 +121,44 @@ def reindex_datastore(datastore: DataStore) -> None:
 
 
 def _index_datastore(datastore: DataStore, db_path: Path) -> None:
+    """Original synchronous indexing (no progress callback)."""
+    _index_datastore_with_progress(datastore, db_path, progress_callback=None)
+
+
+def _index_datastore_with_progress(
+    datastore: DataStore, 
+    db_path: Path, 
+    progress_callback=None
+) -> Dict[str, Any]:
+    """
+    Index a local SQLite datastore with optional progress tracking.
+    
+    Args:
+        datastore: The DataStore to index
+        db_path: Path to the SQLite database file
+        progress_callback: Optional function(current, total, step, message, details) for progress updates
+        
+    Returns:
+        Dict with indexing statistics
+    """
     table_entries: List[EmbeddingEntry] = []
     metadata: Dict[str, Any] = {}
+    
+    def report_progress(current: int, total: int, step: str, message: str = "", details: dict = None):
+        """Helper to report progress if callback is available."""
+        if progress_callback:
+            progress_callback(current, total, step, message, details)
+        logger.info(f"[INDEX] {step}: {message} ({current}/{total})")
 
     with sqlite_connection(db_path) as conn:
+        # Step 1: Scan database schema
+        report_progress(5, 100, "Scanning Schema", "Reading database structure...")
+        
         db_snapshot = describe_database(conn)
         metadata.update(_make_json_safe(db_snapshot))
+        
+        total_tables = len(db_snapshot.get("tables", []))
+        report_progress(10, 100, "Scanning Schema", f"Found {total_tables} tables")
 
         collection_name = datastore.embedding_collection
         embedding_manager.delete_collection(collection_name)
@@ -114,11 +166,22 @@ def _index_datastore(datastore: DataStore, db_path: Path) -> None:
         # Track which tables actually exist in the database
         actual_table_names = set()
 
-        for table in db_snapshot["tables"]:
+        # Step 2: Profile each table (main progress - 10% to 80%)
+        for i, table in enumerate(db_snapshot["tables"]):
             table_name = table["table_name"]
             actual_table_names.add(table_name)
             
+            # Calculate progress (10-80%)
+            table_progress = 10 + int((i / total_tables) * 70)
+            report_progress(
+                table_progress, 100, 
+                "Profiling Tables", 
+                f"Processing: {table_name} ({i+1}/{total_tables})",
+                {"current_table": table_name, "table_index": i + 1, "total_tables": total_tables}
+            )
+            
             sample = _make_json_safe(sample_rows(conn, table_name, limit=3))
+            
             # Generate Data Profile & Quality Report
             try:
                 df = pd.read_sql_query(f"SELECT * FROM '{table_name}'", conn)
@@ -165,12 +228,18 @@ def _index_datastore(datastore: DataStore, db_path: Path) -> None:
             profile.embedding_reference = table_entries[-1].id
             profile.save(update_fields=["embedding_reference"])
 
+    # Step 3: Generate embeddings and store in Qdrant (80-95%)
+    report_progress(85, 100, "Generating Embeddings", f"Creating vectors for {len(table_entries)} tables...")
+    
     datastore.metadata = metadata
     datastore.save(update_fields=["metadata"])
+    
+    report_progress(90, 100, "Storing in Qdrant", "Upserting vectors to vector database...")
     embedding_manager.upsert_entries(datastore.embedding_collection, table_entries)
     
-    # CRITICAL: Clean up stale TableProfile records for tables that no longer exist
-    # This prevents the UI from showing non-existent tables
+    # Step 4: Cleanup stale records (95-100%)
+    report_progress(95, 100, "Cleaning Up", "Removing stale table profiles...")
+    
     stale_profiles = TableProfile.objects.filter(datastore=datastore).exclude(
         table_name__in=actual_table_names
     )
@@ -178,6 +247,14 @@ def _index_datastore(datastore: DataStore, db_path: Path) -> None:
     if stale_count > 0:
         logger.info(f"Removing {stale_count} stale TableProfile records from datastore {datastore.id}")
         stale_profiles.delete()
+    
+    report_progress(100, 100, "Complete", f"✅ Indexed {total_tables} tables successfully!")
+    
+    return {
+        "success": True,
+        "tables_count": total_tables,
+        "embeddings_count": len(table_entries),
+    }
 
 
 def _format_table_summary(table_name: str, table: dict, sample: List[dict], quality_summary: str = "") -> str:
@@ -384,6 +461,205 @@ def index_online_datastore(datastore: DataStore) -> Dict[str, Any]:
         }
 
 
+def index_online_datastore_with_progress(
+    datastore: DataStore, 
+    progress_callback=None
+) -> Dict[str, Any]:
+    """
+    Index schema from an online database into Qdrant with progress tracking.
+    
+    Args:
+        datastore: The online DataStore to index
+        progress_callback: Optional function(current, total, step, message, details) for progress updates
+        
+    Returns:
+        Dict with indexing statistics
+    """
+    from .db_connection import (
+        parse_connection_string,
+        get_connection,
+        list_tables,
+        get_table_schema,
+        get_foreign_keys,
+        execute_query,
+    )
+    
+    if not datastore.is_online_database:
+        raise ValueError("This function is only for online databases")
+    
+    # CRITICAL: Close old Django connections for background thread safety
+    from django.db import close_old_connections
+    close_old_connections()
+    
+    def report_progress(current: int, total: int, step: str, message: str = "", details: dict = None):
+        """Helper to report progress if callback is available."""
+        if progress_callback:
+            progress_callback(current, total, step, message, details)
+        logger.info(f"[ONLINE INDEX] {step}: {message} ({current}/{total})")
+    
+    logger.info(f"Indexing online database with progress: {datastore.name} ({datastore.db_type})")
+    
+    table_entries: List[EmbeddingEntry] = []
+    indexed_tables = []
+    
+    try:
+        # Step 1: Connect to database (0-5%)
+        report_progress(1, 100, "Connecting", f"Connecting to {datastore.db_type} database...")
+        
+        config = parse_connection_string(datastore.connection_string)
+        
+        # Step 2: Fetch table list (5-10%)
+        report_progress(5, 100, "Listing Tables", "Fetching table list...")
+        
+        tables_data = list_tables(config, str(datastore.id))
+        total_tables = len(tables_data)
+        
+        report_progress(10, 100, "Listing Tables", f"Found {total_tables} tables")
+        
+        # Get foreign key relationships for context
+        try:
+            foreign_keys = get_foreign_keys(config, str(datastore.id))
+            fk_by_table = {}
+            for fk in foreign_keys:
+                table = fk['table_name']
+                if table not in fk_by_table:
+                    fk_by_table[table] = []
+                fk_by_table[table].append(f"{fk['column_name']} → {fk['referenced_table']}.{fk['referenced_column']}")
+        except Exception as e:
+            logger.warning(f"Failed to get foreign keys: {e}")
+            fk_by_table = {}
+        
+        # Smart table prioritization
+        MAX_TABLES = 200
+        
+        sorted_tables = sorted(
+            tables_data, 
+            key=lambda t: (t.get('table_name', '') in fk_by_table, t.get('row_count', 0)), 
+            reverse=True
+        )
+        tables_to_index = sorted_tables[:MAX_TABLES]
+        
+        # Delete and recreate collection
+        collection_name = datastore.embedding_collection
+        if collection_name:
+            try:
+                embedding_manager.delete_collection(collection_name)
+                import time
+                time.sleep(0.5)
+            except Exception as del_err:
+                logger.warning(f"Could not delete collection {collection_name}: {del_err}")
+        
+        # Step 3: Process each table (10-85%)
+        import time
+        start_time = time.time()
+        
+        for i, table_data in enumerate(tables_to_index):
+            table_name = table_data.get('table_name')
+            row_count = table_data.get('row_count', 0)
+            
+            # Calculate progress (10-85%)
+            table_progress = 10 + int((i / len(tables_to_index)) * 75)
+            report_progress(
+                table_progress, 100, 
+                "Processing Tables", 
+                f"Scanning: {table_name} ({i+1}/{len(tables_to_index)})",
+                {
+                    "current_table": table_name, 
+                    "table_index": i + 1, 
+                    "total_tables": len(tables_to_index),
+                    "row_count": row_count,
+                }
+            )
+            
+            # Fetch column schema
+            try:
+                columns = get_table_schema(config, table_name, str(datastore.id))
+                col_descriptions = ", ".join(
+                    f"{c.get('name', 'unknown')} ({c.get('type', 'unknown')})"
+                    for c in columns[:30]
+                )
+            except Exception as e:
+                logger.warning(f"Failed to get schema for {table_name}: {e}")
+                col_descriptions = ""
+            
+            # Include foreign key relationships if available
+            fk_info = ""
+            if table_name in fk_by_table:
+                fk_info = f" Relationships: {', '.join(fk_by_table[table_name])}."
+            
+            # Create rich summary text for embedding
+            summary_text = f"Table {table_name} in {datastore.db_type} database."
+            if col_descriptions:
+                summary_text += f" Columns: {col_descriptions}."
+            summary_text += f" Approximate rows: {row_count}.{fk_info}"
+            
+            # Create embedding entry
+            table_entries.append(
+                EmbeddingEntry(
+                    id=f"{datastore.id}:{table_name}",
+                    text=summary_text,
+                    metadata={
+                        "datastore_id": str(datastore.id),
+                        "table_name": table_name,
+                        "row_count": row_count,
+                        "db_type": datastore.db_type,
+                        "is_online": True,
+                    },
+                )
+            )
+            
+            indexed_tables.append(table_name)
+        
+        elapsed = time.time() - start_time
+        logger.info(f"Prepared {len(table_entries)} table entries in {elapsed:.1f}s")
+        
+        # Step 4: Generate and store embeddings (85-95%)
+        report_progress(88, 100, "Generating Embeddings", f"Creating vectors for {len(table_entries)} tables...")
+        
+        if table_entries and collection_name:
+            report_progress(92, 100, "Storing in Qdrant", "Upserting vectors to Qdrant...")
+            embedding_manager.upsert_entries(collection_name, table_entries)
+            logger.info(f"✅ Indexed {len(table_entries)} tables in Qdrant for {datastore.name}")
+        
+        # Step 5: Update metadata (95-100%)
+        report_progress(95, 100, "Finalizing", "Updating datastore metadata...")
+        
+        try:
+            close_old_connections()
+            
+            fresh_datastore = DataStore.objects.get(id=datastore.id)
+            if fresh_datastore.metadata is None:
+                fresh_datastore.metadata = {}
+            fresh_datastore.metadata.update({
+                'schema_indexed': True,
+                'indexed_tables': len(indexed_tables),
+                'total_tables': len(tables_data),
+                'indexed_at': datetime.now().isoformat(),
+            })
+            fresh_datastore.save(update_fields=['metadata'])
+        except DataStore.DoesNotExist:
+            logger.warning(f"Datastore {datastore.id} was deleted during indexing")
+        except Exception as save_err:
+            logger.warning(f"Failed to update datastore metadata: {save_err}")
+        
+        report_progress(100, 100, "Complete", f"✅ Indexed {len(indexed_tables)} tables successfully!")
+        
+        return {
+            'success': True,
+            'indexed_tables': len(indexed_tables),
+            'total_tables': len(tables_data),
+            'skipped': len(tables_data) - len(indexed_tables),
+            'message': f"Indexed {len(indexed_tables)} tables in Qdrant for semantic search",
+        }
+        
+    except Exception as e:
+        logger.exception(f"Failed to index online database: {datastore.name}")
+        return {
+            'success': False,
+            'error': str(e),
+            'indexed_tables': len(indexed_tables),
+        }
+
 
 def _make_json_safe(value: Any) -> Any:
     if isinstance(value, bytes):
@@ -513,84 +789,86 @@ def _ask_online_datastore(datastore: DataStore, question: str) -> Dict[str, obje
     logger.info(f"✗ Cache MISS for online query: {question[:50]}...")
     
     # ==========================================================================
-    # QUICK QUERY MODE - Skip AI for common simple queries (INSTANT!)
+    # QUICK QUERY MODE - TEMPORARILY DISABLED
+    # Skip AI for common simple queries (INSTANT!)
     # ==========================================================================
-    question_lower = question.lower().strip()
-    
-    # Patterns that can be answered instantly without AI
-    quick_query_patterns = {
-        # Table listing patterns
-        ("list", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
-        ("show", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
-        ("all", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
-        ("get", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
-        ("give", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
-        
-        # Table count patterns
-        ("how many", "table"): "SELECT COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = DATABASE()",
-        ("count", "table"): "SELECT COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = DATABASE()",
-        ("number of", "table"): "SELECT COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = DATABASE()",
-        
-        # Table with row counts
-        ("table", "row"): "SELECT table_name, table_rows as row_count FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_rows DESC",
-        ("size", "table"): "SELECT table_name, table_rows as row_count FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_rows DESC",
-    }
-    
-    # Check if question matches any quick query pattern
-    quick_sql = None
-    for (pattern1, pattern2), sql in quick_query_patterns.items():
-        if pattern1 in question_lower and pattern2 in question_lower:
-            # Adapt SQL for database type
-            if datastore.db_type == 'postgres':
-                sql = sql.replace("table_schema = DATABASE()", "table_schema = 'public'")
-                sql = sql.replace("table_rows", "(SELECT COUNT(*) FROM information_schema.tables)")
-            elif datastore.db_type == 'mssql':
-                sql = sql.replace("information_schema.tables WHERE table_schema = DATABASE()", "sys.tables")
-                sql = sql.replace("table_name", "name")
-                sql = sql.replace("table_rows", "(SELECT SUM(rows) FROM sys.partitions WHERE object_id = t.object_id)")
-            quick_sql = sql
-            logger.info(f"⚡ Quick Query Mode activated for: {question[:50]}...")
-            break
-    
-    if quick_sql:
-        # Execute directly without AI - INSTANT!
-        try:
-            config = parse_connection_string(datastore.connection_string)
-            result = execute_query(config, quick_sql, 1000, str(datastore.id))
-            
-            quick_result = {
-                "plan": {
-                    "action": "Quick query (AI bypassed for speed)",
-                    "sql": [quick_sql],
-                    "commentary": f"⚡ Instant query - AI was bypassed because this is a common question.",
-                },
-                "results": {
-                    "primary_sql": result.get("rows", []),
-                    "columns": result.get("columns", []),
-                    "row_count": result.get("row_count", 0),
-                    "commentary": f"Query completed instantly using Quick Query Mode.",
-                    "query_source": "quick_mode",
-                },
-                "quick_mode": True,
-            }
-            
-            # Cache for 10 minutes
-            cache.set(cache_key, quick_result, timeout=600)
-            
-            # Log operation
-            OperationLog.objects.create(
-                datastore=datastore,
-                action="query",
-                prompt=question,
-                llm_plan=quick_result["plan"],
-                response_payload=quick_result["results"],
-                status=OperationLog.STATUS_SUCCESS,
-            )
-            
-            return quick_result
-            
-        except Exception as e:
-            logger.warning(f"Quick query failed, falling back to AI: {e}")
+    # NOTE: Commented out for testing - all queries now go through AI
+    # question_lower = question.lower().strip()
+    # 
+    # # Patterns that can be answered instantly without AI
+    # quick_query_patterns = {
+    #     # Table listing patterns
+    #     ("list", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
+    #     ("show", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
+    #     ("all", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
+    #     ("get", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
+    #     ("give", "table"): "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name",
+    #     
+    #     # Table count patterns
+    #     ("how many", "table"): "SELECT COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = DATABASE()",
+    #     ("count", "table"): "SELECT COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = DATABASE()",
+    #     ("number of", "table"): "SELECT COUNT(*) as table_count FROM information_schema.tables WHERE table_schema = DATABASE()",
+    #     
+    #     # Table with row counts
+    #     ("table", "row"): "SELECT table_name, table_rows as row_count FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_rows DESC",
+    #     ("size", "table"): "SELECT table_name, table_rows as row_count FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_rows DESC",
+    # }
+    # 
+    # # Check if question matches any quick query pattern
+    # quick_sql = None
+    # for (pattern1, pattern2), sql in quick_query_patterns.items():
+    #     if pattern1 in question_lower and pattern2 in question_lower:
+    #         # Adapt SQL for database type
+    #         if datastore.db_type == 'postgres':
+    #             sql = sql.replace("table_schema = DATABASE()", "table_schema = 'public'")
+    #             sql = sql.replace("table_rows", "(SELECT COUNT(*) FROM information_schema.tables)")
+    #         elif datastore.db_type == 'mssql':
+    #             sql = sql.replace("information_schema.tables WHERE table_schema = DATABASE()", "sys.tables")
+    #             sql = sql.replace("table_name", "name")
+    #             sql = sql.replace("table_rows", "(SELECT SUM(rows) FROM sys.partitions WHERE object_id = t.object_id)")
+    #         quick_sql = sql
+    #         logger.info(f"⚡ Quick Query Mode activated for: {question[:50]}...")
+    #         break
+    # 
+    # if quick_sql:
+    #     # Execute directly without AI - INSTANT!
+    #     try:
+    #         config = parse_connection_string(datastore.connection_string)
+    #         result = execute_query(config, quick_sql, 1000, str(datastore.id))
+    #         
+    #         quick_result = {
+    #             "plan": {
+    #                 "action": "Quick query (AI bypassed for speed)",
+    #                 "sql": [quick_sql],
+    #                 "commentary": f"⚡ Instant query - AI was bypassed because this is a common question.",
+    #             },
+    #             "results": {
+    #                 "primary_sql": result.get("rows", []),
+    #                 "columns": result.get("columns", []),
+    #                 "row_count": result.get("row_count", 0),
+    #                 "commentary": f"Query completed instantly using Quick Query Mode.",
+    #                 "query_source": "quick_mode",
+    #             },
+    #             "quick_mode": True,
+    #         }
+    #         
+    #         # Cache for 10 minutes
+    #         cache.set(cache_key, quick_result, timeout=600)
+    #         
+    #         # Log operation
+    #         OperationLog.objects.create(
+    #             datastore=datastore,
+    #             action="query",
+    #             prompt=question,
+    #             llm_plan=quick_result["plan"],
+    #             response_payload=quick_result["results"],
+    #             status=OperationLog.STATUS_SUCCESS,
+    #         )
+    #         
+    #         return quick_result
+    #         
+    #     except Exception as e:
+    #         logger.warning(f"Quick query failed, falling back to AI: {e}")
     
     # ==========================================================================
     # STANDARD AI QUERY MODE (with REDUCED metadata for speed)
