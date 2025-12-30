@@ -348,10 +348,10 @@
                             onclick="switchQueryMode('ai')">
                             🤖 AI Query
                         </button>
-                        <button type="button" id="tab-llamaindex"
+                        <button type="button" id="tab-multi-agent"
                             class="query-mode-tab px-4 py-2 text-sm font-semibold rounded-lg transition-all text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                            onclick="switchQueryMode('llamaindex')">
-                            🦙 LlamaIndex
+                            onclick="switchQueryMode('agent')">
+                            🧠 Multi-Agent
                         </button>
                         <button type="button" id="tab-direct-sql"
                             class="query-mode-tab px-4 py-2 text-sm font-semibold rounded-lg transition-all text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
@@ -420,60 +420,78 @@
                 </div>
             </form>
 
-            <!-- LlamaIndex Form (hidden by default) -->
-            <form id="llamaindex-form" class="mt-6 space-y-6 hidden">
-                {% csrf_token %}
-                <!-- Query Type Selector -->
+            <!-- Multi-Agent Form (hidden by default) -->
+            <div id="multi-agent-form" class="mt-6 space-y-6 hidden">
+                <!-- Agent Type Selector -->
                 <div class="flex flex-wrap gap-2 mb-4">
-                    <label class="text-sm font-medium text-slate-700 dark:text-slate-300 mr-2 self-center">Query
-                        Type:</label>
-                    <button type="button" data-llama-type="auto"
-                        class="llama-type-btn selected px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-amber-500 bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 transition-all">
-                        🔮 Auto
+                    <label
+                        class="text-sm font-medium text-slate-700 dark:text-slate-300 mr-2 self-center">Agent:</label>
+                    <button type="button" data-agent-type="auto"
+                        class="agent-type-btn selected px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-brand-500 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 transition-all">
+                        🤖 Auto (Smart Routing)
                     </button>
-                    <button type="button" data-llama-type="text_to_sql"
-                        class="llama-type-btn px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all hover:border-amber-400">
-                        📝 Text-to-SQL
+                    <button type="button" data-agent-type="sql"
+                        class="agent-type-btn px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all hover:border-brand-400">
+                        💾 SQL Agent
                     </button>
-                    <button type="button" data-llama-type="agent"
-                        class="llama-type-btn px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all hover:border-amber-400">
-                        🤖 Agent
+                    <button type="button" data-agent-type="analyst"
+                        class="agent-type-btn px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all hover:border-brand-400">
+                        📊 Analyst
                     </button>
-                    <button type="button" data-llama-type="hybrid"
-                        class="llama-type-btn px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all hover:border-amber-400">
-                        🔗 Hybrid
+                    <button type="button" data-agent-type="reporter"
+                        class="agent-type-btn px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all hover:border-brand-400">
+                        📈 Reporter
                     </button>
-                    <button type="button" data-llama-type="schema_search"
-                        class="llama-type-btn px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all hover:border-amber-400">
-                        🔍 Schema Search
+                    <button type="button" data-agent-type="monitor"
+                        class="agent-type-btn px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all hover:border-brand-400">
+                        🔔 Monitor
                     </button>
                 </div>
+
+                <!-- Session Info -->
+                <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span>
+                        💬 Session: <span id="agent-session-id" class="font-mono"></span>
+                        <button type="button" onclick="newAgentSession()"
+                            class="text-brand-600 dark:text-brand-400 underline ml-2">New Session</button>
+                    </span>
+                    <span id="agent-llm-status" class="text-emerald-600 dark:text-emerald-400">
+                        <!-- Will be populated by JS -->
+                    </span>
+                </div>
+
+                <!-- Question Input -->
                 <div class="relative">
-                    <textarea id="llamaindex-question" placeholder="Ask a question using LlamaIndex..." required
-                        class="min-h-[140px] w-full rounded-2xl border-2 border-amber-200/80 bg-white/80 p-4 text-base text-slate-700 shadow-inner backdrop-blur-sm transition-all focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-amber-400/30 dark:border-amber-600/80 dark:bg-slate-800/80 dark:text-slate-50 dark:focus:bg-slate-800 dark:focus:ring-amber-500/30 dark:placeholder-slate-400"></textarea>
+                    <textarea id="agent-question"
+                        placeholder="Ask anything about your data... (e.g., 'Show top 10 customers by revenue', 'Analyze sales trends', 'Create a dashboard')"
+                        required
+                        class="min-h-[140px] w-full rounded-2xl border-2 border-brand-200/80 bg-white/80 p-4 text-base text-slate-700 shadow-inner backdrop-blur-sm transition-all focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-400/30 dark:border-brand-600/80 dark:bg-slate-800/80 dark:text-slate-50 dark:focus:bg-slate-800 dark:focus:ring-brand-500/30 dark:placeholder-slate-400"></textarea>
                     <span
-                        class="absolute top-2 right-3 text-xs bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 px-2 py-1 rounded-full">🦙
-                        LlamaIndex</span>
+                        class="absolute top-2 right-3 text-xs bg-gradient-to-r from-brand-100 to-purple-100 dark:from-brand-900/50 dark:to-purple-900/50 text-brand-700 dark:text-brand-300 px-2 py-1 rounded-full">🧠
+                        Multi-Agent</span>
                 </div>
+
+                <!-- Actions -->
                 <div class="flex flex-wrap items-center justify-between gap-4">
-                    <button type="submit"
-                        class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-600 to-orange-500 px-8 py-3.5 text-sm font-bold text-white shadow-md transition-all hover:from-amber-500 hover:to-orange-400 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-100 dark:focus-visible:ring-offset-slate-950">
+                    <button type="button" onclick="runAgentQuery()"
+                        class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-600 via-purple-600 to-brand-600 px-8 py-3.5 text-sm font-bold text-white shadow-glow transition-all hover:shadow-glow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-400/50 focus-visible:ring-offset-2 animate-gradient bg-[length:200%_200%]">
                         <svg class="h-5 w-5 transition-transform group-hover:scale-110" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M13 10V3L4 14h7v7l9-11h-7z" />
                         </svg>
-                        Run LlamaIndex Query
+                        Ask AI Agent
                     </button>
                     <div class="flex items-center gap-4">
-                        <span id="llamaindex-execution-time"
-                            class="text-xs text-amber-600 dark:text-amber-400 font-mono hidden">
-                            🦙 Execution: 0ms
+                        <span id="agent-execution-time"
+                            class="text-xs text-brand-600 dark:text-brand-400 font-mono hidden">
+                            🧠 Execution: 0s
                         </span>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">🦙 Powered by LlamaIndex AI Framework</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">🧠 Powered by Multi-Agent AI System (SQL,
+                            Analyst, Reporter, Monitor)</p>
                     </div>
                 </div>
-            </form>
+            </div>
 
             <div id="query-result" class="mt-6 space-y-4 text-sm text-slate-600 dark:text-slate-100"></div>
         </section>
@@ -1189,24 +1207,23 @@
         }
 
         // ========================================
-        // QUERY MODE SWITCHING (AI vs LlamaIndex vs Direct SQL)
+        // QUERY MODE SWITCHING (AI vs Multi-Agent vs Direct SQL)
         // ========================================
         let currentQueryMode = 'ai';
-        let selectedLlamaType = 'auto';
 
         function switchQueryMode(mode) {
             currentQueryMode = mode;
 
             const aiTab = document.getElementById('tab-ai-query');
-            const llamaTab = document.getElementById('tab-llamaindex');
+            const agentTab = document.getElementById('tab-multi-agent');
             const directTab = document.getElementById('tab-direct-sql');
             const aiForm = document.getElementById('query-form');
-            const llamaForm = document.getElementById('llamaindex-form');
+            const agentForm = document.getElementById('multi-agent-form');
             const directForm = document.getElementById('direct-sql-form');
             const description = document.getElementById('query-mode-description');
 
             // Reset all tab styles
-            [aiTab, llamaTab, directTab].forEach(tab => {
+            [aiTab, agentTab, directTab].forEach(tab => {
                 if (tab) {
                     tab.classList.remove('bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
                     tab.classList.add('text-slate-500', 'dark:text-slate-400');
@@ -1215,7 +1232,7 @@
 
             // Hide all forms
             if (aiForm) aiForm.classList.add('hidden');
-            if (llamaForm) llamaForm.classList.add('hidden');
+            if (agentForm) agentForm.classList.add('hidden');
             if (directForm) directForm.classList.add('hidden');
 
             if (mode === 'ai') {
@@ -1225,13 +1242,14 @@
                 }
                 if (aiForm) aiForm.classList.remove('hidden');
                 if (description) description.textContent = 'Ask questions in natural language. AI generates and executes SQL for you.';
-            } else if (mode === 'llamaindex') {
-                if (llamaTab) {
-                    llamaTab.classList.add('bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
-                    llamaTab.classList.remove('text-slate-500', 'dark:text-slate-400');
+            } else if (mode === 'agent') {
+                if (agentTab) {
+                    agentTab.classList.add('bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
+                    agentTab.classList.remove('text-slate-500', 'dark:text-slate-400');
                 }
-                if (llamaForm) llamaForm.classList.remove('hidden');
-                if (description) description.textContent = '🦙 LlamaIndex: Advanced AI with Text-to-SQL, Agent reasoning, and schema understanding.';
+                if (agentForm) agentForm.classList.remove('hidden');
+                if (description) description.textContent = '🧠 Multi-Agent AI: Specialized agents for SQL, Analysis, Dashboards, and Monitoring with conversation memory.';
+                initAgentSession();
             } else {
                 if (directTab) {
                     directTab.classList.add('bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
@@ -2320,238 +2338,6 @@
                     }
                 }
             });
-        }
-
-        // ========================================
-        // LLAMAINDEX QUERY EXECUTION
-        // ========================================
-        const llamaIndexForm = document.getElementById('llamaindex-form');
-
-        // LlamaIndex query type selection
-        document.querySelectorAll('.llama-type-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                e.preventDefault();
-
-                // Remove selected styles from all
-                document.querySelectorAll('.llama-type-btn').forEach(b => {
-                    b.classList.remove('selected', 'border-amber-500', 'bg-amber-50', 'dark:bg-amber-900/30', 'text-amber-700', 'dark:text-amber-300');
-                    b.classList.add('border-slate-200', 'dark:border-slate-600', 'bg-white', 'dark:bg-slate-800', 'text-slate-600', 'dark:text-slate-300');
-                });
-
-                // Add selected styles to clicked button
-                btn.classList.remove('border-slate-200', 'dark:border-slate-600', 'bg-white', 'dark:bg-slate-800', 'text-slate-600', 'dark:text-slate-300');
-                btn.classList.add('selected', 'border-amber-500', 'bg-amber-50', 'dark:bg-amber-900/30', 'text-amber-700', 'dark:text-amber-300');
-
-                selectedLlamaType = btn.dataset.llamaType;
-            });
-        });
-
-        if (llamaIndexForm) {
-            llamaIndexForm.addEventListener('submit', async (event) => {
-                event.preventDefault();
-
-                if (!selectedDatastore) {
-                    alert('Select a datastore first.');
-                    return;
-                }
-
-                const token = ensureCSRFToken();
-                const question = document.getElementById('llamaindex-question').value.trim();
-                const executionTimeSpan = document.getElementById('llamaindex-execution-time');
-
-                if (!question) {
-                    alert('Please enter a question.');
-                    return;
-                }
-
-                if (queryResult) {
-                    queryResult.innerHTML = `
-                        <div class="flex items-center gap-3 text-amber-600 dark:text-amber-300">
-                            <svg class="h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                            </svg>
-                            <span>🦙 Running LlamaIndex ${selectedLlamaType === 'auto' ? '(Auto)' : selectedLlamaType.replace('_', '-')}...</span>
-                        </div>
-                    `;
-                }
-
-                const startTime = performance.now();
-
-                try {
-                    const response = await fetch(`/api/datastores/${selectedDatastore}/llamaindex/query/`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            ...(token ? { 'X-CSRFToken': token } : {}),
-                        },
-                        credentials: 'same-origin',
-                        body: JSON.stringify({
-                            question: question,
-                            query_type: selectedLlamaType,
-                            use_cache: true
-                        }),
-                    });
-
-                    const endTime = performance.now();
-                    const totalTime = Math.round(endTime - startTime);
-
-                    const data = await response.json();
-
-                    // Show execution time
-                    if (executionTimeSpan) {
-                        executionTimeSpan.classList.remove('hidden');
-                        const queryTime = data.execution_time_ms || totalTime;
-                        const cacheNote = data.from_cache ? ' (cached)' : '';
-                        executionTimeSpan.textContent = `🦙 ${queryTime}ms${cacheNote}`;
-                    }
-
-                    // Render LlamaIndex results
-                    renderLlamaIndexResult(data);
-
-                } catch (error) {
-                    const endTime = performance.now();
-                    const totalTime = Math.round(endTime - startTime);
-
-                    if (executionTimeSpan) {
-                        executionTimeSpan.classList.remove('hidden');
-                        executionTimeSpan.textContent = `❌ ${totalTime}ms (error)`;
-                    }
-
-                    if (queryResult) {
-                        queryResult.innerHTML = `<p class="text-rose-500 dark:text-rose-300">Error: ${error.message}</p>`;
-                    }
-                }
-            });
-        }
-
-        function renderLlamaIndexResult(data) {
-            if (!queryResult) return;
-
-            const success = data.success;
-            const answer = data.answer || 'No answer generated.';
-            const sqlQuery = data.sql_query;
-            const queryType = data.query_type || selectedLlamaType;
-            const executionTime = data.execution_time_ms || 0;
-            const fromCache = data.from_cache ? '(cached)' : '';
-            const error = data.error;
-
-            // Query type badge colors
-            const typeColors = {
-                'text_to_sql': 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300',
-                'agent': 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300',
-                'hybrid': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300',
-                'schema_search': 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300',
-                'auto': 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
-            };
-
-            const typeLabels = {
-                'text_to_sql': '📝 Text-to-SQL',
-                'agent': '🤖 Agent',
-                'hybrid': '🔗 Hybrid',
-                'schema_search': '🔍 Schema Search',
-                'auto': '🔮 Auto'
-            };
-
-            let html = `
-                <div class="bg-amber-50 dark:bg-amber-900/20 rounded-xl p-4 border border-amber-200 dark:border-amber-700">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="flex items-center gap-2">
-                            <span class="font-semibold text-amber-700 dark:text-amber-300">🦙 LlamaIndex Result</span>
-                            <span class="text-xs px-2 py-0.5 rounded-full ${typeColors[queryType] || typeColors['auto']}">${typeLabels[queryType] || queryType}</span>
-                        </div>
-                        <div class="flex items-center gap-3">
-                            <span class="text-xs text-amber-600 dark:text-amber-400 font-mono">
-                                ${executionTime}ms ${fromCache}
-                            </span>
-                            <button type="button" onclick="closeLlamaIndexResult()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-            `;
-
-            if (!success && error) {
-                html += `
-                    <div class="bg-rose-100 dark:bg-rose-900/30 rounded-lg p-3 mb-3">
-                        <p class="text-rose-700 dark:text-rose-300 text-sm"><strong>Error:</strong> ${error}</p>
-                    </div>
-                `;
-            }
-
-            // Answer section
-            html += `
-                <div class="bg-white dark:bg-slate-800 rounded-lg p-4 mb-3">
-                    <h4 class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">📋 Answer</h4>
-                    <p class="text-slate-600 dark:text-slate-300 whitespace-pre-wrap">${escapeHtml(answer)}</p>
-                </div>
-            `;
-
-            // SQL Query section (if available)
-            if (sqlQuery) {
-                html += `
-                    <div class="bg-slate-100 dark:bg-slate-800/50 rounded-lg p-4 mb-3">
-                        <h4 class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">💻 Generated SQL</h4>
-                        <pre class="text-xs text-slate-600 dark:text-slate-300 font-mono overflow-x-auto bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-700">${escapeHtml(sqlQuery)}</pre>
-                    </div>
-                `;
-            }
-
-            // SQL Result section (if available)
-            if (data.sql_result && Array.isArray(data.sql_result) && data.sql_result.length > 0) {
-                const rows = data.sql_result;
-                const columns = Object.keys(rows[0] || {});
-
-                html += `
-                    <div class="bg-white dark:bg-slate-800/50 rounded-lg p-4 mb-3">
-                        <h4 class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">📊 Query Results (${rows.length} rows)</h4>
-                        <div class="overflow-x-auto max-h-64 overflow-y-auto">
-                            <table class="w-full text-xs">
-                                <thead class="sticky top-0 bg-slate-100 dark:bg-slate-900">
-                                    <tr>
-                                        ${columns.map(col => `<th class="px-2 py-1 text-left font-semibold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">${escapeHtml(col)}</th>`).join('')}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${rows.slice(0, 50).map(row => `
-                                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">
-                                            ${columns.map(col => `<td class="px-2 py-1 text-slate-600 dark:text-slate-300 border-b border-slate-100 dark:border-slate-700/50">${escapeHtml(String(row[col] ?? ''))}</td>`).join('')}
-                                        </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
-                        </div>
-                        ${rows.length > 50 ? `<p class="text-xs text-slate-500 mt-2">Showing first 50 of ${rows.length} rows</p>` : ''}
-                    </div>
-                `;
-            }
-
-            // Schema search results (if available)
-            if (data.source_nodes && Array.isArray(data.source_nodes) && data.source_nodes.length > 0) {
-                html += `
-                    <div class="bg-cyan-50 dark:bg-cyan-900/20 rounded-lg p-4">
-                        <h4 class="text-sm font-semibold text-cyan-700 dark:text-cyan-300 mb-2">🔍 Schema Context</h4>
-                        <div class="space-y-2">
-                            ${data.source_nodes.map(node => `
-                                <div class="bg-white dark:bg-slate-800 rounded p-2 text-xs text-slate-600 dark:text-slate-300">
-                                    ${escapeHtml(typeof node === 'string' ? node : JSON.stringify(node))}
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
-                `;
-            }
-
-            html += '</div>';
-            queryResult.innerHTML = html;
-        }
-
-        function closeLlamaIndexResult() {
-            if (queryResult) {
-                queryResult.innerHTML = '';
-            }
         }
 
         function escapeHtml(text) {
@@ -3844,6 +3630,352 @@
             originalToggleDashboard();
             updateDashboardUI();
         };
+
+        // ========================================
+        // MULTI-AGENT AI SYSTEM
+        // ========================================
+        let agentSessionId = localStorage.getItem('agent_session_id') || generateSessionId();
+        let selectedAgentType = 'auto';
+
+        function generateSessionId() {
+            const id = 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('agent_session_id', id);
+            return id;
+        }
+
+        function initAgentSession() {
+            const sessionDisplay = document.getElementById('agent-session-id');
+            if (sessionDisplay) {
+                sessionDisplay.textContent = agentSessionId.substring(0, 15) + '...';
+            }
+
+            // Initialize agent type buttons
+            document.querySelectorAll('.agent-type-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault();
+
+                    // Remove selected from all
+                    document.querySelectorAll('.agent-type-btn').forEach(b => {
+                        b.classList.remove('selected', 'border-brand-500', 'bg-brand-50', 'dark:bg-brand-900/30', 'text-brand-700', 'dark:text-brand-300');
+                        b.classList.add('border-slate-200', 'dark:border-slate-600', 'bg-white', 'dark:bg-slate-800', 'text-slate-600', 'dark:text-slate-300');
+                    });
+
+                    // Add selected to clicked
+                    btn.classList.remove('border-slate-200', 'dark:border-slate-600', 'bg-white', 'dark:bg-slate-800', 'text-slate-600', 'dark:text-slate-300');
+                    btn.classList.add('selected', 'border-brand-500', 'bg-brand-50', 'dark:bg-brand-900/30', 'text-brand-700', 'dark:text-brand-300');
+
+                    selectedAgentType = btn.dataset.agentType;
+                });
+            });
+
+            // Check agent status
+            checkAgentStatus();
+        }
+
+        function newAgentSession() {
+            localStorage.removeItem('agent_session_id');
+            agentSessionId = generateSessionId();
+            const sessionDisplay = document.getElementById('agent-session-id');
+            if (sessionDisplay) {
+                sessionDisplay.textContent = agentSessionId.substring(0, 15) + '...';
+            }
+            // Clear results
+            const queryResult = document.getElementById('query-result');
+            if (queryResult) {
+                queryResult.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400">🆕 New session started. Ask a question!</p>';
+            }
+        }
+
+        async function checkAgentStatus() {
+            const statusEl = document.getElementById('agent-llm-status');
+            try {
+                const token = ensureCSRFToken();
+                const response = await fetch('/api/agents/status/', {
+                    headers: token ? { 'X-CSRFToken': token } : {},
+                    credentials: 'same-origin'
+                });
+                const data = await response.json();
+                if (statusEl && data.llm_providers) {
+                    statusEl.textContent = `✅ ${data.llm_providers.length} LLM providers active`;
+                }
+            } catch (err) {
+                if (statusEl) {
+                    statusEl.textContent = '⚠️ Agent status unavailable';
+                    statusEl.classList.remove('text-emerald-600', 'dark:text-emerald-400');
+                    statusEl.classList.add('text-amber-600', 'dark:text-amber-400');
+                }
+            }
+        }
+
+        async function runAgentQuery() {
+            if (!selectedDatastore) {
+                alert('Please select a datastore first.');
+                return;
+            }
+
+            const questionInput = document.getElementById('agent-question');
+            const question = questionInput?.value.trim();
+            if (!question) {
+                alert('Please enter a question.');
+                return;
+            }
+
+            const token = ensureCSRFToken();
+            const executionTimeSpan = document.getElementById('agent-execution-time');
+            const queryResult = document.getElementById('query-result');
+            const startTime = Date.now();
+            let timerInterval;
+
+            // Show loading
+            if (queryResult) {
+                queryResult.innerHTML = `
+                    <div class="flex items-center gap-3 p-4 bg-gradient-to-r from-brand-50 via-purple-50 to-brand-50 dark:from-brand-900/30 dark:via-purple-900/30 dark:to-brand-900/30 rounded-xl border border-brand-200 dark:border-brand-700">
+                        <svg class="h-6 w-6 animate-spin text-brand-500" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <div>
+                            <p class="font-medium text-brand-700 dark:text-brand-300">🧠 ${getAgentLabel(selectedAgentType)} is processing...</p>
+                            <p class="text-sm text-brand-600 dark:text-brand-400" id="agent-query-timer">Elapsed: 0s</p>
+                        </div>
+                    </div>
+                `;
+
+                timerInterval = setInterval(() => {
+                    const elapsed = Math.round((Date.now() - startTime) / 1000);
+                    const timerEl = document.getElementById('agent-query-timer');
+                    if (timerEl) timerEl.textContent = `Elapsed: ${elapsed}s`;
+                }, 1000);
+            }
+
+            try {
+                const response = await fetch(`/api/datastores/${selectedDatastore}/agent/query/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(token ? { 'X-CSRFToken': token } : {}),
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        question,
+                        session_id: agentSessionId,
+                        agent: selectedAgentType,
+                    }),
+                });
+
+                if (timerInterval) clearInterval(timerInterval);
+
+                const data = await response.json();
+                const totalTime = Math.round((Date.now() - startTime) / 1000);
+
+                if (executionTimeSpan) {
+                    executionTimeSpan.classList.remove('hidden');
+                    executionTimeSpan.textContent = `🧠 ${totalTime}s`;
+                }
+
+                renderAgentResult(data, totalTime);
+
+                // Clear input on success
+                if (data.success && questionInput) {
+                    questionInput.value = '';
+                }
+
+            } catch (error) {
+                if (timerInterval) clearInterval(timerInterval);
+                const totalTime = Math.round((Date.now() - startTime) / 1000);
+
+                if (executionTimeSpan) {
+                    executionTimeSpan.classList.remove('hidden');
+                    executionTimeSpan.textContent = `❌ ${totalTime}s (error)`;
+                }
+
+                if (queryResult) {
+                    queryResult.innerHTML = `<p class="text-rose-500 dark:text-rose-300">Error: ${error.message}</p>`;
+                }
+            }
+        }
+
+        function getAgentLabel(type) {
+            const labels = {
+                'auto': '🤖 Orchestrator',
+                'sql': '💾 SQL Agent',
+                'analyst': '📊 Analyst',
+                'reporter': '📈 Reporter',
+                'monitor': '🔔 Monitor'
+            };
+            return labels[type] || labels['auto'];
+        }
+
+        function renderAgentResult(data, totalTime) {
+            const queryResult = document.getElementById('query-result');
+            if (!queryResult) return;
+
+            const success = data.success ?? true;
+            const executionTime = data.execution_time ?? totalTime;
+            const agentName = data.agent || selectedAgentType;
+
+            let html = `
+                <div class="bg-white dark:bg-slate-800 rounded-xl p-5 border border-slate-200 dark:border-slate-700 shadow-lg">
+                    <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-200 dark:border-slate-700">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl">${success ? '✅' : '❌'}</span>
+                            <span class="font-bold text-slate-800 dark:text-slate-200">${escapeHtml(agentName)} Result</span>
+                        </div>
+                        <span class="text-xs text-slate-500 dark:text-slate-400 font-mono bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">
+                            ${typeof executionTime === 'number' ? executionTime.toFixed(2) + 's' : executionTime}
+                        </span>
+                    </div>
+            `;
+
+            // Error display
+            if (data.error) {
+                html += `
+                    <div class="bg-rose-50 dark:bg-rose-900/30 rounded-lg p-4 mb-4 border border-rose-200 dark:border-rose-700">
+                        <p class="text-rose-700 dark:text-rose-300 text-sm">
+                            <strong>Error:</strong> ${escapeHtml(data.error)}
+                        </p>
+                    </div>
+                `;
+            }
+
+            // Result content
+            if (data.result) {
+                html += renderAgentResultContent(data.result);
+            }
+
+            // Steps
+            if (data.steps && data.steps.length > 0) {
+                html += `
+                    <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-700">
+                        <h4 class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">🧠 Agent Reasoning</h4>
+                        <div class="space-y-1 text-xs text-slate-600 dark:text-slate-400">
+                            ${data.steps.map((step, i) => `
+                                <div class="flex items-start gap-2">
+                                    <span class="text-brand-500 font-bold">${i + 1}.</span>
+                                    <span>${escapeHtml(typeof step === 'string' ? step : (step.content || JSON.stringify(step)))}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            html += '</div>';
+            queryResult.innerHTML = html;
+        }
+
+        function renderAgentResultContent(result) {
+            let html = '';
+
+            // Handle SQL results with data tables
+            if (result.results && result.results.data && Array.isArray(result.results.data)) {
+                const data = result.results.data;
+                const rowCount = result.results.row_count || data.length;
+
+                html += `
+                    <div class="bg-slate-50 dark:bg-slate-900/50 rounded-lg p-4 mb-4">
+                        <h4 class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">
+                            📊 Query Results (${rowCount} rows)
+                        </h4>
+                `;
+
+                if (data.length > 0) {
+                    const columns = Object.keys(data[0]);
+                    html += `
+                        <div class="overflow-x-auto max-h-80 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                            <table class="w-full text-sm">
+                                <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800">
+                                    <tr>
+                                        ${columns.map(col => `
+                                            <th class="px-3 py-2 text-left font-semibold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                                                ${escapeHtml(col)}
+                                            </th>
+                                        `).join('')}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${data.slice(0, 100).map((row, idx) => `
+                                        <tr class="${idx % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50 dark:bg-slate-800/50'}">
+                                            ${columns.map(col => `
+                                                <td class="px-3 py-2 text-slate-600 dark:text-slate-300 border-b border-slate-100 dark:border-slate-700/50 whitespace-nowrap">
+                                                    ${escapeHtml(String(row[col] ?? ''))}
+                                                </td>
+                                            `).join('')}
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                    if (data.length > 100) {
+                        html += `<p class="text-xs text-slate-500 mt-2">Showing first 100 of ${data.length} rows</p>`;
+                    }
+                }
+                html += '</div>';
+
+                // Show SQL
+                if (result.plan && result.plan.sql) {
+                    const sql = Array.isArray(result.plan.sql) ? result.plan.sql[0] : result.plan.sql;
+                    html += `
+                        <div class="bg-slate-100 dark:bg-slate-900 rounded-lg p-4 mb-4">
+                            <h4 class="text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">💻 Generated SQL</h4>
+                            <pre class="text-xs text-slate-700 dark:text-slate-300 font-mono overflow-x-auto whitespace-pre-wrap">${escapeHtml(sql)}</pre>
+                        </div>
+                    `;
+                }
+            }
+
+            // Handle dashboard results
+            if (result.dashboard || result.widgets) {
+                const dashboard = result.dashboard || result;
+                html += `
+                    <div class="bg-purple-50 dark:bg-purple-900/30 rounded-lg p-4 mb-4 border border-purple-200 dark:border-purple-700">
+                        <h4 class="text-sm font-semibold text-purple-700 dark:text-purple-300 mb-2">
+                            📈 ${escapeHtml(dashboard.title || 'Generated Dashboard')}
+                        </h4>
+                        ${dashboard.description ? `<p class="text-sm text-purple-600 dark:text-purple-400 mb-3">${escapeHtml(dashboard.description)}</p>` : ''}
+                        <div class="grid grid-cols-2 gap-2">
+                            ${(dashboard.widgets || []).map(w => `
+                                <div class="bg-white dark:bg-slate-800 rounded p-3 text-sm border border-purple-100 dark:border-purple-800">
+                                    <strong>${escapeHtml(w.title || 'Widget')}</strong>
+                                    <span class="text-xs text-purple-500 ml-2">${w.type}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Handle analysis insights
+            if (result.insights || result.analysis_type) {
+                const insights = result.insights || {};
+                html += `
+                    <div class="bg-emerald-50 dark:bg-emerald-900/30 rounded-lg p-4 mb-4 border border-emerald-200 dark:border-emerald-700">
+                        <h4 class="text-sm font-semibold text-emerald-700 dark:text-emerald-300 mb-2">📊 Analysis Insights</h4>
+                        ${insights.summary ? `<p class="text-sm text-emerald-600 dark:text-emerald-400 mb-3">${escapeHtml(insights.summary)}</p>` : ''}
+                        <div class="space-y-2">
+                            ${(insights.insights || []).map(i => `
+                                <div class="bg-white dark:bg-slate-800 rounded p-3">
+                                    <strong class="text-sm text-emerald-700 dark:text-emerald-300">${escapeHtml(i.title || 'Insight')}</strong>
+                                    <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">${escapeHtml(i.description || '')}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Generic JSON fallback
+            if (!html && result) {
+                html = `
+                    <div class="bg-slate-50 dark:bg-slate-900/50 rounded-lg p-4">
+                        <pre class="text-xs text-slate-700 dark:text-slate-300 font-mono overflow-x-auto whitespace-pre-wrap max-h-80">${escapeHtml(JSON.stringify(result, null, 2))}</pre>
+                    </div>
+                `;
+            }
+
+            return html;
+        }
 
         loadDatastores();
 

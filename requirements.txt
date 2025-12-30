@@ -17,6 +17,8 @@ pyodbc>=4.0.39           # SQL Server (requires ODBC driver in Dockerfile)
 qdrant-client>=1.7.0
 sentence-transformers>=2.2.0
 google-generativeai>=0.3.0
+openai>=1.0.0              # For Groq and OpenRouter (OpenAI-compatible APIs)
+huggingface_hub>=0.20.0    # For HuggingFace Inference API
 
 # Data Processing
 pandas>=2.0.0
@@ -34,14 +36,5 @@ redis>=5.0.0
 celery>=5.3.0
 flower>=2.0.0  # Optional: Web-based monitoring for Celery
 
-# LlamaIndex - AI Data Framework
-llama-index>=0.10.0
-llama-index-core>=0.10.0
-llama-index-llms-gemini>=0.1.0
-llama-index-embeddings-huggingface>=0.1.0
-llama-index-vector-stores-qdrant>=0.1.0
-llama-index-llms-groq>=0.1.0
-
-# SQLAlchemy (required for LlamaIndex SQL features)
+# SQLAlchemy (for database operations)
 sqlalchemy>=2.0.0
-
