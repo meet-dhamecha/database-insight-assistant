@@ -136,6 +136,82 @@ urlpatterns = [
     ),
     
     # ==========================================================================
+    # POWER BI-LIKE DASHBOARD ENGINE ENDPOINTS
+    # ==========================================================================
+    # These provide Power BI-like functionality including:
+    # - AI-powered single-prompt dashboard generation
+    # - VertiPaq-like in-memory caching
+    # - DAX measure evaluation
+    # - Portable dashboard files (.dbia format)
+    # - Time intelligence calculations
+    
+    # Generate complete dashboard from natural language prompt
+    path(
+        "datastores/<uuid:id>/powerbi/generate/",
+        api_views.PowerBIDashboardGenerateView.as_view(),
+        name="powerbi-generate",
+    ),
+    
+    # Export dashboard as .dbia file (like .pbix)
+    path(
+        "dashboards/<uuid:id>/export/",
+        api_views.PowerBIDashboardExportView.as_view(),
+        name="powerbi-export",
+    ),
+    
+    # Import dashboard from .dbia file
+    path(
+        "datastores/<uuid:id>/powerbi/import/",
+        api_views.PowerBIDashboardImportView.as_view(),
+        name="powerbi-import",
+    ),
+    
+    # VertiPaq-like cache management
+    path(
+        "datastores/<uuid:id>/powerbi/cache/",
+        api_views.PowerBICacheStatusView.as_view(),
+        name="powerbi-cache-status",
+    ),
+    path(
+        "datastores/<uuid:id>/powerbi/cache/import/",
+        api_views.PowerBICacheImportView.as_view(),
+        name="powerbi-cache-import",
+    ),
+    path(
+        "datastores/<uuid:id>/powerbi/cache/invalidate/",
+        api_views.PowerBICacheInvalidateView.as_view(),
+        name="powerbi-cache-invalidate",
+    ),
+    
+    # DAX measure evaluation
+    path(
+        "datastores/<uuid:id>/powerbi/measure/",
+        api_views.PowerBIMeasureEvaluateView.as_view(),
+        name="powerbi-measure",
+    ),
+    
+    # Time intelligence calculations
+    path(
+        "datastores/<uuid:id>/powerbi/time-intelligence/",
+        api_views.PowerBITimeIntelligenceView.as_view(),
+        name="powerbi-time-intelligence",
+    ),
+    
+    # Get dashboard widget data with filters
+    path(
+        "dashboards/<uuid:id>/data/",
+        api_views.PowerBIDashboardDataView.as_view(),
+        name="powerbi-dashboard-data",
+    ),
+    
+    # Get visualization suggestions for a table
+    path(
+        "datastores/<uuid:id>/powerbi/suggest/<str:table_name>/",
+        api_views.PowerBISuggestVisualizationsView.as_view(),
+        name="powerbi-suggest-visualizations",
+    ),
+    
+    # ==========================================================================
     # CELERY TASK MANAGEMENT ENDPOINTS
     # ==========================================================================
     # Background task status and management

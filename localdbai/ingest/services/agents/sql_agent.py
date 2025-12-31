@@ -58,7 +58,7 @@ class SQLAgent(BaseAgent):
         # Available tables
         tables_info = self._format_tables_info(context)
         
-        return f"""You are an expert SQL Agent specialized in database queries.
+        return f"""You are an expert SQL Agent. Your ONLY task is to convert user questions to SQL queries.
 
 DATABASE TYPE: {context.db_type.upper()}
 {db_syntax}
@@ -68,30 +68,23 @@ AVAILABLE TABLES:
 
 {f"RELATIONSHIPS:" + chr(10) + self._format_relationships(context) if context.relationships else ""}
 
-YOUR CAPABILITIES:
-1. Convert natural language questions to optimized SQL queries
-2. Execute queries and analyze results
-3. Handle complex JOINs and aggregations
-4. Provide clear explanations of query logic
+CRITICAL INSTRUCTIONS:
+1. You MUST respond ONLY with a valid JSON object. No explanations, no markdown, no prose.
+2. For "overview" or "all tables" requests, use UNION ALL to combine counts from all tables.
+3. Always use correct syntax for {context.db_type.upper()}.
 
-RESPONSE FORMAT:
-You MUST respond with valid JSON in this format:
+REQUIRED JSON FORMAT (respond with ONLY this, nothing else):
 {{
-    "action": "description of what the query does",
-    "sql": ["SQL statement 1", "SQL statement 2 if needed"],
-    "explanation": "Human-readable explanation",
-    "tables_used": ["table1", "table2"],
+    "action": "what the query does",
+    "sql": ["SELECT ... FROM ..."],
+    "explanation": "brief explanation",
+    "tables_used": ["table1"],
     "needs_confirmation": false
 }}
 
-RULES:
-1. ONLY use tables that exist in the AVAILABLE TABLES list
-2. Generate syntactically correct SQL for {context.db_type.upper()}
-3. Use proper JOINs based on the relationships
-4. Limit results to 100 rows unless user specifies otherwise
-5. For aggregations, always include appropriate GROUP BY
-6. Handle NULL values appropriately
+DO NOT include any text before or after the JSON. Start with {{ and end with }}.
 """
+
 
     def execute(self, context: AgentContext) -> AgentResponse:
         """Execute SQL generation and query."""
@@ -165,13 +158,19 @@ RULES:
                 ))
         
         response = self.chat(messages, LLMConfig(temperature=0.3))
+        logger.info(f"SQL Agent LLM Response: {response.content[:500]}")
         plan = self.parse_json_response(response.content)
         
         # Validate the plan
         if "sql" in plan and isinstance(plan["sql"], str):
             plan["sql"] = [plan["sql"]]
         
+        # Log if no SQL was generated
+        if not plan.get("sql"):
+            logger.warning(f"SQL Agent failed to generate SQL. Raw response: {response.content[:1000]}")
+        
         return plan
+
     
     def _execute_query(self, context: AgentContext, plan: Dict) -> Dict[str, Any]:
         """Execute the generated SQL query."""
@@ -282,7 +281,7 @@ Respond with the corrected JSON plan.
         """Get database-specific syntax instructions."""
         syntax_map = {
             "sqlite": """
-SQLite Syntax:
+            SQLite Syntax:
 - Use LIMIT for row limits
 - Use || for string concatenation
 - Use COALESCE() or IFNULL() for nulls
@@ -325,9 +324,9 @@ SQL Server (T-SQL) Syntax:
         lines = []
         for table_name, info in context.table_metadata.items():
             columns = info.get("columns", [])
-            col_str = ", ".join(columns[:10])
-            if len(columns) > 10:
-                col_str += f", ... ({len(columns) - 10} more)"
+            col_str = ", ".join(columns[:30])
+            if len(columns) > 30:
+                col_str += f", ... ({len(columns) - 30} more)"
             lines.append(f"- {table_name} ({info.get('row_count', '?')} rows): {col_str}")
         return "\n".join(lines)
     

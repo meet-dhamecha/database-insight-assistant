@@ -189,30 +189,102 @@ class OperationLog(models.Model):
 
 
 class AnalyticsDashboard(models.Model):
-    """Stores user-created or AI-generated dashboards with multiple charts."""
+    """
+    Stores user-created or AI-generated dashboards with multiple charts.
+    
+    Enhanced for Power BI-like functionality:
+    - Complete widget configurations
+    - DAX-like measures
+    - Data model relationships
+    - Auto-refresh settings
+    - Sharing/export capabilities
+    """
     
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)
     datastore = models.ForeignKey(DataStore, on_delete=models.CASCADE, related_name='dashboards')
     
-    # Store the entire layout/chart config as JSON to allow flexibility
+    # Store the entire dashboard configuration as JSON (similar to .pbix structure)
     # Format: 
     # {
     #   "widgets": [
-    #     { "type": "bar", "title": "Sales by Region", "x": "region", "y": "amount", "agg": "sum", "w": 6, "h": 4, "sql": "SELECT..." },
+    #     { "id": "w1", "type": "bar", "title": "Sales by Region", 
+    #       "table": "orders", "x_column": "region", "y_column": "amount", 
+    #       "aggregation": "sum", "w": 6, "h": 4, "sql": "SELECT..." },
     #     ...
-    #   ]
+    #   ],
+    #   "measures": [
+    #     { "name": "Total Sales", "expression": "SUM(Sales[Amount])", "format_string": "$#,##0" },
+    #     ...
+    #   ],
+    #   "relationships": [
+    #     { "from_table": "orders", "from_column": "customer_id", 
+    #       "to_table": "customers", "to_column": "id", "type": "many-to-one" },
+    #     ...
+    #   ],
+    #   "filters": [
+    #     { "table": "orders", "column": "date", "type": "date_range" },
+    #     ...
+    #   ],
+    #   "theme": "default"
     # }
     layout_config = models.JSONField(default=dict)
     
+    # Power BI-like features
     is_favorite = models.BooleanField(default=False)
+    is_shared = models.BooleanField(default=False, help_text="Whether dashboard is publicly shareable")
+    share_link = models.CharField(max_length=100, blank=True, help_text="Unique share link identifier")
+    
+    # Auto-refresh settings (like Power BI scheduled refresh)
+    auto_refresh = models.BooleanField(default=False)
+    refresh_interval_minutes = models.IntegerField(default=30, help_text="Auto-refresh interval in minutes")
+    last_refresh = models.DateTimeField(null=True, blank=True)
+    
+    # Version tracking for export/import compatibility
+    version = models.CharField(max_length=20, default="1.0")
+    
+    # Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-created_at"]
+        ordering = ["-updated_at", "-created_at"]
+        verbose_name = "Analytics Dashboard"
+        verbose_name_plural = "Analytics Dashboards"
 
     def __str__(self):
         return f"{self.name} ({self.datastore.name})"
+    
+    @property
+    def widget_count(self) -> int:
+        """Get the number of widgets in this dashboard."""
+        return len(self.layout_config.get('widgets', []))
+    
+    @property
+    def measure_count(self) -> int:
+        """Get the number of DAX measures defined."""
+        return len(self.layout_config.get('measures', []))
+    
+    def get_widgets(self) -> list:
+        """Get all widget configurations."""
+        return self.layout_config.get('widgets', [])
+    
+    def get_measures(self) -> list:
+        """Get all measure definitions."""
+        return self.layout_config.get('measures', [])
+    
+    def get_relationships(self) -> list:
+        """Get data model relationships."""
+        return self.layout_config.get('relationships', [])
+    
+    def generate_share_link(self) -> str:
+        """Generate a unique share link for this dashboard."""
+        import hashlib
+        import time
+        link_data = f"{self.id}-{time.time()}"
+        self.share_link = hashlib.sha256(link_data.encode()).hexdigest()[:16]
+        self.is_shared = True
+        self.save(update_fields=['share_link', 'is_shared'])
+        return self.share_link
 

@@ -3865,80 +3865,146 @@
         }
 
         function renderAgentResultContent(result) {
+            if (!result) return '<div class="text-slate-500 italic">No result data available.</div>';
+
+            // 🚀 DEEP UNPACKING - The orchestrator nests results multiple levels deep
+            // Structure: API → { result: { result: { plan, results } } }
+            let activeResult = result;
+
+            // Keep digging until we find 'results' with 'data' or hit the bottom
+            for (let i = 0; i < 5; i++) {
+                if (activeResult.results && activeResult.results.data) {
+                    break; // Found the data!
+                }
+                if (activeResult.result && typeof activeResult.result === 'object' && !Array.isArray(activeResult.result)) {
+                    activeResult = activeResult.result;
+                } else {
+                    break;
+                }
+            }
+
+            // Debug log to console for troubleshooting
+            console.log('🔍 Agent Active Result:', activeResult);
+            console.log('📊 Results Field:', activeResult.results);
+
             let html = '';
+            let chartId = 'agent-chart-' + Date.now();
 
-            // Handle SQL results with data tables
-            if (result.results && result.results.data && Array.isArray(result.results.data)) {
-                const data = result.results.data;
-                const rowCount = result.results.row_count || data.length;
+            // Check for data in several possible locations
+            let data = null;
+            let rowCount = 0;
 
-                html += `
-                    <div class="bg-slate-50 dark:bg-slate-900/50 rounded-lg p-4 mb-4">
-                        <h4 class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">
-                            📊 Query Results (${rowCount} rows)
-                        </h4>
-                `;
+            if (activeResult.results && activeResult.results.data && Array.isArray(activeResult.results.data)) {
+                data = activeResult.results.data;
+                rowCount = activeResult.results.row_count || data.length;
+            } else if (activeResult.data && Array.isArray(activeResult.data)) {
+                data = activeResult.data;
+                rowCount = activeResult.row_count || data.length;
+            }
+            console.log('✅ Found Data:', data ? data.length + ' rows' : 'NO DATA FOUND');
 
-                if (data.length > 0) {
-                    const columns = Object.keys(data[0]);
+            // 1. DATA & VISUALIZATION (Main Content)
+            if (data && data.length > 0) {
+                const columns = Object.keys(data[0]);
+                const numericColumns = columns.filter(col =>
+                    data.some(row => typeof row[col] === 'number' || !isNaN(parseFloat(row[col])))
+                );
+                const labelColumns = columns.filter(col =>
+                    !numericColumns.includes(col) || (typeof data[0][col] === 'string')
+                );
+
+                // Power BI Style KPI Cards
+                if (numericColumns.length > 0 && data.length <= 15) {
                     html += `
-                        <div class="overflow-x-auto max-h-80 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700">
-                            <table class="w-full text-sm">
-                                <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800">
-                                    <tr>
-                                        ${columns.map(col => `
-                                            <th class="px-3 py-2 text-left font-semibold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                                                ${escapeHtml(col)}
-                                            </th>
-                                        `).join('')}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${data.slice(0, 100).map((row, idx) => `
-                                        <tr class="${idx % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50 dark:bg-slate-800/50'}">
-                                            ${columns.map(col => `
-                                                <td class="px-3 py-2 text-slate-600 dark:text-slate-300 border-b border-slate-100 dark:border-slate-700/50 whitespace-nowrap">
-                                                    ${escapeHtml(String(row[col] ?? ''))}
-                                                </td>
-                                            `).join('')}
+                            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                                ${numericColumns.slice(0, 4).map((col, idx) => {
+                        const values = data.map(r => parseFloat(r[col]) || 0);
+                        const total = values.reduce((a, b) => a + b, 0);
+                        const avg = total / values.length;
+                        const colors = ['from-indigo-600 to-blue-500', 'from-emerald-600 to-teal-500', 'from-purple-600 to-pink-500', 'from-orange-600 to-amber-500'];
+                        return `
+                                        <div class="bg-gradient-to-br ${colors[idx % 4]} rounded-2xl p-4 text-white shadow-xl">
+                                            <div class="text-xs font-semibold uppercase tracking-wider opacity-80 mb-1">${col}</div>
+                                            <div class="text-2xl font-bold">${formatNumber(total)}</div>
+                                            <div class="text-[10px] opacity-70 mt-2 flex items-center gap-1">
+                                                <span class="bg-white/20 px-1.5 py-0.5 rounded">AVG: ${formatNumber(avg)}</span>
+                                            </div>
+                                        </div>
+                                    `;
+                    }).join('')}
+                            </div>
+                        `;
+                }
+
+                // Smart Charts
+                if (numericColumns.length > 0 && labelColumns.length > 0) {
+                    html += `
+                            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 mb-6 border-2 border-slate-100 dark:border-slate-700/50 shadow-xl overflow-hidden relative">
+                                <div class="flex items-center justify-between mb-6">
+                                    <h4 class="text-base font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                                        <div class="w-2 h-6 bg-brand-500 rounded-full"></div>
+                                        Interactive Analysis
+                                    </h4>
+                                    <div class="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
+                                        <button onclick="switchChartType('${chartId}', 'bar')" class="px-3 py-1.5 text-xs font-bold rounded-lg transition hover:bg-white dark:hover:bg-slate-700">Bar</button>
+                                        <button onclick="switchChartType('${chartId}', 'line')" class="px-3 py-1.5 text-xs font-bold rounded-lg transition hover:bg-white dark:hover:bg-slate-700 text-slate-500">Line</button>
+                                        <button onclick="switchChartType('${chartId}', 'doughnut')" class="px-3 py-1.5 text-xs font-bold rounded-lg transition hover:bg-white dark:hover:bg-slate-700 text-slate-500">Pie</button>
+                                    </div>
+                                </div>
+                                <div class="h-72 w-full"><canvas id="${chartId}"></canvas></div>
+                            </div>
+                        `;
+                    setTimeout(() => createAgentChart(chartId, data, labelColumns[0], numericColumns.slice(0, 3), 'bar'), 50);
+                }
+
+                // Modern Table
+                html += `
+                        <div class="bg-white dark:bg-slate-800 rounded-3xl border-2 border-slate-100 dark:border-slate-700/50 shadow-xl overflow-hidden mb-6">
+                            <div class="bg-slate-50/50 dark:bg-slate-900/50 px-6 py-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-700">
+                                <span class="text-sm font-bold text-slate-800 dark:text-white">Detailed Data View</span>
+                                <button onclick="exportTableToCSV('${chartId}-table')" class="text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline">Export to CSV</button>
+                            </div>
+                            <div class="overflow-x-auto max-h-[400px]" id="${chartId}-table">
+                                <table class="w-full text-sm text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50/80 dark:bg-slate-900/80">
+                                            ${columns.map(col => `<th class="px-6 py-4 font-bold text-slate-600 dark:text-slate-400 border-b border-slate-100 dark:border-slate-700">${col}</th>`).join('')}
                                         </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-50 dark:divide-slate-700/50">
+                                        ${data.slice(0, 30).map(row => `
+                                            <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-900/30 transition">
+                                                ${columns.map(col => {
+                    const val = row[col];
+                    const isNum = typeof val === 'number' || !isNaN(parseFloat(val));
+                    return `<td class="px-6 py-3.5 text-slate-600 dark:text-slate-300 ${isNum ? 'font-mono text-right' : ''}">${isNum ? formatNumber(parseFloat(val)) : escapeHtml(String(val ?? ''))}</td>`;
+                }).join('')}
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     `;
-                    if (data.length > 100) {
-                        html += `<p class="text-xs text-slate-500 mt-2">Showing first 100 of ${data.length} rows</p>`;
-                    }
-                }
-                html += '</div>';
-
-                // Show SQL
-                if (result.plan && result.plan.sql) {
-                    const sql = Array.isArray(result.plan.sql) ? result.plan.sql[0] : result.plan.sql;
-                    html += `
-                        <div class="bg-slate-100 dark:bg-slate-900 rounded-lg p-4 mb-4">
-                            <h4 class="text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">💻 Generated SQL</h4>
-                            <pre class="text-xs text-slate-700 dark:text-slate-300 font-mono overflow-x-auto whitespace-pre-wrap">${escapeHtml(sql)}</pre>
-                        </div>
-                    `;
-                }
             }
 
-            // Handle dashboard results
-            if (result.dashboard || result.widgets) {
-                const dashboard = result.dashboard || result;
+            // 2. DASHBOARDS
+            if (activeResult.dashboard || activeResult.widgets) {
+                const dash = activeResult.dashboard || activeResult;
                 html += `
-                    <div class="bg-purple-50 dark:bg-purple-900/30 rounded-lg p-4 mb-4 border border-purple-200 dark:border-purple-700">
-                        <h4 class="text-sm font-semibold text-purple-700 dark:text-purple-300 mb-2">
-                            📈 ${escapeHtml(dashboard.title || 'Generated Dashboard')}
-                        </h4>
-                        ${dashboard.description ? `<p class="text-sm text-purple-600 dark:text-purple-400 mb-3">${escapeHtml(dashboard.description)}</p>` : ''}
-                        <div class="grid grid-cols-2 gap-2">
-                            ${(dashboard.widgets || []).map(w => `
-                                <div class="bg-white dark:bg-slate-800 rounded p-3 text-sm border border-purple-100 dark:border-purple-800">
-                                    <strong>${escapeHtml(w.title || 'Widget')}</strong>
-                                    <span class="text-xs text-purple-500 ml-2">${w.type}</span>
+                    <div class="mb-6">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="p-2 bg-purple-100 dark:bg-purple-900/40 rounded-xl text-purple-600 dark:text-purple-400">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 002 2h2a2 2 0 002-2z"/></svg>
+                            </div>
+                            <h3 class="text-xl font-black text-slate-800 dark:text-white">${escapeHtml(dash.title || 'Live Dashboard')}</h3>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            ${(dash.widgets || []).map(w => `
+                                <div class="bg-white dark:bg-slate-800 p-5 rounded-3xl shadow-xl border-2 border-slate-50 dark:border-slate-700/30">
+                                    <div class="text-xs font-bold text-slate-400 uppercase tracking-tighter mb-1">${w.type || 'Insight'}</div>
+                                    <div class="text-sm font-black text-slate-700 dark:text-slate-200 mb-3">${escapeHtml(w.title)}</div>
+                                    ${w.metric ? `<div class="text-3xl font-black text-brand-600 dark:text-brand-400">${w.metric}</div>` : '<div class="h-1 bg-slate-100 dark:bg-slate-700 rounded-full w-full"></div>'}
                                 </div>
                             `).join('')}
                         </div>
@@ -3946,18 +4012,21 @@
                 `;
             }
 
-            // Handle analysis insights
-            if (result.insights || result.analysis_type) {
-                const insights = result.insights || {};
+            // 3. INSIGHTS & ANALYSIS
+            if (activeResult.insights || activeResult.summary) {
+                const insights = activeResult.insights || { summary: activeResult.summary, insights: [] };
                 html += `
-                    <div class="bg-emerald-50 dark:bg-emerald-900/30 rounded-lg p-4 mb-4 border border-emerald-200 dark:border-emerald-700">
-                        <h4 class="text-sm font-semibold text-emerald-700 dark:text-emerald-300 mb-2">📊 Analysis Insights</h4>
-                        ${insights.summary ? `<p class="text-sm text-emerald-600 dark:text-emerald-400 mb-3">${escapeHtml(insights.summary)}</p>` : ''}
-                        <div class="space-y-2">
+                    <div class="bg-gradient-to-br from-brand-600/5 to-purple-600/5 dark:from-brand-500/10 dark:to-purple-500/10 rounded-3xl p-6 mb-6 border-2 border-brand-100 dark:border-brand-500/20 shadow-inner">
+                        <div class="text-sm font-black text-brand-600 dark:text-brand-400 mb-4 flex items-center gap-2">
+                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                             AI INSIGHTS
+                        </div>
+                        <p class="text-slate-700 dark:text-slate-200 text-lg leading-relaxed font-medium mb-6">${escapeHtml(insights.summary || '')}</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             ${(insights.insights || []).map(i => `
-                                <div class="bg-white dark:bg-slate-800 rounded p-3">
-                                    <strong class="text-sm text-emerald-700 dark:text-emerald-300">${escapeHtml(i.title || 'Insight')}</strong>
-                                    <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">${escapeHtml(i.description || '')}</p>
+                                <div class="bg-white/60 dark:bg-slate-800/60 backdrop-blur p-4 rounded-2xl border border-white dark:border-slate-700 shadow-sm">
+                                    <div class="font-bold text-slate-800 dark:text-white text-sm mb-1">${escapeHtml(i.title)}</div>
+                                    <div class="text-xs text-slate-600 dark:text-slate-400">${escapeHtml(i.description)}</div>
                                 </div>
                             `).join('')}
                         </div>
@@ -3965,16 +4034,122 @@
                 `;
             }
 
-            // Generic JSON fallback
-            if (!html && result) {
-                html = `
-                    <div class="bg-slate-50 dark:bg-slate-900/50 rounded-lg p-4">
-                        <pre class="text-xs text-slate-700 dark:text-slate-300 font-mono overflow-x-auto whitespace-pre-wrap max-h-80">${escapeHtml(JSON.stringify(result, null, 2))}</pre>
-                    </div>
+            // 4. PLAN & SQL (Secondary Info)
+            if (activeResult.plan && activeResult.plan.sql) {
+                const sql = Array.isArray(activeResult.plan.sql) ? activeResult.plan.sql[0] : activeResult.plan.sql;
+                html += `
+                    <details class="group bg-slate-50 dark:bg-slate-900 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 mb-4">
+                        <summary class="flex items-center justify-between p-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                            <span class="text-xs font-bold text-slate-500 uppercase flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+                                Technical View (SQL & Plan)
+                            </span>
+                            <svg class="w-4 h-4 transition group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </summary>
+                        <div class="p-4 pt-0 space-y-4">
+                            <div class="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                                <span class="text-[10px] font-black text-slate-400 uppercase">Agent Plan</span>
+                                <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">${escapeHtml(activeResult.plan.action || 'Execute SQL')}</p>
+                            </div>
+                            <div class="relative">
+                                <pre class="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono bg-slate-900 p-4 rounded-xl overflow-x-auto whitespace-pre-wrap leading-relaxed">${escapeHtml(sql)}</pre>
+                            </div>
+                        </div>
+                    </details>
                 `;
             }
 
-            return html;
+            // 5. GENERIC FALLBACK (If nothing matched)
+            if (!html && activeResult) {
+                const keys = Object.keys(activeResult).filter(k => !['query', 'agent', 'success', 'result'].includes(k));
+                if (keys.length > 0) {
+                    html = `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            ${keys.map(key => {
+                        const val = activeResult[key];
+                        return `
+                                    <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm">
+                                        <div class="text-[10px] font-black text-slate-400 uppercase mb-1">${key}</div>
+                                        <div class="text-sm font-medium text-slate-700 dark:text-slate-300">${typeof val === 'object' ? JSON.stringify(val) : escapeHtml(String(val))}</div>
+                                    </div>
+                                `;
+                    }).join('')}
+                        </div>
+                    `;
+                }
+            }
+
+            return html || '<div class="p-4 text-slate-400 italic">Processing complete but no displayable content found.</div>';
+        }
+
+        // --- UTILITY FUNCTIONS FOR AGENT UI ---
+
+        let agentCharts = {};
+        function createAgentChart(id, data, labelCol, valueCols, type) {
+            const ctx = document.getElementById(id);
+            if (!ctx) return;
+            if (agentCharts[id]) agentCharts[id].destroy();
+
+            const limitedData = data.slice(0, 15);
+            const labels = limitedData.map(r => String(r[labelCol]));
+            const palette = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+
+            agentCharts[id] = new Chart(ctx, {
+                type: type,
+                data: {
+                    labels: labels,
+                    datasets: valueCols.map((col, idx) => ({
+                        label: col,
+                        data: limitedData.map(r => parseFloat(r[col]) || 0),
+                        backgroundColor: type === 'doughnut' ? palette : palette[idx % palette.length] + '22',
+                        borderColor: palette[idx % palette.length],
+                        borderWidth: 3,
+                        borderRadius: 8,
+                        tension: 0.4
+                    }))
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true, font: { weight: 'bold' } } } },
+                    scales: type !== 'doughnut' ? {
+                        y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' } },
+                        x: { grid: { display: false } }
+                    } : {}
+                }
+            });
+        }
+
+        function switchChartType(id, type) {
+            const chart = agentCharts[id];
+            if (!chart) return;
+            const data = chart.data;
+            const options = chart.options;
+            chart.destroy();
+            agentCharts[id] = new Chart(document.getElementById(id), { type, data, options });
+        }
+
+        function formatNumber(n) {
+            if (typeof n !== 'number') n = parseFloat(n);
+            if (isNaN(n)) return n;
+            if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+            if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+            return n.toLocaleString();
+        }
+
+        function exportTableToCSV(id) {
+            const table = document.getElementById(id).querySelector('table');
+            let csv = [];
+            table.querySelectorAll('tr').forEach(tr => {
+                let row = Array.from(tr.querySelectorAll('th,td')).map(td => `"${td.innerText}"`).join(',');
+                csv.push(row);
+            });
+            const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('href', url);
+            a.setAttribute('download', 'agent_data.csv');
+            a.click();
         }
 
         loadDatastores();

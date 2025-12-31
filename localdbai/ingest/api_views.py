@@ -48,6 +48,25 @@ except ImportError as e:
     DB_CONNECTION_AVAILABLE = False
     logging.warning(f"Database connection service not available: {e}")
 
+# Import Power BI-like Dashboard Engine Views
+try:
+    from .services.dashboard_engine.api_views import (
+        PowerBIDashboardGenerateView,
+        PowerBIDashboardExportView,
+        PowerBIDashboardImportView,
+        PowerBICacheStatusView,
+        PowerBICacheImportView,
+        PowerBICacheInvalidateView,
+        PowerBIMeasureEvaluateView,
+        PowerBITimeIntelligenceView,
+        PowerBIDashboardDataView,
+        PowerBISuggestVisualizationsView,
+    )
+    POWERBI_AVAILABLE = True
+except ImportError as e:
+    POWERBI_AVAILABLE = False
+    logging.warning(f"Power BI dashboard engine not available: {e}")
+
 
 logger = logging.getLogger(__name__)
 
@@ -666,6 +685,94 @@ class DataStoreQueryView(APIView):
                 {"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
         return Response(result, status=status.HTTP_200_OK)
+
+
+class DataStoreExecuteQueryView(APIView):
+    """
+    Execute raw SQL against a datastore and return results.
+    
+    This is used by the dashboard widgets to fetch chart data.
+    Supports both local SQLite files and online databases.
+    """
+    
+    def post(self, request, *args, **kwargs):
+        import sqlite3
+        
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        sql = request.data.get('sql', '')
+        limit = request.data.get('limit', 100)
+        
+        if not sql:
+            return Response(
+                {"error": "SQL query is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Security: basic SQL injection prevention for read-only queries
+        sql_lower = sql.lower().strip()
+        if not sql_lower.startswith('select'):
+            return Response(
+                {"error": "Only SELECT queries are allowed"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Add LIMIT if not present
+        if 'limit' not in sql_lower:
+            sql = f"{sql.rstrip(';')} LIMIT {limit}"
+        
+        try:
+            rows = []
+            columns = []
+            
+            if datastore.is_online_database:
+                # Online database
+                if not DB_CONNECTION_AVAILABLE:
+                    return Response(
+                        {"error": "Online database support not available"},
+                        status=status.HTTP_503_SERVICE_UNAVAILABLE
+                    )
+                
+                config = parse_connection_string(datastore.connection_string)
+                result = execute_query(config, sql)
+                rows = result.get('rows', [])
+                columns = result.get('columns', [])
+                
+            else:
+                # Local SQLite file
+                if not datastore.db_file or not Path(datastore.db_file).exists():
+                    return Response(
+                        {"error": "Database file not found"},
+                        status=status.HTTP_404_NOT_FOUND
+                    )
+                
+                conn = sqlite3.connect(datastore.db_file)
+                conn.row_factory = sqlite3.Row
+                cursor = conn.cursor()
+                
+                try:
+                    cursor.execute(sql)
+                    result_rows = cursor.fetchall()
+                    
+                    if result_rows:
+                        columns = list(result_rows[0].keys())
+                        rows = [dict(row) for row in result_rows]
+                finally:
+                    cursor.close()
+                    conn.close()
+            
+            return Response({
+                "columns": columns,
+                "rows": rows,
+                "row_count": len(rows),
+                "sql": sql
+            }, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            logger.exception(f"SQL execution failed: {sql[:100]}")
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 class DataStoreTableListView(APIView):
@@ -1717,3 +1824,145 @@ class DataStoreAsyncSchemaScanView(APIView):
                 {"error": str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+# =============================================================================
+# DASHBOARD CRUD VIEWS
+# =============================================================================
+
+class DataStoreDashboardListView(APIView):
+    """
+    List and create dashboards for a datastore.
+    
+    GET: List all dashboards for a datastore
+    POST: Create a new dashboard
+    """
+    
+    def get(self, request, *args, **kwargs):
+        from .models import AnalyticsDashboard
+        
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        dashboards = AnalyticsDashboard.objects.filter(datastore=datastore).order_by('-created_at')
+        
+        results = []
+        for d in dashboards:
+            widget_count = 0
+            if d.layout_config and 'widgets' in d.layout_config:
+                widget_count = len(d.layout_config['widgets'])
+                
+            results.append({
+                'id': str(d.id),
+                'name': d.name,
+                'description': d.description,
+                'widget_count': widget_count,
+                'is_favorite': d.is_favorite,
+                'is_shared': d.is_shared,
+                'created_at': d.created_at.isoformat() if d.created_at else None,
+                'updated_at': d.updated_at.isoformat() if d.updated_at else None,
+            })
+        
+        return Response({
+            'count': len(results),
+            'results': results
+        }, status=status.HTTP_200_OK)
+    
+    def post(self, request, *args, **kwargs):
+        from .models import AnalyticsDashboard
+        
+        datastore = generics.get_object_or_404(DataStore, id=kwargs["id"])
+        
+        name = request.data.get('name', 'Untitled Dashboard')
+        description = request.data.get('description', '')
+        layout_config = request.data.get('layout_config', {})
+        
+        dashboard = AnalyticsDashboard.objects.create(
+            name=name,
+            description=description,
+            datastore=datastore,
+            layout_config=layout_config,
+            is_favorite=request.data.get('is_favorite', False),
+        )
+        
+        logger.info(f"Created dashboard: {dashboard.id} for datastore: {datastore.id}")
+        
+        return Response({
+            'id': str(dashboard.id),
+            'name': dashboard.name,
+            'description': dashboard.description,
+            'created_at': dashboard.created_at.isoformat(),
+            'message': 'Dashboard saved successfully'
+        }, status=status.HTTP_201_CREATED)
+
+
+class DashboardDetailView(APIView):
+    """
+    Retrieve, update, or delete a specific dashboard.
+    """
+    
+    def get(self, request, *args, **kwargs):
+        from .models import AnalyticsDashboard
+        
+        dashboard = generics.get_object_or_404(AnalyticsDashboard, id=kwargs["id"])
+        
+        return Response({
+            'id': str(dashboard.id),
+            'name': dashboard.name,
+            'description': dashboard.description,
+            'datastore_id': str(dashboard.datastore_id),
+            'layout_config': dashboard.layout_config,
+            'is_favorite': dashboard.is_favorite,
+            'is_shared': dashboard.is_shared,
+            'share_link': dashboard.share_link,
+            'auto_refresh': dashboard.auto_refresh,
+            'refresh_interval_minutes': dashboard.refresh_interval_minutes,
+            'version': dashboard.version,
+            'created_at': dashboard.created_at.isoformat() if dashboard.created_at else None,
+            'updated_at': dashboard.updated_at.isoformat() if dashboard.updated_at else None,
+        }, status=status.HTTP_200_OK)
+    
+    def patch(self, request, *args, **kwargs):
+        from .models import AnalyticsDashboard
+        
+        dashboard = generics.get_object_or_404(AnalyticsDashboard, id=kwargs["id"])
+        
+        # Update allowed fields
+        if 'name' in request.data:
+            dashboard.name = request.data['name']
+        if 'description' in request.data:
+            dashboard.description = request.data['description']
+        if 'layout_config' in request.data:
+            dashboard.layout_config = request.data['layout_config']
+        if 'is_favorite' in request.data:
+            dashboard.is_favorite = request.data['is_favorite']
+        if 'is_shared' in request.data:
+            dashboard.is_shared = request.data['is_shared']
+            if dashboard.is_shared and not dashboard.share_link:
+                dashboard.share_link = str(uuid.uuid4())[:12]
+        if 'auto_refresh' in request.data:
+            dashboard.auto_refresh = request.data['auto_refresh']
+        if 'refresh_interval_minutes' in request.data:
+            dashboard.refresh_interval_minutes = request.data['refresh_interval_minutes']
+        
+        dashboard.save()
+        
+        return Response({
+            'id': str(dashboard.id),
+            'message': 'Dashboard updated successfully'
+        }, status=status.HTTP_200_OK)
+    
+    def delete(self, request, *args, **kwargs):
+        from .models import AnalyticsDashboard
+        
+        dashboard = generics.get_object_or_404(AnalyticsDashboard, id=kwargs["id"])
+        dashboard_id = str(dashboard.id)
+        dashboard_name = dashboard.name
+        dashboard.delete()
+        
+        logger.info(f"Deleted dashboard: {dashboard_id}")
+        
+        return Response({
+            'id': dashboard_id,
+            'name': dashboard_name,
+            'message': 'Dashboard deleted successfully'
+        }, status=status.HTTP_200_OK)
+
