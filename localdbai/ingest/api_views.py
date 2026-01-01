@@ -67,6 +67,40 @@ except ImportError as e:
     POWERBI_AVAILABLE = False
     logging.warning(f"Power BI dashboard engine not available: {e}")
 
+# Import Advanced DAX Formula Builder Views
+try:
+    from .services.dashboard_engine.dax_api_views import (
+        AdvancedDAXFunctionsView,
+        AdvancedDAXTemplatesView,
+        AdvancedDAXValidateView,
+        AdvancedDAXGenerateView,
+        AdvancedDAXAutocompleteView,
+        AdvancedDAXExecuteView,
+        AdvancedDAXTimeIntelligenceWizardView,
+        AdvancedDAXDataStoreSchemaView,
+        AdvancedDAXLLMProvidersView,
+    )
+    DAX_BUILDER_AVAILABLE = True
+except ImportError as e:
+    DAX_BUILDER_AVAILABLE = False
+    logging.warning(f"Advanced DAX Formula Builder not available: {e}")
+
+# Import Data Modeling & Relationship Management Views
+try:
+    from .services.data_modeling.api_views import (
+        DataModelAnalyzeView,
+        DataModelRelationshipsView,
+        DataModelRelationshipDetailView,
+        DataModelToggleRelationshipView,
+        DataModelDiagramView,
+        DataModelUseRelationshipDAXView,
+        DataModelCrossFilterView,
+    )
+    DATA_MODELING_AVAILABLE = True
+except ImportError as e:
+    DATA_MODELING_AVAILABLE = False
+    logging.warning(f"Data Modeling not available: {e}")
+
 
 logger = logging.getLogger(__name__)
 
@@ -385,6 +419,12 @@ class DataStoreConnectView(APIView):
             for attempt in range(max_retries):
                 try:
                     with transaction.atomic():
+                        # Create collection name with database name for easy identification
+                        # Format: {db_name}_{db_type}_{short_uuid}
+                        # Example: mycompany_postgres_a1b2c3d4 or sales_mysql_e5f6g7h8
+                        short_id = uuid.uuid4().hex[:8]
+                        safe_db_name = name.replace(' ', '_').replace('(', '').replace(')', '').replace('-', '_')
+                        
                         # Create the datastore (minimal metadata)
                         datastore = DataStore.objects.create(
                             name=name,
@@ -398,7 +438,7 @@ class DataStoreConnectView(APIView):
                             is_connected=True,
                             last_synced_at=timezone.now(),
                             notes=data.get('notes', ''),
-                            embedding_collection=f"online_{uuid.uuid4().hex[:12]}",
+                            embedding_collection=f"{safe_db_name}_{db_type}_{short_id}",
                             metadata={
                                 'table_count': tables_count,
                                 'table_names': table_names[:100],  # Store first 100 names for quick access

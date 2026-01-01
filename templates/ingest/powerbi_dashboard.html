@@ -133,6 +133,12 @@
             box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.2);
         }
 
+        /* Fix for white background in dropdown options */
+        .dark select option {
+            background-color: #0f172a;
+            color: #f1f5f9;
+        }
+
         /* Gradient Text & Brand Elements */
         .gradient-text {
             background: var(--brand-gradient);
@@ -1503,21 +1509,33 @@
         // THEME TOGGLE
         // =====================================================================
 
-        function initTheme() {
-            // Check localStorage or system preference
-            const savedTheme = localStorage.getItem('theme');
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        function applyTheme(theme) {
+            const isDark = theme === 'dark';
+            document.documentElement.classList.toggle('dark', isDark);
 
-            if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
-                document.body.classList.add('dark');
-            } else {
-                document.body.classList.remove('dark');
+            // Sync body class just in case some legacy styles depend on it
+            document.body.classList.toggle('dark', isDark);
+
+            const themeToggle = document.getElementById('theme-toggle');
+            if (themeToggle) {
+                const icon = isDark ? '☀️' : '🌙';
+                const text = isDark ? 'Light' : 'Dark';
+                themeToggle.innerHTML = `<span class="text-xl">${icon}</span><span>${text}</span>`;
             }
         }
 
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            const finalTheme = savedTheme || (prefersDark ? 'dark' : 'light');
+            applyTheme(finalTheme);
+        }
+
         function toggleTheme() {
-            const isDark = document.body.classList.toggle('dark');
-            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            const isDark = document.documentElement.classList.toggle('dark');
+            const nextTheme = isDark ? 'dark' : 'light';
+            localStorage.setItem('theme', nextTheme);
+            applyTheme(nextTheme);
         }
 
         // Initialize theme on page load

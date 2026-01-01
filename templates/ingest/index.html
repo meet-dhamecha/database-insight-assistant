@@ -86,6 +86,12 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
         }
 
+        /* Fix for white background in dropdown options */
+        .dark select option {
+            background-color: #0f172a;
+            color: #f1f5f9;
+        }
+
         .hover-lift {
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
@@ -123,11 +129,18 @@
                     class="text-2xl font-bold tracking-tight md:text-3xl bg-gradient-to-r from-white to-blue-200 bg-clip-text text-transparent">
                     Database Explorer</h1>
             </div>
-            <button id="theme-toggle" type="button" aria-label="Toggle color theme"
-                class="group inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-semibold backdrop-blur-md transition-all hover:border-white/40 hover:bg-white/20 hover:shadow-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-slate-500 dark:hover:bg-slate-900/80">
-                <span class="text-lg">🌙</span>
-                <span>Dark Theme</span>
-            </button>
+            <div class="flex items-center gap-3">
+                <a href="{% url 'powerbi-dashboard' %}"
+                    class="group inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-semibold backdrop-blur-md transition-all hover:border-white/40 hover:bg-white/20 hover:shadow-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-slate-500 dark:hover:bg-slate-900/80">
+                    <span class="text-lg">📊</span>
+                    <span>Dashboard</span>
+                </a>
+                <button id="theme-toggle" type="button" aria-label="Toggle color theme"
+                    class="group inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-semibold backdrop-blur-md transition-all hover:border-white/40 hover:bg-white/20 hover:shadow-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-slate-500 dark:hover:bg-slate-900/80">
+                    <span class="text-lg">🌙</span>
+                    <span>Dark Theme</span>
+                </button>
+            </div>
         </div>
     </header>
 
@@ -764,7 +777,7 @@
     </div>
 
     <script>
-        const THEME_KEY = 'ldai-theme';
+        const THEME_KEY = 'theme';
         const themeToggle = document.getElementById('theme-toggle');
 
         function applyTheme(theme) {
@@ -783,7 +796,8 @@
 
         if (themeToggle) {
             themeToggle.addEventListener('click', () => {
-                const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+                const isDark = document.documentElement.classList.toggle('dark');
+                const nextTheme = isDark ? 'dark' : 'light';
                 localStorage.setItem(THEME_KEY, nextTheme);
                 applyTheme(nextTheme);
             });
@@ -1715,7 +1729,29 @@
                         if (progressContainer) progressContainer.classList.add('hidden');
                     }
                 } else {
-                    setUploadStatus(`❌ Upload failed: ${xhr.statusText}`, false);
+                    // Try to get detailed error message from response
+                    let errorMessage = xhr.statusText || 'Unknown error';
+                    try {
+                        const errorData = JSON.parse(xhr.responseText);
+                        if (errorData.error) {
+                            errorMessage = errorData.error;
+                        } else if (errorData.errors && errorData.errors.length > 0) {
+                            errorMessage = errorData.errors[0].error || errorMessage;
+                        } else if (errorData.detail) {
+                            errorMessage = errorData.detail;
+                        }
+                    } catch (e) {
+                        // Response is not JSON, use status text
+                    }
+
+                    console.error('Upload failed:', {
+                        status: xhr.status,
+                        statusText: xhr.statusText,
+                        response: xhr.responseText,
+                        errorMessage: errorMessage
+                    });
+
+                    setUploadStatus(`❌ Upload failed: ${errorMessage}`, false);
                     if (progressContainer) progressContainer.classList.add('hidden');
                 }
             });

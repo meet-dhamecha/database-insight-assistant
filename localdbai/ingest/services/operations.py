@@ -100,7 +100,13 @@ def ingest_sqlite(uploaded_file, async_index: bool = False) -> DataStore:
         datastore.file_size = size
         datastore.db_file.name = f"databases/{temp_db_path.name}"
         datastore.checksum = checksum
-        datastore.embedding_collection = f"datastore-{datastore.id}"
+        # Create collection name with filename for easy identification in Qdrant dashboard
+        # Format: {filename_with_extension}_{short_uuid}
+        # Example: analytics.db_a1b2c3d4 or sales.csv_e5f6g7h8
+        short_id = str(datastore.id).split('-')[0]  # First 8 chars of UUID
+        safe_filename = uploaded_file.name.replace(' ', '_').replace('(', '').replace(')', '')
+        datastore.embedding_collection = f"{safe_filename}_{short_id}"
+
         
         if async_index:
             # Mark as pending indexing - Celery will handle it

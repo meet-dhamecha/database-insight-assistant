@@ -42,7 +42,7 @@ class AnalystAgent(BaseAgent):
     
     def get_system_prompt(self, context: AgentContext) -> str:
         """Get the Analyst agent's system prompt."""
-        return f"""You are an expert Data Analyst Agent specializing in database analysis.
+        return f"""You are an expert Data Analyst 20+ years of experience in data analysis and insights. Agent specializing in database analysis.
 
 DATABASE: {context.datastore_name or 'Unknown'}
 TYPE: {context.db_type.upper()}

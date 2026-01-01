@@ -104,7 +104,19 @@ services:
       dockerfile: Dockerfile
     container_name: localdbai-celery-worker
     restart: unless-stopped
-    command: celery -A localdbai worker -l INFO --concurrency=2 -Q default,indexing,queries
+    # OPTIMIZED FOR MULTIPLE UPLOADS:
+    # - solo pool: avoids process forking issues with SQLite
+    # - concurrency=1: processes one indexing task at a time (prevents deadlocks)
+    # - prefetch-multiplier=1: takes one task at a time from queue
+    # - max-tasks-per-child=10: restart worker after 10 tasks to prevent memory leaks
+    command: >
+      celery -A localdbai worker
+      --pool=solo
+      --concurrency=1
+      --prefetch-multiplier=1
+      --max-tasks-per-child=10
+      --loglevel=INFO
+      -Q default,indexing,queries
     volumes:
       # Mount same volumes as web for access to files
       - .:/app
@@ -123,6 +135,9 @@ services:
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - QDRANT_URL=http://qdrant:6333
+      # Django database connection pooling for Celery
+      - CONN_MAX_AGE=0
+      - CONN_HEALTH_CHECKS=True
     env_file:
       - .env
     depends_on:

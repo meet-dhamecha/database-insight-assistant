@@ -243,6 +243,137 @@ urlpatterns = [
         api_views.DataStoreAsyncSchemaScanView.as_view(),
         name="datastore-scan-schema-async",
     ),
+    
+    # ==========================================================================
+    # ADVANCED DAX FORMULA BUILDER ENDPOINTS
+    # ==========================================================================
+    # Professional DAX formula building with:
+    # - AI-powered formula generation (multi-LLM)
+    # - Real-time validation with inline errors
+    # - Autocomplete suggestions
+    # - Pre-built measure templates
+    # - Time intelligence wizard
+    
+    # Get all DAX functions with descriptions
+    path(
+        "dax/functions/",
+        api_views.AdvancedDAXFunctionsView.as_view(),
+        name="dax-functions",
+    ),
+    
+    # Get pre-built measure templates
+    path(
+        "dax/templates/",
+        api_views.AdvancedDAXTemplatesView.as_view(),
+        name="dax-templates",
+    ),
+    
+    # Get time intelligence wizard config
+    path(
+        "dax/time-intelligence/",
+        api_views.AdvancedDAXTimeIntelligenceWizardView.as_view(),
+        name="dax-time-intelligence-wizard",
+    ),
+    
+    # Get available LLM providers for formula generation
+    path(
+        "dax/providers/",
+        api_views.AdvancedDAXLLMProvidersView.as_view(),
+        name="dax-llm-providers",
+    ),
+    
+    # Validate a DAX formula
+    path(
+        "datastores/<uuid:id>/dax/validate/",
+        api_views.AdvancedDAXValidateView.as_view(),
+        name="dax-validate",
+    ),
+    
+    # Generate formula with AI (multi-LLM)
+    path(
+        "datastores/<uuid:id>/dax/generate/",
+        api_views.AdvancedDAXGenerateView.as_view(),
+        name="dax-generate",
+    ),
+    
+    # Get autocomplete suggestions
+    path(
+        "datastores/<uuid:id>/dax/autocomplete/",
+        api_views.AdvancedDAXAutocompleteView.as_view(),
+        name="dax-autocomplete",
+    ),
+    
+    # Execute a DAX formula
+    path(
+        "datastores/<uuid:id>/dax/execute/",
+        api_views.AdvancedDAXExecuteView.as_view(),
+        name="dax-execute",
+    ),
+    
+    # Get datastore schema for formula builder
+    path(
+        "datastores/<uuid:id>/dax/schema/",
+        api_views.AdvancedDAXDataStoreSchemaView.as_view(),
+        name="dax-schema",
+    ),
+    
+    # ==========================================================================
+    # DATA MODELING & RELATIONSHIP MANAGEMENT ENDPOINTS
+    # ==========================================================================
+    # Power BI-style data model management with:
+    # - AI-powered relationship detection (multi-LLM)
+    # - One-to-many, many-to-many relationships
+    # - Cross-filtering direction control
+    # - Role-playing dimensions with USERELATIONSHIP
+    # - Interactive visual diagram (D3.js)
+    
+    # Analyze schema and detect relationships
+    path(
+        "datastores/<uuid:id>/data-model/analyze/",
+        api_views.DataModelAnalyzeView.as_view(),
+        name="data-model-analyze",
+    ),
+    
+    # List all relationships / Create new relationship
+    path(
+        "datastores/<uuid:id>/data-model/relationships/",
+        api_views.DataModelRelationshipsView.as_view(),
+        name="data-model-relationships",
+    ),
+    
+    # Get/Update/Delete specific relationship
+    path(
+        "datastores/<uuid:id>/data-model/relationships/<str:rel_id>/",
+        api_views.DataModelRelationshipDetailView.as_view(),
+        name="data-model-relationship-detail",
+    ),
+    
+    # Toggle relationship active/inactive (for role-playing dimensions)
+    path(
+        "datastores/<uuid:id>/data-model/relationships/<str:rel_id>/toggle/",
+        api_views.DataModelToggleRelationshipView.as_view(),
+        name="data-model-relationship-toggle",
+    ),
+    
+    # Set cross-filter direction
+    path(
+        "datastores/<uuid:id>/data-model/relationships/<str:rel_id>/cross-filter/",
+        api_views.DataModelCrossFilterView.as_view(),
+        name="data-model-cross-filter",
+    ),
+    
+    # Get D3.js diagram data
+    path(
+        "datastores/<uuid:id>/data-model/diagram/",
+        api_views.DataModelDiagramView.as_view(),
+        name="data-model-diagram",
+    ),
+    
+    # Generate USERELATIONSHIP DAX code
+    path(
+        "datastores/<uuid:id>/data-model/userelationship/",
+        api_views.DataModelUseRelationshipDAXView.as_view(),
+        name="data-model-userelationship",
+    ),
 ]
-
 
