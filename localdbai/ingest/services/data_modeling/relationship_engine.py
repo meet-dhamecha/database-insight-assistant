@@ -279,10 +279,23 @@ class RelationshipDetector:
         """Detect relationships by column name patterns."""
         relationships = []
         table_names = {t.name.lower(): t for t in tables}
+        # Also create variations (singular/plural)
+        table_variations = {}
+        for name, tbl in table_names.items():
+            table_variations[name] = tbl
+            # Add singular form if plural
+            if name.endswith('s') and len(name) > 2:
+                table_variations[name[:-1]] = tbl
+            # Add plural form if singular
+            table_variations[name + 's'] = tbl
         
         for table in tables:
             for col in table.columns:
                 col_lower = col.name.lower()
+                
+                # Skip if column is just 'id' (primary key, not FK)
+                if col_lower == 'id':
+                    continue
                 
                 # Check for standard FK patterns
                 for pattern, _ in FK_PATTERNS:
@@ -290,10 +303,13 @@ class RelationshipDetector:
                     if match:
                         referred_table = match.group(1)
                         
-                        # Look for the referenced table
-                        if referred_table in table_names:
-                            ref_table = table_names[referred_table]
-                            # Find the PK column in referenced table
+                        # Skip self-references
+                        if referred_table == table.name.lower():
+                            continue
+                        
+                        # Look for the referenced table (including variations)
+                        ref_table = table_variations.get(referred_table)
+                        if ref_table and ref_table.name != table.name:
                             pk_col = self._find_primary_key(ref_table)
                             if pk_col:
                                 rel = RelationshipDefinition(
@@ -307,6 +323,28 @@ class RelationshipDetector:
                                 )
                                 relationships.append(rel)
                                 break
+                
+                # Also check for direct column name matching table names
+                if col_lower.endswith('_id') and col_lower != 'id':
+                    base_name = col_lower.replace('_id', '')
+                    ref_table = table_variations.get(base_name)
+                    if ref_table and ref_table.name != table.name:
+                        # Check if we already found this relationship
+                        existing = [r for r in relationships 
+                                   if r.from_table == table.name and r.to_table == ref_table.name]
+                        if not existing:
+                            pk_col = self._find_primary_key(ref_table)
+                            if pk_col:
+                                rel = RelationshipDefinition(
+                                    from_table=table.name,
+                                    from_column=col.name,
+                                    to_table=ref_table.name,
+                                    to_column=pk_col.name,
+                                    relationship_type=RelationshipType.MANY_TO_ONE,
+                                    confidence=0.8,
+                                    created_by="pattern",
+                                )
+                                relationships.append(rel)
         
         return relationships
     
@@ -316,19 +354,48 @@ class RelationshipDetector:
         
         # Build a map of potential primary keys
         pk_map: Dict[str, Tuple[TableInfo, ColumnInfo]] = {}
+        table_name_map = {t.name.lower(): t for t in tables}
+        
         for table in tables:
             pk = self._find_primary_key(table)
             if pk:
-                pk_map[f"{table.name.lower()}.{pk.name.lower()}"] = (table, pk)
+                pk_map[table.name.lower()] = (table, pk)
         
         # Look for foreign keys pointing to these PKs
         for table in tables:
             for col in table.columns:
-                if col.is_foreign_key:
-                    # Try to find the referenced table
-                    col_base = col.name.lower().replace('_id', '').replace('id', '')
-                    for pk_key, (ref_table, ref_col) in pk_map.items():
-                        if col_base in pk_key:
+                col_lower = col.name.lower()
+                
+                # Skip obvious primary keys
+                if col_lower == 'id':
+                    continue
+                
+                # Check if this looks like a FK (ends with _id or is marked as FK)
+                is_potential_fk = col.is_foreign_key or col_lower.endswith('_id')
+                
+                if is_potential_fk:
+                    # Extract the base name
+                    col_base = col_lower.replace('_id', '').replace('id', '').strip('_')
+                    
+                    # Skip if it would be a self-reference
+                    if col_base == table.name.lower():
+                        continue
+                    
+                    # Try to find matching table
+                    for table_name, (ref_table, ref_col) in pk_map.items():
+                        # Skip self-references
+                        if ref_table.name == table.name:
+                            continue
+                        
+                        # Match if column base matches table name or singular/plural form
+                        matches = (
+                            col_base == table_name or
+                            col_base == table_name.rstrip('s') or
+                            col_base + 's' == table_name or
+                            table_name.startswith(col_base)
+                        )
+                        
+                        if matches:
                             rel = RelationshipDefinition(
                                 from_table=table.name,
                                 from_column=col.name,
