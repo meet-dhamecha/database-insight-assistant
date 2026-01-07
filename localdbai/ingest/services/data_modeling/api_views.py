@@ -35,7 +35,7 @@ class DataModelAnalyzeView(APIView):
         "use_ai": true  // Optional, default true
     }
     """
-    
+      
     def post(self, request, *args, **kwargs):
         datastore_id = kwargs.get("id")
         use_ai = request.data.get("use_ai", True)
@@ -59,12 +59,12 @@ class DataModelAnalyzeView(APIView):
                             "type": col.get("type", col.get("dtype", "unknown")),
                             "is_primary_key": col.get("is_primary_key", False),
                             "is_foreign_key": col.get("is_foreign_key", False),
-                            "is_unique": col.get("is_unique", False),
+                            "is_unique": col.get("is_unique", False),   
                         })
                     else:
                         columns.append({
                             "name": str(col),
-                            "type": "unknown",
+                            "type": "unknown",  
                         })
                 
                 tables.append({

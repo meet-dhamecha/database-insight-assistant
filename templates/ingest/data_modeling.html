@@ -3,407 +3,1011 @@
 
 <head>
     <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Data Modeling - Power BI Style</title>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+    <title>Data Modeling - Database Insight AI</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
         rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Scripts -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script>tailwind.config = { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['Segoe UI', 'Inter', 'system-ui'] }, colors: { pbi: { blue: '#1a73e8', dark: '#1b1b1b', gray: '#323130', light: '#faf9f8', border: '#edebe9' } } } } }</script>
+
+    <!-- Tailwind Config -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'glow': '0 0 40px rgba(99, 102, 241, 0.3)',
+                        'glow-lg': '0 0 60px rgba(99, 102, 241, 0.4)',
+                        'elevated': '0 24px 45px -12px rgba(79, 70, 229, 0.25)',
+                        'surface': '0 20px 35px -20px rgba(15, 23, 42, 0.45)',
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            300: '#a5b4fc',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            800: '#3730a3',
+                            900: '#312e81',
+                        },
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        },
+                    },
+                },
+            },
+        };
+    </script>
+
+    <!-- Styles -->
     <style>
-        body {
-            background: #f3f2f1;
-            font-family: 'Segoe UI', sans-serif
+        @keyframes gradient-shift {
+
+            0%,
+            100% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
         }
 
-        .dark body {
-            background: #1b1b1b
+        .animate-gradient {
+            background-size: 200% 200%;
+            animation: gradient-shift 8s ease infinite;
         }
 
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .dark .glass-effect {
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Fix for white background in dropdown options */
+        .dark select option {
+            background-color: #0f172a;
+            color: #f1f5f9;
+        }
+
+        .hover-lift {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .hover-lift:hover {
+            transform: translateY(-4px);
+        }
+
+        /* Model Canvas Styling */
         #model-canvas {
-            background: #fff;
-            border: 1px solid #edebe9;
-            border-radius: 4px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, .1)
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(248, 250, 252, 0.9) 100%);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+            border-radius: 16px;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
         }
 
         .dark #model-canvas {
-            background: #252525;
-            border-color: #3b3b3b
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.9) 100%);
+            border-color: rgba(51, 65, 85, 0.5);
         }
 
-        /* Power BI Style Table Cards */
+        /* ==========================================
+           POWER BI STYLE TABLE CARDS
+           ========================================== */
+
+        /* Table Group - Draggable container */
+        .table-group {
+            cursor: grab;
+        }
+
+        .table-group:active {
+            cursor: grabbing;
+        }
+
+        /* Table Card - Main container */
         .table-card {
-            fill: #fff;
-            stroke: #edebe9;
+            fill: #ffffff;
+            stroke: #e5e7eb;
             stroke-width: 1;
-            rx: 4;
-            filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .08))
+            rx: 6;
+            ry: 6;
+            filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.08)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.06));
+            transition: all 0.15s ease;
+        }
+
+        .table-card:hover {
+            stroke: #3b82f6;
+            stroke-width: 1.5;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.06));
         }
 
         .dark .table-card {
-            fill: #323130;
-            stroke: #484644
+            fill: #1e293b;
+            stroke: #475569;
         }
 
+        .dark .table-card:hover {
+            stroke: #60a5fa;
+        }
+
+        /* Table Header - Top stripe with gradient */
         .table-header {
-            fill: #f3f2f1;
-            rx: 4 4 0 0
+            rx: 6;
+            ry: 6;
         }
 
-        .dark .table-header {
-            fill: #252525
+        .table-header.fact {
+            fill: #3b82f6;
         }
 
-        .table-icon {
-            fill: #1a73e8
+        .table-header.dimension {
+            fill: #10b981;
         }
 
-        .table-icon.fact {
-            fill: #0078d4
+        .table-header.date {
+            fill: #8b5cf6;
         }
 
-        .table-icon.dimension {
-            fill: #107c10
+        .table-header.default {
+            fill: #6366f1;
         }
 
-        .table-icon.date {
-            fill: #8764b8
+        /* Table Header Background (white area below the stripe) */
+        .table-header-bg {
+            fill: #fafafa;
         }
 
+        .dark .table-header-bg {
+            fill: #0f172a;
+        }
+
+        /* Table Title Text */
         .table-title {
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 600;
-            fill: #323130
+            fill: #1f2937;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            letter-spacing: -0.01em;
         }
 
         .dark .table-title {
-            fill: #f3f2f1
+            fill: #f3f4f6;
         }
 
+        /* Table Row Count Badge */
+        .table-row-count {
+            font-size: 9px;
+            font-weight: 500;
+            fill: #9ca3af;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+        }
+
+        /* Column Rows */
         .column-row {
-            fill: transparent
+            fill: transparent;
+            transition: fill 0.1s ease;
         }
 
         .column-row:hover {
-            fill: rgba(0, 120, 212, 0.08)
+            fill: rgba(59, 130, 246, 0.06);
         }
 
-        .column-icon {
-            font-size: 10px;
-            fill: #605e5c
+        .column-row.alt {
+            fill: #fafafa;
         }
 
+        .dark .column-row.alt {
+            fill: rgba(255, 255, 255, 0.02);
+        }
+
+        /* Column Name Text */
         .column-name {
             font-size: 11px;
-            fill: #605e5c
+            fill: #4b5563;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
         }
 
         .dark .column-name {
-            fill: #a19f9d
+            fill: #9ca3af;
         }
 
-        .column-pk {
+        .column-name.pk {
             font-weight: 600;
-            fill: #0078d4
+            fill: #f59e0b;
         }
 
-        .column-fk {
-            fill: #107c10
+        .column-name.fk {
+            fill: #10b981;
         }
 
-        /* Relationship Lines */
+        /* Column Type Badge */
+        .column-type {
+            font-size: 9px;
+            fill: #9ca3af;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+        }
+
+        /* Column Icon */
+        .column-icon {
+            font-size: 10px;
+        }
+
+        /* ==========================================
+           RELATIONSHIP LINES - Enhanced
+           ========================================== */
+        .link-group {
+            cursor: pointer;
+        }
+
         .relationship-line {
-            stroke: #8a8886;
+            stroke: #94a3b8;
             stroke-width: 1.5;
-            fill: none
+            fill: none;
+            transition: stroke 0.15s ease, stroke-width 0.15s ease, filter 0.15s ease;
         }
 
         .relationship-line.active {
-            stroke: #0078d4;
-            stroke-width: 2
+            stroke: #3b82f6;
+            stroke-width: 2;
         }
 
         .relationship-line.inactive {
-            stroke: #8a8886;
-            stroke-dasharray: 4, 3;
-            stroke-width: 1.5
+            stroke: #9ca3af;
+            stroke-dasharray: 6, 4;
+            stroke-width: 1.5;
+            opacity: 0.7;
         }
 
         .relationship-line.bidirectional {
-            stroke: #107c10
+            stroke: #10b981;
         }
 
+        .relationship-line:hover,
+        .relationship-line.selected {
+            stroke-width: 3;
+            filter: drop-shadow(0 0 6px rgba(59, 130, 246, 0.5));
+        }
+
+        .relationship-line.selected {
+            stroke: #6366f1;
+            stroke-width: 3;
+        }
+
+        /* Cardinality Markers - Badge Style */
         .cardinality-marker {
-            fill: #323130;
             font-size: 11px;
-            font-weight: 600
+            font-weight: 700;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            pointer-events: none;
         }
 
-        .dark .cardinality-marker {
-            fill: #f3f2f1
+        .cardinality-badge {
+            fill: white;
+            stroke: #e5e7eb;
+            stroke-width: 1;
+            rx: 4;
+            ry: 4;
         }
 
-        /* Collapse/Expand */
-        .collapse-btn {
-            cursor: pointer;
-            fill: #605e5c
+        .dark .cardinality-badge {
+            fill: #1e293b;
+            stroke: #475569;
         }
 
-        .collapse-btn:hover {
-            fill: #0078d4
+        .cardinality-text {
+            fill: #374151;
+            font-size: 10px;
+            font-weight: 700;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            text-anchor: middle;
+            dominant-baseline: middle;
         }
 
-        /* Toolbar */
-        .toolbar {
-            background: #fff;
-            border-bottom: 1px solid #edebe9;
-            padding: 8px 16px
+        .dark .cardinality-text {
+            fill: #d1d5db;
         }
 
-        .dark .toolbar {
-            background: #252525;
-            border-color: #3b3b3b
+        /* Cross-filter direction indicator */
+        .cross-filter-indicator {
+            fill: none;
+            stroke: #10b981;
+            stroke-width: 2;
         }
 
-        .toolbar-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 6px 12px;
-            border-radius: 4px;
-            font-size: 13px;
-            font-weight: 500;
-            border: 1px solid transparent;
-            cursor: pointer;
-            transition: all .15s
+        /* Relationship label (optional column names) */
+        .relationship-label {
+            font-size: 9px;
+            fill: #6b7280;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            pointer-events: none;
         }
 
-        .toolbar-btn:hover {
-            background: #f3f2f1
-        }
-
-        .dark .toolbar-btn:hover {
-            background: #3b3b3b
-        }
-
-        .toolbar-btn.primary {
-            background: #0078d4;
-            color: #fff;
-            border-color: #0078d4
-        }
-
-        .toolbar-btn.primary:hover {
-            background: #106ebe
+        .dark .relationship-label {
+            fill: #9ca3af;
         }
 
         /* Properties Panel */
         .properties-panel {
-            background: #fff;
-            border-left: 1px solid #edebe9;
-            width: 320px;
-            overflow-y: auto
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-left: 1px solid rgba(226, 232, 240, 0.8);
+            width: 360px;
+            overflow-y: auto;
         }
 
         .dark .properties-panel {
-            background: #252525;
-            border-color: #3b3b3b
+            background: rgba(15, 23, 42, 0.95);
+            border-color: rgba(51, 65, 85, 0.5);
         }
 
         .panel-section {
-            padding: 16px;
-            border-bottom: 1px solid #edebe9
+            padding: 20px;
+            border-bottom: 1px solid rgba(226, 232, 240, 0.8);
         }
 
         .dark .panel-section {
-            border-color: #3b3b3b
+            border-color: rgba(51, 65, 85, 0.5);
         }
 
         .panel-title {
-            font-size: 14px;
-            font-weight: 600;
-            color: #323130;
-            margin-bottom: 12px
+            font-size: 13px;
+            font-weight: 800;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 16px;
         }
 
         .dark .panel-title {
-            color: #f3f2f1
+            color: #94a3b8;
         }
 
         /* Relationship Card */
         .rel-card {
-            padding: 10px 12px;
-            margin-bottom: 8px;
-            border: 1px solid #edebe9;
-            border-radius: 4px;
+            padding: 14px 16px;
+            margin-bottom: 10px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
             cursor: pointer;
-            transition: all .15s
+            transition: all 0.2s ease;
+            background: white;
         }
 
         .rel-card:hover {
-            border-color: #0078d4;
-            background: rgba(0, 120, 212, .04)
+            border-color: #6366f1;
+            background: rgba(99, 102, 241, 0.04);
+            transform: translateX(4px);
         }
 
         .rel-card.selected {
-            border-color: #0078d4;
-            background: rgba(0, 120, 212, .08)
+            border-color: #6366f1;
+            background: rgba(99, 102, 241, 0.08);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
         }
 
         .rel-card.inactive {
-            opacity: .6;
-            border-style: dashed
+            opacity: 0.7;
+            border-style: dashed;
         }
 
         .dark .rel-card {
-            border-color: #484644
+            background: #1e293b;
+            border-color: #334155;
+        }
+
+        .dark .rel-card:hover {
+            background: rgba(99, 102, 241, 0.1);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #4f46e5, #4338ca);
+        }
+
+        .dark ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
         }
     </style>
 </head>
 
-<body class="min-h-screen">
+<body
+    class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 text-slate-900 antialiased transition-all duration-500 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 dark:text-slate-100">
+    <!-- Animated Background Orbs -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-80 h-80 bg-brand-400/20 rounded-full blur-3xl animate-pulse-slow">
+        </div>
+        <div class="absolute top-1/2 -left-40 w-96 h-96 bg-purple-400/20 rounded-full blur-3xl animate-float"></div>
+        <div class="absolute -bottom-40 right-1/3 w-80 h-80 bg-cyan-400/20 rounded-full blur-3xl animate-pulse-slow">
+        </div>
+    </div>
+
     <!-- Header -->
     <header
-        class="bg-white dark:bg-[#252525] border-b border-[#edebe9] dark:border-[#3b3b3b] px-4 py-2 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-            <div class="w-8 h-8 bg-gradient-to-br from-blue-600 to-blue-500 rounded flex items-center justify-center">
-                <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M4 7v10c0 2 1 3 3 3h10c2 0 3-1 3-3V7c0-2-1-3-3-3H7C5 4 4 5 4 7z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6M12 9v6" />
-                </svg>
+        class="relative border-b border-white/20 bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-900 text-white shadow-2xl backdrop-blur-xl dark:border-slate-800 dark:from-slate-950 dark:via-indigo-950 dark:to-slate-950 animate-gradient">
+        <div
+            class="mx-auto flex w-full max-w-[1800px] flex-col gap-4 px-6 py-4 md:flex-row md:items-center md:justify-between md:px-10">
+            <div class="flex items-center gap-3">
+                <div
+                    class="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 shadow-glow">
+                    <svg class="h-7 w-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+                    </svg>
+                </div>
+                <div>
+                    <h1
+                        class="text-2xl font-bold tracking-tight md:text-3xl bg-gradient-to-r from-white to-blue-200 bg-clip-text text-transparent">
+                        Data Modeling
+                    </h1>
+                    <p class="text-sm text-brand-200">Visualize & Manage Table Relationships</p>
+                </div>
             </div>
-            <div>
-                <h1 class="text-base font-semibold text-gray-800 dark:text-gray-100">Data Model</h1>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Power BI-style relationships</p>
+            <div class="flex items-center gap-3">
+                <select id="datastore-select"
+                    class="text-sm border border-white/20 rounded-lg px-4 py-2.5 bg-white/10 text-white backdrop-blur-md cursor-pointer hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-brand-400 transition-all">
+                    <option value="" class="bg-slate-900 text-white">Select DataStore...</option>
+                </select>
+                <button id="theme-toggle" type="button" aria-label="Toggle color theme"
+                    class="group inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold backdrop-blur-md transition-all hover:border-white/40 hover:bg-white/20 hover:shadow-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-slate-500 dark:hover:bg-slate-900/80">
+                    <span class="text-lg" id="themeIcon">🌙</span>
+                    <span id="themeText">Dark</span>
+                </button>
+                <a href="/"
+                    class="inline-flex items-center gap-2 text-sm font-semibold text-brand-200 transition-all hover:text-white hover:gap-3">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                    Home
+                </a>
             </div>
-        </div>
-        <div class="flex items-center gap-2">
-            <select id="datastore-select"
-                class="text-sm border border-gray-300 dark:border-gray-600 rounded px-3 py-1.5 bg-white dark:bg-[#323130] dark:text-gray-100">
-                <option value="">Select DataStore...</option>
-            </select>
-            <button id="theme-toggle" class="p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700"><span
-                    id="themeIcon">🌙</span></button>
-            <a href="/" class="text-sm text-blue-600 hover:underline">← Home</a>
         </div>
     </header>
 
     <!-- Toolbar -->
-    <div class="toolbar flex items-center justify-between">
-        <div class="flex items-center gap-2">
-            <button onclick="autoDetect()" class="toolbar-btn primary">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                </svg>
-                Auto-Detect Relationships
-            </button>
-            <button onclick="openNewRelModal()" class="toolbar-btn">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-                New Relationship
-            </button>
-            <button onclick="manageRels()" class="toolbar-btn">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                Manage
-            </button>
-        </div>
-        <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-blue-600"></span> Fact</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-green-600"></span> Dimension</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-purple-600"></span> Date</span>
-            <span class="ml-2">|</span>
-            <span class="flex items-center gap-1"><span class="w-6 border-t-2 border-blue-600"></span> Active</span>
-            <span class="flex items-center gap-1"><span class="w-6 border-t-2 border-gray-400 border-dashed"></span>
-                Inactive</span>
+    <div class="relative mx-auto w-full max-w-[1800px] px-6 md:px-10 py-4 z-40">
+        <div
+            class="flex items-center justify-between rounded-2xl glass-effect p-4 shadow-lg hover:shadow-glow transition-all dark:border-slate-700/50 overflow-visible">
+            <!-- Left: Action Buttons -->
+            <div class="flex items-center gap-3">
+                <button onclick="autoDetect()"
+                    class="group inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 to-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg transition-all hover:from-brand-500 hover:to-brand-400 hover:shadow-glow hover:scale-[1.02] active:scale-95">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                    </svg>
+                    Auto-Detect
+                </button>
+                <button onclick="openNewRelModal()"
+                    class="inline-flex items-center gap-2 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50 dark:hover:bg-brand-900/30 hover:shadow-md">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                    New Relationship
+                </button>
+                <button onclick="manageRels()"
+                    class="inline-flex items-center gap-2 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50 dark:hover:bg-brand-900/30 hover:shadow-md">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    Manage
+                </button>
+
+                <!-- Separator -->
+                <div class="h-8 w-px bg-slate-200 dark:bg-slate-600 mx-2"></div>
+
+                <!-- Layout Dropdown -->
+                <div class="relative" id="layout-dropdown-container">
+                    <button onclick="toggleLayoutDropdown()"
+                        class="inline-flex items-center gap-2 rounded-xl border-2 border-emerald-200 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/30 px-4 py-2.5 text-sm font-semibold text-emerald-700 dark:text-emerald-300 shadow-sm transition-all hover:border-emerald-500 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 hover:shadow-md">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+                        </svg>
+                        Layout
+                        <svg class="w-3 h-3 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+                    <!-- Dropdown Menu -->
+                    <div id="layout-dropdown-menu"
+                        class="absolute top-full left-0 mt-2 w-56 rounded-xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 z-50 hidden overflow-hidden">
+                        <div class="p-2">
+                            <button onclick="autoLayoutGrid(); closeLayoutDropdown()"
+                                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-brand-50 dark:hover:bg-brand-900/30 transition-all">
+                                <span
+                                    class="flex items-center justify-center w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                                    </svg>
+                                </span>
+                                <div class="text-left">
+                                    <p class="font-semibold">Grid Layout</p>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">4-column grid arrangement</p>
+                                </div>
+                            </button>
+                            <button onclick="autoLayoutStarSchema(); closeLayoutDropdown()"
+                                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-brand-50 dark:hover:bg-brand-900/30 transition-all">
+                                <span
+                                    class="flex items-center justify-center w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                                    </svg>
+                                </span>
+                                <div class="text-left">
+                                    <p class="font-semibold">Star Schema</p>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">Fact in center, dimensions
+                                        around</p>
+                                </div>
+                            </button>
+                            <button onclick="autoLayoutSnowflake(); closeLayoutDropdown()"
+                                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-brand-50 dark:hover:bg-brand-900/30 transition-all">
+                                <span
+                                    class="flex items-center justify-center w-8 h-8 rounded-lg bg-cyan-100 dark:bg-cyan-900/40 text-cyan-600 dark:text-cyan-400">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                                    </svg>
+                                </span>
+                                <div class="text-left">
+                                    <p class="font-semibold">Snowflake</p>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">Hierarchical dimension layout
+                                    </p>
+                                </div>
+                            </button>
+                            <button onclick="autoLayoutHorizontal(); closeLayoutDropdown()"
+                                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-brand-50 dark:hover:bg-brand-900/30 transition-all">
+                                <span
+                                    class="flex items-center justify-center w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+                                    </svg>
+                                </span>
+                                <div class="text-left">
+                                    <p class="font-semibold">Horizontal Flow</p>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">Left-to-right data flow</p>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Collapse/Expand All -->
+                <button onclick="toggleAllTables()"
+                    class="inline-flex items-center gap-2 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50 dark:hover:bg-brand-900/30 hover:shadow-md"
+                    title="Collapse/Expand All Tables">
+                    <svg id="collapse-icon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Center: Zoom Controls -->
+            <div class="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 rounded-xl p-1.5">
+                <button onclick="zoomOut()" title="Zoom Out"
+                    class="flex items-center justify-center w-9 h-9 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-brand-600 dark:hover:text-brand-400 transition-all shadow-sm">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
+                    </svg>
+                </button>
+                <span id="zoom-level"
+                    class="text-xs font-bold text-slate-600 dark:text-slate-300 w-12 text-center">100%</span>
+                <button onclick="zoomIn()" title="Zoom In"
+                    class="flex items-center justify-center w-9 h-9 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-brand-600 dark:hover:text-brand-400 transition-all shadow-sm">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                </button>
+                <div class="h-5 w-px bg-slate-300 dark:bg-slate-600 mx-1"></div>
+                <button onclick="zoomFit()" title="Fit to Screen"
+                    class="flex items-center justify-center w-9 h-9 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-brand-600 dark:hover:text-brand-400 transition-all shadow-sm">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                    </svg>
+                </button>
+                <button onclick="zoomReset()" title="Reset Zoom"
+                    class="flex items-center justify-center w-9 h-9 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-brand-600 dark:hover:text-brand-400 transition-all shadow-sm">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Right: Legend -->
+            <div class="flex items-center gap-4 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <div class="flex items-center gap-4">
+                    <span class="flex items-center gap-1.5"><span
+                            class="w-3 h-3 rounded-md bg-blue-500 shadow-sm"></span> Fact</span>
+                    <span class="flex items-center gap-1.5"><span
+                            class="w-3 h-3 rounded-md bg-emerald-500 shadow-sm"></span> Dimension</span>
+                    <span class="flex items-center gap-1.5"><span
+                            class="w-3 h-3 rounded-md bg-purple-500 shadow-sm"></span> Date</span>
+                </div>
+                <span class="text-slate-300 dark:text-slate-600">|</span>
+                <div class="flex items-center gap-4">
+                    <span class="flex items-center gap-1.5"><span
+                            class="w-8 border-t-2 border-brand-500 rounded"></span> Active</span>
+                    <span class="flex items-center gap-1.5"><span
+                            class="w-8 border-t-2 border-slate-400 border-dashed rounded"></span> Inactive</span>
+                </div>
+            </div>
         </div>
     </div>
 
     <!-- Main Content -->
-    <div class="flex h-[calc(100vh-120px)]">
-        <!-- Canvas -->
-        <div class="flex-1 p-4 overflow-hidden">
-            <svg id="model-canvas" width="100%" height="100%"></svg>
-        </div>
+    <div class="relative mx-auto w-full max-w-[1800px] px-6 md:px-10 pb-8">
+        <div class="flex h-[calc(100vh-200px)] gap-6">
+            <!-- Canvas -->
+            <div
+                class="flex-1 rounded-3xl glass-effect p-4 shadow-2xl hover:shadow-glow transition-all dark:border-slate-700/50 overflow-hidden relative">
+                <svg id="model-canvas" width="100%" height="100%"></svg>
 
-        <!-- Properties Panel -->
-        <div class="properties-panel hidden" id="props-panel">
-            <div class="panel-section">
-                <div class="flex items-center justify-between">
-                    <h3 class="panel-title">Relationships</h3>
-                    <span id="rel-count"
-                        class="text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full">0</span>
+                <!-- Minimap -->
+                <div id="minimap-container"
+                    class="absolute bottom-4 right-4 w-44 h-32 rounded-xl bg-white/90 dark:bg-slate-800/90 shadow-xl border border-slate-200 dark:border-slate-700 backdrop-blur-sm overflow-hidden z-10">
+                    <div
+                        class="absolute top-1.5 left-2 text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                        Minimap</div>
+                    <svg id="minimap" class="w-full h-full"></svg>
+                    <div id="minimap-viewport"
+                        class="absolute border-2 border-brand-500 bg-brand-500/10 rounded pointer-events-auto cursor-move"
+                        style="top:20px;left:10px;width:40px;height:30px;"></div>
                 </div>
-                <div id="rel-list" class="max-h-[300px] overflow-y-auto"></div>
             </div>
-            <div class="panel-section" id="rel-details-section" style="display:none">
-                <h3 class="panel-title">Relationship Properties</h3>
-                <div id="rel-details"></div>
-            </div>
-            <div class="panel-section">
-                <h3 class="panel-title">Role-Playing Dimensions</h3>
-                <p class="text-xs text-gray-500 mb-2">Inactive relationships can be activated via USERELATIONSHIP in DAX
-                </p>
-                <div id="role-playing-list"></div>
+
+            <!-- Properties Panel -->
+            <div class="properties-panel rounded-3xl hidden" id="props-panel">
+                <!-- Relationships Section -->
+                <div class="panel-section">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="panel-title flex items-center gap-2">
+                            <svg class="w-4 h-4 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                            </svg>
+                            Relationships
+                        </h3>
+                        <span id="rel-count"
+                            class="text-xs font-bold bg-gradient-to-r from-brand-50 to-brand-100 dark:from-brand-900/40 dark:to-brand-800/40 text-brand-700 dark:text-brand-300 px-3 py-1 rounded-full shadow-sm">0</span>
+                    </div>
+                    <div id="rel-list" class="max-h-[300px] overflow-y-auto space-y-2 pr-1"></div>
+                </div>
+
+                <!-- Relationship Details Section -->
+                <div class="panel-section" id="rel-details-section" style="display:none">
+                    <h3 class="panel-title flex items-center gap-2">
+                        <svg class="w-4 h-4 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                        </svg>
+                        Relationship Properties
+                    </h3>
+                    <div id="rel-details"></div>
+                </div>
+
+                <!-- Table Properties Section -->
+                <div class="panel-section" id="table-details-section" style="display:none">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="panel-title flex items-center gap-2">
+                            <svg class="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            </svg>
+                            Table Properties
+                        </h3>
+                        <button onclick="closeTableDetails()"
+                            class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="table-details">
+                        <!-- Table Name & Type -->
+                        <div class="flex items-center gap-3 mb-4">
+                            <div id="table-type-badge"
+                                class="w-10 h-10 rounded-xl flex items-center justify-center bg-blue-100 dark:bg-blue-900/40">
+                                <svg class="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24"
+                                    stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <p id="table-name" class="font-bold text-slate-800 dark:text-white text-sm"></p>
+                                <p id="table-type-label" class="text-xs text-slate-500 dark:text-slate-400"></p>
+                            </div>
+                        </div>
+
+                        <!-- Table Stats -->
+                        <div class="grid grid-cols-2 gap-2 mb-4">
+                            <div class="bg-slate-50 dark:bg-slate-900/50 rounded-lg p-3 text-center">
+                                <p id="table-col-count" class="text-xl font-bold text-brand-600 dark:text-brand-400">0
+                                </p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Columns</p>
+                            </div>
+                            <div class="bg-slate-50 dark:bg-slate-900/50 rounded-lg p-3 text-center">
+                                <p id="table-row-count"
+                                    class="text-xl font-bold text-emerald-600 dark:text-emerald-400">-</p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Rows</p>
+                            </div>
+                        </div>
+
+                        <!-- Columns List -->
+                        <div class="mb-3">
+                            <p
+                                class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+                                Columns</p>
+                            <div id="table-columns-list" class="max-h-[200px] overflow-y-auto space-y-1"></div>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="flex gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+                            <button onclick="toggleSelectedTable()"
+                                class="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-all">
+                                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                                </svg>
+                                Toggle
+                            </button>
+                            <button onclick="focusSelectedTable()"
+                                class="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-brand-500 rounded-lg hover:bg-brand-600 transition-all">
+                                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
+                                </svg>
+                                Focus
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Role-Playing Dimensions Section -->
+                <div class="panel-section">
+                    <h3 class="panel-title flex items-center gap-2">
+                        <svg class="w-4 h-4 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                        </svg>
+                        Role-Playing Dimensions
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 mt-2 leading-relaxed">
+                        Inactive relationships can be activated via <code
+                            class="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-brand-600 dark:text-brand-400 font-mono text-[10px]">USERELATIONSHIP</code>
+                        in DAX
+                    </p>
+                    <div id="role-playing-list" class="space-y-2"></div>
+                </div>
+
+                <!-- Hierarchies Section -->
+                <div class="panel-section">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="panel-title flex items-center gap-2">
+                            <svg class="w-4 h-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                            </svg>
+                            Hierarchies
+                        </h3>
+                        <button onclick="openHierarchyBuilder()"
+                            class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 transition">
+                            + New
+                        </button>
+                    </div>
+                    <div id="hierarchies-list" class="space-y-2">
+                        <p class="text-xs text-slate-500 dark:text-slate-400 italic text-center py-2">No hierarchies
+                            created yet</p>
+                    </div>
+                </div>
+
+                <!-- Calculated Columns Section -->
+                <div class="panel-section">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="panel-title flex items-center gap-2">
+                            <svg class="w-4 h-4 text-cyan-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                            </svg>
+                            Calculated Columns
+                        </h3>
+                        <button onclick="openCalcColumnBuilder()"
+                            class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 transition">
+                            + New
+                        </button>
+                    </div>
+                    <div id="calc-columns-list" class="space-y-2">
+                        <p class="text-xs text-slate-500 dark:text-slate-400 italic text-center py-2">No calculated
+                            columns</p>
+                    </div>
+                </div>
+
+                <!-- Measures Section -->
+                <div class="panel-section">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="panel-title flex items-center gap-2">
+                            <svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                            </svg>
+                            Measures
+                        </h3>
+                        <button onclick="openMeasureBuilder()"
+                            class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 transition">
+                            + New
+                        </button>
+                    </div>
+                    <div id="measures-list" class="space-y-2">
+                        <p class="text-xs text-slate-500 dark:text-slate-400 italic text-center py-2">No measures
+                            defined</p>
+                    </div>
+                    <!-- Quick Measure Templates -->
+                    <div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-700">
+                        <p
+                            class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+                            Quick Templates</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="addQuickMeasure('sum')"
+                                class="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition text-left">
+                                ∑ SUM
+                            </button>
+                            <button onclick="addQuickMeasure('count')"
+                                class="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition text-left">
+                                # COUNT
+                            </button>
+                            <button onclick="addQuickMeasure('average')"
+                                class="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition text-left">
+                                μ AVERAGE
+                            </button>
+                            <button onclick="addQuickMeasure('distinctcount')"
+                                class="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition text-left">
+                                ⋈ DISTINCTCOUNT
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- New Relationship Modal -->
     <div id="new-rel-modal" class="fixed inset-0 z-50 hidden">
-        <div class="absolute inset-0 bg-black/50" onclick="closeNewRelModal()"></div>
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeNewRelModal()"></div>
         <div
-            class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] bg-white dark:bg-[#323130] rounded-lg shadow-xl">
-            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-600">
-                <h3 class="text-lg font-semibold dark:text-white">Create Relationship</h3>
-            </div>
-            <div class="p-6 space-y-4">
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">From
-                            Table</label>
-                        <select id="fromTable"
-                            class="w-full border rounded px-3 py-2 text-sm dark:bg-[#252525] dark:border-gray-600 dark:text-white"></select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Column</label>
-                        <select id="fromCol"
-                            class="w-full border rounded px-3 py-2 text-sm dark:bg-[#252525] dark:border-gray-600 dark:text-white"></select>
-                    </div>
-                </div>
-                <div class="flex justify-center py-2">
-                    <svg class="w-6 h-6 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] max-w-[90vw] bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-white/20 dark:border-slate-700">
+            <!-- Modal Header -->
+            <div class="px-8 py-5 border-b border-slate-200 dark:border-slate-700 flex items-center gap-4">
+                <div
+                    class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 shadow-lg">
+                    <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                            d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
                     </svg>
                 </div>
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">To Table</label>
-                        <select id="toTable"
-                            class="w-full border rounded px-3 py-2 text-sm dark:bg-[#252525] dark:border-gray-600 dark:text-white"></select>
+                <div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white">Create Relationship</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Define a connection between tables</p>
+                </div>
+            </div>
+            <!-- Modal Body -->
+            <div class="p-8 space-y-6">
+                <!-- From Table -->
+                <div
+                    class="rounded-2xl bg-slate-50 dark:bg-slate-900/50 p-5 border border-slate-200 dark:border-slate-700">
+                    <div class="flex items-center gap-2 mb-4">
+                        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">From
+                            (Primary Key)</span>
                     </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Column</label>
-                        <select id="toCol"
-                            class="w-full border rounded px-3 py-2 text-sm dark:bg-[#252525] dark:border-gray-600 dark:text-white"></select>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label
+                                class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Table</label>
+                            <select id="fromTable"
+                                class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all cursor-pointer"></select>
+                        </div>
+                        <div>
+                            <label
+                                class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Column</label>
+                            <select id="fromCol"
+                                class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all cursor-pointer"></select>
+                        </div>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-4 pt-2">
+
+                <!-- Arrow Indicator -->
+                <div class="flex justify-center">
+                    <div
+                        class="flex items-center justify-center w-12 h-12 rounded-full bg-gradient-to-br from-brand-100 to-brand-200 dark:from-brand-900/30 dark:to-brand-800/30 shadow-lg">
+                        <svg class="w-6 h-6 text-brand-600 dark:text-brand-400" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                                d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- To Table -->
+                <div
+                    class="rounded-2xl bg-slate-50 dark:bg-slate-900/50 p-5 border border-slate-200 dark:border-slate-700">
+                    <div class="flex items-center gap-2 mb-4">
+                        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">To
+                            (Foreign Key)</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label
+                                class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Table</label>
+                            <select id="toTable"
+                                class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all cursor-pointer"></select>
+                        </div>
+                        <div>
+                            <label
+                                class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Column</label>
+                            <select id="toCol"
+                                class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all cursor-pointer"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Relationship Options -->
+                <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label
-                            class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cardinality</label>
+                            class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Cardinality</label>
                         <select id="cardinality"
-                            class="w-full border rounded px-3 py-2 text-sm dark:bg-[#252525] dark:border-gray-600 dark:text-white">
+                            class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all cursor-pointer">
                             <option value="*:1">Many to One (*:1)</option>
                             <option value="1:*">One to Many (1:*)</option>
                             <option value="1:1">One to One (1:1)</option>
@@ -411,39 +1015,381 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cross-filter
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Cross-filter
                             Direction</label>
                         <select id="crossFilter"
-                            class="w-full border rounded px-3 py-2 text-sm dark:bg-[#252525] dark:border-gray-600 dark:text-white">
-                            <option value="single">Single</option>
-                            <option value="both">Both</option>
+                            class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all cursor-pointer">
+                            <option value="single">Single →</option>
+                            <option value="both">Both ↔</option>
                         </select>
                     </div>
                 </div>
-                <div class="flex items-center gap-2 pt-2">
-                    <input type="checkbox" id="isActive" checked class="rounded">
-                    <label for="isActive" class="text-sm text-gray-700 dark:text-gray-300">Make this relationship
-                        active</label>
+
+                <!-- Active Checkbox -->
+                <div
+                    class="flex items-center gap-3 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800">
+                    <input type="checkbox" id="isActive" checked
+                        class="w-5 h-5 rounded-lg text-emerald-600 border-2 border-emerald-300 dark:border-emerald-600 focus:ring-emerald-500 focus:ring-offset-0 cursor-pointer">
+                    <label for="isActive"
+                        class="text-sm font-medium text-emerald-800 dark:text-emerald-300 cursor-pointer">
+                        Make this relationship active
+                    </label>
                 </div>
             </div>
-            <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-600 flex justify-end gap-2">
+            <!-- Modal Footer -->
+            <div
+                class="px-8 py-5 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3 bg-slate-50 dark:bg-slate-900/50 rounded-b-3xl">
                 <button onclick="closeNewRelModal()"
-                    class="px-4 py-2 text-sm border rounded hover:bg-gray-50 dark:hover:bg-gray-700 dark:border-gray-600 dark:text-white">Cancel</button>
+                    class="px-5 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 border-2 border-slate-200 dark:border-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-all">Cancel</button>
                 <button onclick="createRel()"
-                    class="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700">Create</button>
+                    class="px-6 py-2.5 text-sm font-bold bg-gradient-to-r from-brand-600 to-brand-500 text-white rounded-xl shadow-lg hover:from-brand-500 hover:to-brand-400 hover:shadow-glow transition-all">
+                    Create Relationship
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detection Preview Modal -->
+    <div id="detect-preview-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeDetectPreviewModal()"></div>
+        <div
+            class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] max-w-[95vw] max-h-[85vh] bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-white/20 dark:border-slate-700 flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-8 py-5 border-b border-slate-200 dark:border-slate-700 flex items-center gap-4">
+                <div
+                    class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 shadow-lg">
+                    <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                    </svg>
+                </div>
+                <div class="flex-1">
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white">Detected Relationships</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Review before applying to your model</p>
+                </div>
+                <span id="detect-count"
+                    class="text-sm font-bold bg-gradient-to-r from-amber-100 to-orange-100 dark:from-amber-900/40 dark:to-orange-900/40 text-amber-700 dark:text-amber-300 px-4 py-1.5 rounded-full shadow-sm">
+                    0 found
+                </span>
+            </div>
+            <!-- Modal Body -->
+            <div class="flex-1 p-6 overflow-y-auto">
+                <div id="detect-list" class="space-y-3">
+                    <!-- Detected relationships will be populated here -->
+                </div>
+                <div id="detect-empty" class="hidden text-center py-12">
+                    <svg class="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" fill="none"
+                        viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                            d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <p class="text-slate-500 dark:text-slate-400 font-medium">No relationships detected</p>
+                    <p class="text-sm text-slate-400 dark:text-slate-500 mt-1">Try using AI-powered detection for better
+                        results</p>
+                </div>
+            </div>
+            <!-- Modal Footer -->
+            <div
+                class="px-8 py-5 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between bg-slate-50 dark:bg-slate-900/50 rounded-b-3xl">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleAIDetection()" id="ai-detect-btn"
+                        class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-purple-700 dark:text-purple-300 border-2 border-purple-200 dark:border-purple-700 bg-purple-50 dark:bg-purple-900/30 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-all">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                        </svg>
+                        <span id="ai-detect-label">Use AI Detection</span>
+                    </button>
+                    <button onclick="selectAllDetected()"
+                        class="text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition">
+                        Select All
+                    </button>
+                    <button onclick="deselectAllDetected()"
+                        class="text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition">
+                        Deselect All
+                    </button>
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="closeDetectPreviewModal()"
+                        class="px-5 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 border-2 border-slate-200 dark:border-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-all">Cancel</button>
+                    <button onclick="applySelectedRelationships()"
+                        class="px-6 py-2.5 text-sm font-bold bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl shadow-lg hover:from-emerald-500 hover:to-emerald-400 hover:shadow-glow transition-all">
+                        Apply Selected
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hierarchy Builder Modal -->
+    <div id="hierarchy-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeHierarchyModal()"></div>
+        <div
+            class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] max-w-[95vw] bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-white/20 dark:border-slate-700">
+            <!-- Modal Header -->
+            <div class="px-8 py-5 border-b border-slate-200 dark:border-slate-700 flex items-center gap-4">
+                <div
+                    class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 shadow-lg">
+                    <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white">Create Hierarchy</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Organize columns in a drill-down path</p>
+                </div>
+            </div>
+            <!-- Modal Body -->
+            <div class="p-8 space-y-6">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Hierarchy
+                        Name</label>
+                    <input type="text" id="hierarchy-name" placeholder="e.g., Date Hierarchy"
+                        class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Select
+                        Table</label>
+                    <select id="hierarchy-table" onchange="loadHierarchyColumns()"
+                        class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all cursor-pointer">
+                        <option value="">Select a table...</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Hierarchy Levels
+                        (drag to reorder)</label>
+                    <div id="hierarchy-levels"
+                        class="space-y-2 min-h-[100px] bg-slate-50 dark:bg-slate-900/50 rounded-xl p-3 border-2 border-dashed border-slate-200 dark:border-slate-700">
+                        <p class="text-xs text-slate-400 text-center py-4">Select columns below to add levels</p>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Available
+                        Columns</label>
+                    <div id="hierarchy-columns" class="grid grid-cols-2 gap-2 max-h-[150px] overflow-y-auto">
+                        <p class="text-xs text-slate-400 col-span-2 text-center py-2">Select a table first</p>
+                    </div>
+                </div>
+            </div>
+            <!-- Modal Footer -->
+            <div
+                class="px-8 py-5 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3 bg-slate-50 dark:bg-slate-900/50 rounded-b-3xl">
+                <button onclick="closeHierarchyModal()"
+                    class="px-5 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 border-2 border-slate-200 dark:border-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-all">Cancel</button>
+                <button onclick="createHierarchy()"
+                    class="px-6 py-2.5 text-sm font-bold bg-gradient-to-r from-amber-600 to-amber-500 text-white rounded-xl shadow-lg hover:from-amber-500 hover:to-amber-400 hover:shadow-glow transition-all">
+                    Create Hierarchy
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Calculated Column Builder Modal -->
+    <div id="calc-column-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeCalcColumnModal()"></div>
+        <div
+            class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] max-w-[95vw] bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-white/20 dark:border-slate-700">
+            <!-- Modal Header -->
+            <div class="px-8 py-5 border-b border-slate-200 dark:border-slate-700 flex items-center gap-4">
+                <div
+                    class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-cyan-600 shadow-lg">
+                    <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white">Calculated Column</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Add a computed column using DAX</p>
+                </div>
+            </div>
+            <!-- Modal Body -->
+            <div class="p-8 space-y-6">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Table</label>
+                        <select id="calc-table"
+                            class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all cursor-pointer">
+                            <option value="">Select table...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Column
+                            Name</label>
+                        <input type="text" id="calc-column-name" placeholder="e.g., FullName"
+                            class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">DAX
+                        Expression</label>
+                    <textarea id="calc-expression" rows="5" placeholder='e.g., [FirstName] & " " & [LastName]'
+                        class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-3 text-sm bg-slate-900 text-emerald-400 font-mono focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all"></textarea>
+                </div>
+                <div
+                    class="bg-slate-50 dark:bg-slate-900/50 rounded-xl p-4 border border-slate-200 dark:border-slate-700">
+                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+                        Common Functions</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="insertCalcFunction('IF')"
+                            class="text-xs px-2 py-1 rounded bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-200 dark:hover:bg-cyan-800/50 transition">IF()</button>
+                        <button onclick="insertCalcFunction('SWITCH')"
+                            class="text-xs px-2 py-1 rounded bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-200 dark:hover:bg-cyan-800/50 transition">SWITCH()</button>
+                        <button onclick="insertCalcFunction('FORMAT')"
+                            class="text-xs px-2 py-1 rounded bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-200 dark:hover:bg-cyan-800/50 transition">FORMAT()</button>
+                        <button onclick="insertCalcFunction('YEAR')"
+                            class="text-xs px-2 py-1 rounded bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-200 dark:hover:bg-cyan-800/50 transition">YEAR()</button>
+                        <button onclick="insertCalcFunction('MONTH')"
+                            class="text-xs px-2 py-1 rounded bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-200 dark:hover:bg-cyan-800/50 transition">MONTH()</button>
+                        <button onclick="insertCalcFunction('CONCATENATE')"
+                            class="text-xs px-2 py-1 rounded bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-200 dark:hover:bg-cyan-800/50 transition">CONCATENATE()</button>
+                    </div>
+                </div>
+            </div>
+            <!-- Modal Footer -->
+            <div
+                class="px-8 py-5 border-t border-slate-200 dark:border-slate-700 flex justify-between bg-slate-50 dark:bg-slate-900/50 rounded-b-3xl">
+                <button onclick="copyCalcColumnDAX()"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 border-2 border-slate-200 dark:border-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    Copy DAX
+                </button>
+                <div class="flex gap-3">
+                    <button onclick="closeCalcColumnModal()"
+                        class="px-5 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 border-2 border-slate-200 dark:border-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-all">Cancel</button>
+                    <button onclick="saveCalcColumn()"
+                        class="px-6 py-2.5 text-sm font-bold bg-gradient-to-r from-cyan-600 to-cyan-500 text-white rounded-xl shadow-lg hover:from-cyan-500 hover:to-cyan-400 hover:shadow-glow transition-all">
+                        Save Column
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Measure Builder Modal -->
+    <div id="measure-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeMeasureModal()"></div>
+        <div
+            class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] max-w-[95vw] bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-white/20 dark:border-slate-700">
+            <!-- Modal Header -->
+            <div class="px-8 py-5 border-b border-slate-200 dark:border-slate-700 flex items-center gap-4">
+                <div
+                    class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-400 to-rose-600 shadow-lg">
+                    <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white">Create Measure</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Define an aggregation using DAX</p>
+                </div>
+            </div>
+            <!-- Modal Body -->
+            <div class="p-8 space-y-6">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Home
+                            Table</label>
+                        <select id="measure-table"
+                            class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all cursor-pointer">
+                            <option value="">Select table...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Measure
+                            Name</label>
+                        <input type="text" id="measure-name" placeholder="e.g., Total Sales"
+                            class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all">
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">DAX Expression</label>
+                        <select id="measure-template" onchange="applyMeasureTemplate()"
+                            class="text-xs border border-slate-200 dark:border-slate-600 rounded-lg px-2 py-1 bg-white dark:bg-slate-800 dark:text-white">
+                            <option value="">Templates...</option>
+                            <option value="sum">∑ SUM</option>
+                            <option value="count">COUNT</option>
+                            <option value="countrows">COUNTROWS</option>
+                            <option value="average">AVERAGE</option>
+                            <option value="min">MIN</option>
+                            <option value="max">MAX</option>
+                            <option value="distinctcount">DISTINCTCOUNT</option>
+                            <option value="calculate">CALCULATE</option>
+                            <option value="sumx">SUMX</option>
+                            <option value="divide">DIVIDE (safe)</option>
+                            <option value="ytd">Year-To-Date</option>
+                            <option value="mom">Month-Over-Month %</option>
+                        </select>
+                    </div>
+                    <textarea id="measure-expression" rows="6" placeholder='e.g., SUM(Sales[Amount])'
+                        class="w-full border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-3 text-sm bg-slate-900 text-rose-400 font-mono focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Format String
+                        (optional)</label>
+                    <div class="flex gap-2">
+                        <select id="measure-format"
+                            class="flex-1 border-2 border-slate-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-800 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 transition-all cursor-pointer">
+                            <option value="">Auto</option>
+                            <option value="#,##0">Number (1,234)</option>
+                            <option value="#,##0.00">Decimal (1,234.56)</option>
+                            <option value="$#,##0.00">Currency ($1,234.56)</option>
+                            <option value="0.0%">Percentage (12.3%)</option>
+                            <option value="0">Integer</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <!-- Modal Footer -->
+            <div
+                class="px-8 py-5 border-t border-slate-200 dark:border-slate-700 flex justify-between bg-slate-50 dark:bg-slate-900/50 rounded-b-3xl">
+                <button onclick="copyMeasureDAX()"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 border-2 border-slate-200 dark:border-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    Copy DAX
+                </button>
+                <div class="flex gap-3">
+                    <button onclick="closeMeasureModal()"
+                        class="px-5 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 border-2 border-slate-200 dark:border-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-all">Cancel</button>
+                    <button onclick="saveMeasure()"
+                        class="px-6 py-2.5 text-sm font-bold bg-gradient-to-r from-rose-600 to-rose-500 text-white rounded-xl shadow-lg hover:from-rose-500 hover:to-rose-400 hover:shadow-glow transition-all">
+                        Save Measure
+                    </button>
+                </div>
             </div>
         </div>
     </div>
 
     <script>
         let dsId = null, modelData = { nodes: [], edges: [] }, sim = null, selectedRel = null;
+        let currentZoom = null, currentZoomLevel = 1;  // For zoom controls
         const NODE_W = 180, NODE_H_BASE = 36, ROW_H = 22, MAX_COLS = 8;
 
         $(document).ready(() => { initTheme(); loadDS(); });
 
         // Theme
-        function initTheme() { const d = localStorage.getItem('theme') === 'dark'; document.documentElement.classList.toggle('dark', d); $('#themeIcon').text(d ? '☀️' : '🌙'); }
-        $('#theme-toggle').click(() => { const d = document.documentElement.classList.toggle('dark'); localStorage.setItem('theme', d ? 'dark' : 'light'); $('#themeIcon').text(d ? '☀️' : '🌙'); render(); });
+        function initTheme() {
+            const d = localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.classList.toggle('dark', d);
+            $('#themeIcon').text(d ? '☀️' : '🌙');
+            $('#themeText').text(d ? 'Light' : 'Dark');
+        }
+        $('#theme-toggle').click(() => {
+            const d = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', d ? 'dark' : 'light');
+            $('#themeIcon').text(d ? '☀️' : '🌙');
+            $('#themeText').text(d ? 'Light' : 'Dark');
+            render();
+        });
 
         // Load datastores
         async function loadDS() { try { const r = await fetch('/api/datastores/'); const d = await r.json(); (d.results || d).forEach(s => $('#datastore-select').append(`<option value="${s.id}">${s.name}</option>`)); } catch (e) { console.error(e); } }
@@ -465,38 +1411,285 @@
             } catch (e) { console.error(e); }
         }
 
-        // Auto detect
+        // ==========================================
+        // AUTO-DETECT WITH PREVIEW MODAL
+        // ==========================================
+        let detectedRelationships = [];
+        let useAIDetection = false;
+
         async function autoDetect() {
             if (!dsId) { alert('Select a DataStore first'); return; }
+
+            // Show loading state
+            showToast('🔍 Analyzing tables for relationships...');
+
             try {
-                const r = await fetch(`/api/datastores/${dsId}/data-model/analyze/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ use_ai: false }) });
+                const r = await fetch(`/api/datastores/${dsId}/data-model/analyze/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ use_ai: useAIDetection })
+                });
                 const d = await r.json();
+
                 if (d.success) {
+                    // Store detected relationships temporarily
+                    detectedRelationships = (d.relationships || []).map((rel, idx) => ({
+                        ...rel,
+                        id: rel.id || `detected-${idx}`,
+                        selected: true,
+                        confidence: rel.confidence || calculateConfidence(rel)
+                    }));
+
+                    // Update diagram nodes
                     modelData.nodes = d.diagram?.nodes || [];
-                    modelData.edges = d.relationships || [];
                     render();
-                    renderRelList();
-                    alert(`Detected ${d.relationships?.length || 0} relationships`);
+
+                    // Show preview modal
+                    showDetectPreviewModal();
+                } else {
+                    showToast('❌ Detection failed: ' + (d.error || 'Unknown error'));
                 }
-            } catch (e) { console.error(e); alert('Detection failed'); }
+            } catch (e) {
+                console.error(e);
+                showToast('❌ Detection failed. Please try again.');
+            }
         }
 
-        // Render D3 diagram
+        function calculateConfidence(rel) {
+            // Calculate confidence score based on relationship properties
+            let score = 50; // Base score
+
+            const fromCol = (rel.from_column || rel.source_column || '').toLowerCase();
+            const toCol = (rel.to_column || rel.target_column || '').toLowerCase();
+
+            // Higher score for id-based matches
+            if (fromCol === 'id' || fromCol.endsWith('_id')) score += 20;
+            if (toCol === 'id' || toCol.endsWith('_id')) score += 20;
+
+            // Higher score for matching column names
+            if (fromCol === toCol) score += 15;
+
+            // Higher score if relationship type is specified
+            if (rel.relationship_type) score += 10;
+
+            return Math.min(100, score);
+        }
+
+        function showDetectPreviewModal() {
+            const modal = document.getElementById('detect-preview-modal');
+            const list = document.getElementById('detect-list');
+            const empty = document.getElementById('detect-empty');
+            const countBadge = document.getElementById('detect-count');
+
+            // Update count
+            countBadge.textContent = `${detectedRelationships.length} found`;
+
+            // Clear and populate list
+            list.innerHTML = '';
+
+            if (detectedRelationships.length === 0) {
+                list.classList.add('hidden');
+                empty.classList.remove('hidden');
+            } else {
+                list.classList.remove('hidden');
+                empty.classList.add('hidden');
+
+                detectedRelationships.forEach((rel, idx) => {
+                    const fromT = rel.from_table || rel.source || '?';
+                    const toT = rel.to_table || rel.target || '?';
+                    const fromC = rel.from_column || rel.source_column || '?';
+                    const toC = rel.to_column || rel.target_column || '?';
+                    const type = rel.relationship_type || rel.type || '*:1';
+                    const confidence = rel.confidence || 50;
+
+                    // Confidence badge color
+                    const confColor = confidence >= 80 ? 'text-emerald-600 bg-emerald-100 dark:bg-emerald-900/40 dark:text-emerald-400' :
+                        confidence >= 60 ? 'text-amber-600 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-400' :
+                            'text-slate-600 bg-slate-100 dark:bg-slate-700 dark:text-slate-400';
+
+                    const card = document.createElement('div');
+                    card.className = 'bg-slate-50 dark:bg-slate-900/50 rounded-xl p-4 border border-slate-200 dark:border-slate-700 hover:border-brand-300 dark:hover:border-brand-600 transition-all';
+                    card.innerHTML = `
+                        <div class="flex items-center gap-4">
+                            <div class="flex-shrink-0">
+                                <input type="checkbox" id="rel-check-${idx}" ${rel.selected ? 'checked' : ''} onchange="toggleDetectedRel(${idx})"
+                                    class="w-5 h-5 rounded-lg text-brand-600 border-2 border-slate-300 dark:border-slate-600 focus:ring-brand-500 cursor-pointer">
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="font-bold text-slate-800 dark:text-white text-sm">${fromT}</span>
+                                    <span class="text-slate-400 dark:text-slate-500">→</span>
+                                    <span class="font-bold text-slate-800 dark:text-white text-sm">${toT}</span>
+                                </div>
+                                <div class="flex items-center gap-3 text-xs">
+                                    <span class="text-slate-500 dark:text-slate-400">
+                                        <span class="font-medium text-slate-600 dark:text-slate-300">${fromC}</span> → <span class="font-medium text-slate-600 dark:text-slate-300">${toC}</span>
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium">${type}</span>
+                                </div>
+                            </div>
+                            <div class="flex-shrink-0 flex items-center gap-2">
+                                <span class="text-xs font-bold px-2.5 py-1 rounded-full ${confColor}">
+                                    ${confidence}%
+                                </span>
+                            </div>
+                        </div>
+                    `;
+                    list.appendChild(card);
+                });
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeDetectPreviewModal() {
+            document.getElementById('detect-preview-modal').classList.add('hidden');
+        }
+
+        function toggleDetectedRel(idx) {
+            if (detectedRelationships[idx]) {
+                detectedRelationships[idx].selected = !detectedRelationships[idx].selected;
+            }
+        }
+
+        function selectAllDetected() {
+            detectedRelationships.forEach((rel, idx) => {
+                rel.selected = true;
+                const checkbox = document.getElementById(`rel-check-${idx}`);
+                if (checkbox) checkbox.checked = true;
+            });
+        }
+
+        function deselectAllDetected() {
+            detectedRelationships.forEach((rel, idx) => {
+                rel.selected = false;
+                const checkbox = document.getElementById(`rel-check-${idx}`);
+                if (checkbox) checkbox.checked = false;
+            });
+        }
+
+        async function toggleAIDetection() {
+            useAIDetection = !useAIDetection;
+            const label = document.getElementById('ai-detect-label');
+            const btn = document.getElementById('ai-detect-btn');
+
+            if (useAIDetection) {
+                label.textContent = 'AI Detection ON';
+                btn.classList.add('bg-purple-200', 'dark:bg-purple-800');
+            } else {
+                label.textContent = 'Use AI Detection';
+                btn.classList.remove('bg-purple-200', 'dark:bg-purple-800');
+            }
+
+            // Re-run detection with new setting
+            closeDetectPreviewModal();
+            await autoDetect();
+        }
+
+        async function applySelectedRelationships() {
+            const selected = detectedRelationships.filter(r => r.selected);
+
+            if (selected.length === 0) {
+                showToast('⚠️ No relationships selected');
+                return;
+            }
+
+            // Apply selected relationships
+            try {
+                for (const rel of selected) {
+                    await fetch(`/api/datastores/${dsId}/data-model/relationships/`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            from_table: rel.from_table || rel.source,
+                            from_column: rel.from_column || rel.source_column,
+                            to_table: rel.to_table || rel.target,
+                            to_column: rel.to_column || rel.target_column,
+                            relationship_type: rel.relationship_type || rel.type || '*:1',
+                            cross_filter_direction: rel.cross_filter || 'single',
+                            is_active: true
+                        })
+                    });
+                }
+
+                closeDetectPreviewModal();
+                loadModel();
+                showToast(`✅ Applied ${selected.length} relationship(s)`);
+            } catch (e) {
+                console.error(e);
+                showToast('❌ Failed to apply some relationships');
+            }
+        }
+
+        // Render D3 diagram - Power BI Style Clean Layout
         function render() {
             const svg = d3.select('#model-canvas');
             svg.selectAll('*').remove();
             const W = svg.node().getBoundingClientRect().width;
             const H = svg.node().getBoundingClientRect().height;
-            const g = svg.append('g');
+            const g = svg.append('g').attr('class', 'main-group');
 
-            // Zoom
-            svg.call(d3.zoom().scaleExtent([0.2, 3]).on('zoom', e => g.attr('transform', e.transform)));
+            // Define arrow marker for relationships
+            svg.append('defs').append('marker')
+                .attr('id', 'arrow')
+                .attr('viewBox', '0 -5 10 10')
+                .attr('refX', 8)
+                .attr('refY', 0)
+                .attr('markerWidth', 6)
+                .attr('markerHeight', 6)
+                .attr('orient', 'auto')
+                .append('path')
+                .attr('fill', '#3b82f6')
+                .attr('d', 'M0,-5L10,0L0,5');
 
-            // Prepare nodes with height based on columns
+            // Zoom and Pan
+            currentZoom = d3.zoom()
+                .scaleExtent([0.3, 2])
+                .on('zoom', e => {
+                    g.attr('transform', e.transform);
+                    currentZoomLevel = e.transform.k;
+                    updateZoomDisplay();
+                    updateMinimapViewport();
+                });
+            svg.call(currentZoom);
+
+            // Store svg reference globally for zoom controls
+            window.svgRef = svg;
+            window.gRef = g;
+
+            // Initial zoom to fit content
+            currentZoomLevel = 0.9;
+            svg.call(currentZoom.transform, d3.zoomIdentity.translate(50, 50).scale(0.9));
+            updateZoomDisplay();
+
+            // Grid Layout Configuration
+            const GRID_COLS = 4;
+            const GRID_GAP_X = 240;
+            const GRID_GAP_Y = 50;
+            const START_X = 120;
+            const START_Y = 80;
+
+            // Calculate node heights and assign grid positions
             const nodes = modelData.nodes.map((n, i) => {
-                const cols = (n.columns || []).slice(0, MAX_COLS);
-                const h = NODE_H_BASE + cols.length * ROW_H;
-                return { ...n, id: n.id || n.name, cols, h, x: n.x || (100 + (i % 4) * 220), y: n.y || (100 + Math.floor(i / 4) * 180) };
+                const cols = n.collapsed ? [] : (n.columns || []).slice(0, MAX_COLS);
+                const h = n.collapsed ? NODE_H_BASE + 4 : (NODE_H_BASE + cols.length * ROW_H + 8);
+                const tableType = getTableType(n.name);
+
+                // Use stored position or calculate grid position
+                const gridX = n.x || (START_X + (i % GRID_COLS) * GRID_GAP_X);
+                const gridY = n.y || (START_Y + Math.floor(i / GRID_COLS) * (200 + GRID_GAP_Y));
+
+                return {
+                    ...n,
+                    id: n.id || n.name,
+                    cols,
+                    h,
+                    tableType,
+                    collapsed: n.collapsed || false,
+                    x: gridX,
+                    y: gridY,
+                    row_count: n.row_count || 0
+                };
             });
 
             // Prepare links
@@ -506,185 +1699,1151 @@
                 target: e.target || e.to_table
             }));
 
-            // Force simulation
-            sim = d3.forceSimulation(nodes)
-                .force('link', d3.forceLink(links).id(d => d.id).distance(250).strength(0.3))
-                .force('charge', d3.forceManyBody().strength(-800))
-                .force('center', d3.forceCenter(W / 2, H / 2))
-                .force('collision', d3.forceCollide().radius(d => Math.max(NODE_W, d.h) / 2 + 20));
+            // Create node lookup for link positioning
+            const nodeMap = new Map(nodes.map(n => [n.id, n]));
 
             // Draw relationship lines first (behind nodes)
             const linkG = g.append('g').attr('class', 'links');
-            const link = linkG.selectAll('g').data(links).join('g');
 
-            link.append('line')
-                .attr('class', d => `relationship-line ${d.is_active !== false ? 'active' : 'inactive'} ${d.cross_filter === 'both' ? 'bidirectional' : ''}`)
-                .attr('marker-end', 'url(#arrow)');
+            links.forEach((linkData, linkIndex) => {
+                const sourceNode = nodeMap.get(linkData.source);
+                const targetNode = nodeMap.get(linkData.target);
+                if (!sourceNode || !targetNode) return;
 
-            // Cardinality markers
-            link.append('text')
-                .attr('class', 'cardinality-marker from-card')
-                .text(d => { const t = d.relationship_type || d.type || '*:1'; return t.split(':')[0]; });
-            link.append('text')
-                .attr('class', 'cardinality-marker to-card')
-                .text(d => { const t = d.relationship_type || d.type || '*:1'; return t.split(':')[1]; });
+                const linkGroup = linkG.append('g')
+                    .attr('class', 'link-group')
+                    .attr('data-rel-id', linkData.id || `rel-${linkIndex}`)
+                    .attr('data-source', linkData.source)
+                    .attr('data-target', linkData.target);
 
-            // Draw nodes (table cards)
-            const node = g.append('g').attr('class', 'nodes').selectAll('g').data(nodes).join('g')
-                .attr('class', 'table-group')
-                .call(d3.drag().on('start', dragStart).on('drag', dragging).on('end', dragEnd));
+                // Calculate smart edge connection points
+                const sx = sourceNode.x + NODE_W / 2;
+                const sy = sourceNode.y + sourceNode.h / 2;
+                const tx = targetNode.x + NODE_W / 2;
+                const ty = targetNode.y + targetNode.h / 2;
 
-            // Table card background
-            node.append('rect')
-                .attr('class', 'table-card')
-                .attr('width', NODE_W)
-                .attr('height', d => d.h)
-                .attr('x', -NODE_W / 2)
-                .attr('y', -NODE_H_BASE / 2);
+                // Determine best connection points (sides of cards)
+                let x1, y1, x2, y2;
+                const dx = tx - sx;
+                const dy = ty - sy;
 
-            // Table header
-            node.append('rect')
-                .attr('class', 'table-header')
-                .attr('width', NODE_W)
-                .attr('height', NODE_H_BASE - 2)
-                .attr('x', -NODE_W / 2)
-                .attr('y', -NODE_H_BASE / 2);
+                // Smart edge routing
+                if (Math.abs(dx) > Math.abs(dy)) {
+                    // Horizontal connection
+                    if (dx > 0) {
+                        x1 = sourceNode.x + NODE_W;
+                        x2 = targetNode.x;
+                    } else {
+                        x1 = sourceNode.x;
+                        x2 = targetNode.x + NODE_W;
+                    }
+                    y1 = sourceNode.y + sourceNode.h / 2;
+                    y2 = targetNode.y + targetNode.h / 2;
+                } else {
+                    // Vertical connection
+                    x1 = sourceNode.x + NODE_W / 2;
+                    x2 = targetNode.x + NODE_W / 2;
+                    if (dy > 0) {
+                        y1 = sourceNode.y + sourceNode.h;
+                        y2 = targetNode.y;
+                    } else {
+                        y1 = sourceNode.y;
+                        y2 = targetNode.y + targetNode.h;
+                    }
+                }
 
-            // Table icon
-            node.append('text')
-                .attr('class', d => `table-icon ${getTableType(d.name)}`)
-                .attr('x', -NODE_W / 2 + 10)
-                .attr('y', 4)
-                .attr('font-size', '14px')
-                .text('📊');
+                // Draw the relationship line
+                const line = linkGroup.append('line')
+                    .attr('class', `relationship-line ${linkData.is_active !== false ? 'active' : 'inactive'} ${linkData.cross_filter === 'both' ? 'bidirectional' : ''}`)
+                    .attr('x1', x1)
+                    .attr('y1', y1)
+                    .attr('x2', x2)
+                    .attr('y2', y2);
 
-            // Table name
-            node.append('text')
-                .attr('class', 'table-title')
-                .attr('x', -NODE_W / 2 + 30)
-                .attr('y', 4)
-                .text(d => d.name.length > 18 ? d.name.slice(0, 16) + '...' : d.name);
+                // Click to select relationship
+                linkGroup.on('click', function (event) {
+                    event.stopPropagation();
+                    // Remove previous selection
+                    d3.selectAll('.relationship-line').classed('selected', false);
+                    d3.selectAll('.rel-card').removeClass('selected');
 
-            // Columns
-            node.each(function (d) {
-                const g = d3.select(this);
-                d.cols.forEach((col, i) => {
-                    const y = NODE_H_BASE / 2 + 6 + i * ROW_H;
-                    const colName = typeof col === 'string' ? col : col.name;
-                    const isPK = col.is_primary_key || colName.toLowerCase() === 'id';
-                    const isFK = col.is_foreign_key || colName.toLowerCase().endsWith('_id');
+                    // Select this relationship
+                    line.classed('selected', true);
+                    selectedRel = linkData.id || `rel-${linkIndex}`;
 
-                    g.append('rect')
-                        .attr('class', 'column-row')
-                        .attr('x', -NODE_W / 2)
-                        .attr('y', y - 12)
-                        .attr('width', NODE_W)
-                        .attr('height', ROW_H);
+                    // Update properties panel
+                    showRelationshipDetails(linkData);
 
-                    g.append('text')
-                        .attr('class', `column-name ${isPK ? 'column-pk' : ''} ${isFK ? 'column-fk' : ''}`)
-                        .attr('x', -NODE_W / 2 + 12)
-                        .attr('y', y)
-                        .text((isPK ? '🔑 ' : isFK ? '🔗 ' : '') + colName);
+                    // Highlight in relationship list
+                    $(`.rel-card`).removeClass('selected');
+                    $(`.rel-card[data-rel-id="${selectedRel}"]`).addClass('selected');
                 });
+
+                // Cardinality markers with badge background
+                const relType = linkData.relationship_type || linkData.type || '*:1';
+                const [fromCard, toCard] = relType.split(':');
+
+                // Calculate midpoint for column labels
+                const midX = (x1 + x2) / 2;
+                const midY = (y1 + y2) / 2;
+
+                // Source cardinality badge position
+                const srcBadgeX = x1 + (x2 - x1) * 0.15;
+                const srcBadgeY = y1 + (y2 - y1) * 0.15;
+
+                // Draw source cardinality (with badge background)
+                linkGroup.append('rect')
+                    .attr('class', 'cardinality-badge')
+                    .attr('x', srcBadgeX - 10)
+                    .attr('y', srcBadgeY - 18)
+                    .attr('width', 20)
+                    .attr('height', 16);
+
+                linkGroup.append('text')
+                    .attr('class', 'cardinality-text')
+                    .attr('x', srcBadgeX)
+                    .attr('y', srcBadgeY - 10)
+                    .text(fromCard);
+
+                // Target cardinality badge position
+                const tgtBadgeX = x2 - (x2 - x1) * 0.15;
+                const tgtBadgeY = y2 - (y2 - y1) * 0.15;
+
+                // Draw target cardinality (with badge background)
+                linkGroup.append('rect')
+                    .attr('class', 'cardinality-badge')
+                    .attr('x', tgtBadgeX - 10)
+                    .attr('y', tgtBadgeY - 18)
+                    .attr('width', 20)
+                    .attr('height', 16);
+
+                linkGroup.append('text')
+                    .attr('class', 'cardinality-text')
+                    .attr('x', tgtBadgeX)
+                    .attr('y', tgtBadgeY - 10)
+                    .text(toCard);
+
+                // Draw bidirectional arrow indicator in the middle
+                if (linkData.cross_filter === 'both') {
+                    linkGroup.append('text')
+                        .attr('class', 'cross-filter-label')
+                        .attr('x', midX)
+                        .attr('y', midY - 12)
+                        .attr('text-anchor', 'middle')
+                        .attr('fill', '#10b981')
+                        .attr('font-size', '12px')
+                        .text('↔');
+                }
+
+                // Optional: Show column names on hover
+                const fromCol = linkData.from_column || linkData.source_column || '';
+                const toCol = linkData.to_column || linkData.target_column || '';
+                if (fromCol && toCol) {
+                    linkGroup.append('text')
+                        .attr('class', 'relationship-label')
+                        .attr('x', midX)
+                        .attr('y', midY + 12)
+                        .attr('text-anchor', 'middle')
+                        .attr('opacity', 0)
+                        .text(`${fromCol} → ${toCol}`)
+                        .transition()
+                        .duration(0);
+
+                    linkGroup.on('mouseenter', function () {
+                        d3.select(this).select('.relationship-label').attr('opacity', 1);
+                    }).on('mouseleave', function () {
+                        d3.select(this).select('.relationship-label').attr('opacity', 0);
+                    });
+                }
             });
 
-            // Simulation tick
-            sim.on('tick', () => {
-                node.attr('transform', d => `translate(${d.x},${d.y})`);
+            // Draw nodes (table cards)
+            const nodeG = g.append('g').attr('class', 'nodes');
 
-                link.select('line')
-                    .attr('x1', d => getNodeX(d.source))
-                    .attr('y1', d => getNodeY(d.source))
-                    .attr('x2', d => getNodeX(d.target))
-                    .attr('y2', d => getNodeY(d.target));
+            nodes.forEach(nodeData => {
+                const node = nodeG.append('g')
+                    .attr('class', 'table-group')
+                    .attr('transform', `translate(${nodeData.x}, ${nodeData.y})`)
+                    .datum(nodeData)
+                    .call(d3.drag()
+                        .on('start', function (event, d) {
+                            d3.select(this).raise();
+                        })
+                        .on('drag', function (event, d) {
+                            d.x = event.x;
+                            d.y = event.y;
+                            d3.select(this).attr('transform', `translate(${d.x}, ${d.y})`);
+                            updateLinks();
+                        })
+                        .on('end', function (event, d) {
+                            // Store final position
+                            const nodeIndex = modelData.nodes.findIndex(n => (n.id || n.name) === d.id);
+                            if (nodeIndex >= 0) {
+                                modelData.nodes[nodeIndex].x = d.x;
+                                modelData.nodes[nodeIndex].y = d.y;
+                            }
+                            // Update minimap after drag
+                            updateMinimap();
+                        })
+                    )
+                    .on('click', function (event, d) {
+                        // Single click shows table properties
+                        if (!event.defaultPrevented) {
+                            event.stopPropagation();
+                            showTableDetails(d.id);
+                        }
+                    });
 
-                link.select('.from-card')
-                    .attr('x', d => getNodeX(d.source) + (getNodeX(d.target) - getNodeX(d.source)) * 0.15)
-                    .attr('y', d => getNodeY(d.source) + (getNodeY(d.target) - getNodeY(d.source)) * 0.15 - 5);
+                // Table card background (white)
+                node.append('rect')
+                    .attr('class', 'table-card')
+                    .attr('width', NODE_W)
+                    .attr('height', nodeData.h)
+                    .attr('x', 0)
+                    .attr('y', 0);
 
-                link.select('.to-card')
-                    .attr('x', d => getNodeX(d.target) - (getNodeX(d.target) - getNodeX(d.source)) * 0.15)
-                    .attr('y', d => getNodeY(d.target) - (getNodeY(d.target) - getNodeY(d.source)) * 0.15 - 5);
+                // Color stripe at top (4px height)
+                const stripeColor = {
+                    'fact': '#3b82f6',
+                    'dimension': '#10b981',
+                    'date': '#8b5cf6',
+                    'default': '#6366f1'
+                }[nodeData.tableType] || '#6366f1';
+
+                node.append('rect')
+                    .attr('class', 'table-header')
+                    .attr('width', NODE_W)
+                    .attr('height', 4)
+                    .attr('x', 0)
+                    .attr('y', 0)
+                    .attr('fill', stripeColor)
+                    .attr('rx', 6)
+                    .attr('ry', 6);
+
+                // Cover bottom corners of stripe
+                node.append('rect')
+                    .attr('width', NODE_W)
+                    .attr('height', 2)
+                    .attr('x', 0)
+                    .attr('y', 4)
+                    .attr('fill', stripeColor);
+
+                // Header background
+                node.append('rect')
+                    .attr('class', 'table-header-bg')
+                    .attr('width', NODE_W)
+                    .attr('height', NODE_H_BASE - 6)
+                    .attr('x', 0)
+                    .attr('y', 6);
+
+                // Table name
+                node.append('text')
+                    .attr('class', 'table-title')
+                    .attr('x', 10)
+                    .attr('y', 24)
+                    .text(nodeData.name.length > 18 ? nodeData.name.slice(0, 16) + '...' : nodeData.name);
+
+                // Collapse/Expand indicator
+                node.append('text')
+                    .attr('class', 'collapse-indicator')
+                    .attr('x', NODE_W - 18)
+                    .attr('y', 24)
+                    .attr('font-size', '10px')
+                    .attr('fill', '#9ca3af')
+                    .attr('cursor', 'pointer')
+                    .text(nodeData.collapsed ? '▶' : '▼')
+                    .on('click', function (event) {
+                        event.stopPropagation();
+                        toggleTable(nodeData.id);
+                    });
+
+                // Column count badge (shown when collapsed)
+                if (nodeData.collapsed) {
+                    const colCount = (nodeData.columns || []).length;
+                    node.append('rect')
+                        .attr('x', NODE_W - 50)
+                        .attr('y', 13)
+                        .attr('width', 28)
+                        .attr('height', 16)
+                        .attr('rx', 4)
+                        .attr('fill', document.documentElement.classList.contains('dark') ? '#334155' : '#e5e7eb');
+
+                    node.append('text')
+                        .attr('x', NODE_W - 36)
+                        .attr('y', 25)
+                        .attr('font-size', '10px')
+                        .attr('font-weight', '600')
+                        .attr('fill', '#6b7280')
+                        .attr('text-anchor', 'middle')
+                        .text(`${colCount}`);
+                }
+
+                // Double-click header to toggle collapse
+                node.on('dblclick', function (event) {
+                    event.stopPropagation();
+                    toggleTable(nodeData.id);
+                });
+
+                // Only draw separator and columns if not collapsed
+                if (!nodeData.collapsed) {
+                    // Column separator line
+                    node.append('line')
+                        .attr('x1', 0)
+                        .attr('y1', NODE_H_BASE)
+                        .attr('x2', NODE_W)
+                        .attr('y2', NODE_H_BASE)
+                        .attr('stroke', document.documentElement.classList.contains('dark') ? '#334155' : '#e5e7eb')
+                        .attr('stroke-width', 1);
+
+                    // Draw columns
+                    nodeData.cols.forEach((col, i) => {
+                        const y = NODE_H_BASE + 6 + i * ROW_H;
+                        const colName = typeof col === 'string' ? col : col.name;
+                        const isPK = col.is_primary_key || colName.toLowerCase() === 'id';
+                        const isFK = col.is_foreign_key || colName.toLowerCase().endsWith('_id');
+
+                        // Alternating row background
+                        if (i % 2 === 1) {
+                            node.append('rect')
+                                .attr('class', 'column-row alt')
+                                .attr('x', 0)
+                                .attr('y', y - 2)
+                                .attr('width', NODE_W)
+                                .attr('height', ROW_H);
+                        }
+
+                        // Column icon
+                        const icon = isPK ? '🔑' : isFK ? '🔗' : '○';
+                        node.append('text')
+                            .attr('class', 'column-icon')
+                            .attr('x', 8)
+                            .attr('y', y + 12)
+                            .attr('font-size', isPK || isFK ? '10px' : '8px')
+                            .attr('fill', isPK ? '#f59e0b' : isFK ? '#10b981' : '#9ca3af')
+                            .text(icon);
+
+                        // Column name
+                        node.append('text')
+                            .attr('class', `column-name ${isPK ? 'pk' : ''} ${isFK ? 'fk' : ''}`)
+                            .attr('x', 26)
+                            .attr('y', y + 13)
+                            .text(colName.length > 18 ? colName.slice(0, 16) + '...' : colName);
+                    });
+                } // End if (!nodeData.collapsed)
+            });
+
+            // Function to update link positions when dragging
+            function updateLinks() {
+                links.forEach((linkData, idx) => {
+                    const sourceNode = nodes.find(n => n.id === linkData.source);
+                    const targetNode = nodes.find(n => n.id === linkData.target);
+                    if (!sourceNode || !targetNode) return;
+
+                    // Smart edge routing (same logic as initial render)
+                    const sx = sourceNode.x + NODE_W / 2;
+                    const sy = sourceNode.y + sourceNode.h / 2;
+                    const tx = targetNode.x + NODE_W / 2;
+                    const ty = targetNode.y + targetNode.h / 2;
+                    const dx = tx - sx;
+                    const dy = ty - sy;
+
+                    let x1, y1, x2, y2;
+                    if (Math.abs(dx) > Math.abs(dy)) {
+                        // Horizontal connection
+                        if (dx > 0) {
+                            x1 = sourceNode.x + NODE_W;
+                            x2 = targetNode.x;
+                        } else {
+                            x1 = sourceNode.x;
+                            x2 = targetNode.x + NODE_W;
+                        }
+                        y1 = sourceNode.y + sourceNode.h / 2;
+                        y2 = targetNode.y + targetNode.h / 2;
+                    } else {
+                        // Vertical connection
+                        x1 = sourceNode.x + NODE_W / 2;
+                        x2 = targetNode.x + NODE_W / 2;
+                        if (dy > 0) {
+                            y1 = sourceNode.y + sourceNode.h;
+                            y2 = targetNode.y;
+                        } else {
+                            y1 = sourceNode.y;
+                            y2 = targetNode.y + targetNode.h;
+                        }
+                    }
+
+                    const linkGroup = linkG.select(`.link-group:nth-child(${idx + 1})`);
+
+                    // Update line position
+                    linkGroup.select('line')
+                        .attr('x1', x1)
+                        .attr('y1', y1)
+                        .attr('x2', x2)
+                        .attr('y2', y2);
+
+                    // Update cardinality badge positions
+                    const srcBadgeX = x1 + (x2 - x1) * 0.15;
+                    const srcBadgeY = y1 + (y2 - y1) * 0.15;
+                    const tgtBadgeX = x2 - (x2 - x1) * 0.15;
+                    const tgtBadgeY = y2 - (y2 - y1) * 0.15;
+                    const midX = (x1 + x2) / 2;
+                    const midY = (y1 + y2) / 2;
+
+                    // Update source badge
+                    linkGroup.select('.cardinality-badge:first-of-type')
+                        .attr('x', srcBadgeX - 10)
+                        .attr('y', srcBadgeY - 18);
+                    linkGroup.select('.cardinality-text:first-of-type')
+                        .attr('x', srcBadgeX)
+                        .attr('y', srcBadgeY - 10);
+
+                    // Update target badge
+                    linkGroup.selectAll('.cardinality-badge').filter((d, i) => i === 1)
+                        .attr('x', tgtBadgeX - 10)
+                        .attr('y', tgtBadgeY - 18);
+                    linkGroup.selectAll('.cardinality-text').filter((d, i) => i === 1)
+                        .attr('x', tgtBadgeX)
+                        .attr('y', tgtBadgeY - 10);
+
+                    // Update cross-filter label if present
+                    linkGroup.select('.cross-filter-label')
+                        .attr('x', midX)
+                        .attr('y', midY - 12);
+
+                    // Update relationship label if present
+                    linkGroup.select('.relationship-label')
+                        .attr('x', midX)
+                        .attr('y', midY + 12);
+                });
+            }
+
+            // Update minimap after rendering
+            setTimeout(() => {
+                updateMinimap();
+            }, 100);
+        }
+
+        // Helper functions
+        function getTableType(name) {
+            const n = name.toLowerCase();
+            if (n.includes('fact') || n.includes('trans') || n.includes('order') || n.includes('sales') || n.includes('invoice')) return 'fact';
+            if (n.includes('date') || n.includes('calendar') || n.includes('time') || n.includes('period')) return 'date';
+            return 'dimension';
+        }
+
+        // ==========================================
+        // ZOOM CONTROLS
+        // ==========================================
+        function updateZoomDisplay() {
+            const percentage = Math.round(currentZoomLevel * 100);
+            $('#zoom-level').text(`${percentage}%`);
+        }
+
+        function zoomIn() {
+            if (!window.svgRef || !currentZoom) return;
+            const newZoom = Math.min(2, currentZoomLevel * 1.25);
+            window.svgRef.transition().duration(300).call(
+                currentZoom.scaleTo,
+                newZoom
+            );
+        }
+
+        function zoomOut() {
+            if (!window.svgRef || !currentZoom) return;
+            const newZoom = Math.max(0.3, currentZoomLevel * 0.8);
+            window.svgRef.transition().duration(300).call(
+                currentZoom.scaleTo,
+                newZoom
+            );
+        }
+
+        function zoomReset() {
+            if (!window.svgRef || !currentZoom) return;
+            window.svgRef.transition().duration(500).call(
+                currentZoom.transform,
+                d3.zoomIdentity.translate(50, 50).scale(1)
+            );
+        }
+
+        function zoomFit() {
+            if (!window.svgRef || !currentZoom || !modelData.nodes.length) return;
+
+            const svg = window.svgRef;
+            const W = svg.node().getBoundingClientRect().width;
+            const H = svg.node().getBoundingClientRect().height;
+
+            // Calculate bounds of all nodes
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            modelData.nodes.forEach(n => {
+                const x = n.x || 0;
+                const y = n.y || 0;
+                const h = NODE_H_BASE + (n.columns || []).slice(0, MAX_COLS).length * ROW_H + 8;
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x + NODE_W);
+                maxY = Math.max(maxY, y + h);
+            });
+
+            const contentWidth = maxX - minX + 100;
+            const contentHeight = maxY - minY + 100;
+
+            const scaleX = W / contentWidth;
+            const scaleY = H / contentHeight;
+            const scale = Math.min(scaleX, scaleY, 1.5) * 0.9;
+
+            const centerX = (minX + maxX) / 2;
+            const centerY = (minY + maxY) / 2;
+
+            svg.transition().duration(500).call(
+                currentZoom.transform,
+                d3.zoomIdentity
+                    .translate(W / 2, H / 2)
+                    .scale(scale)
+                    .translate(-centerX, -centerY)
+            );
+        }
+
+        // ==========================================
+        // AUTO-LAYOUT - STAR SCHEMA
+        // ==========================================
+        function autoLayoutStarSchema() {
+            if (!modelData.nodes.length) {
+                alert('No tables loaded. Please select a DataStore first.');
+                return;
+            }
+
+            const svg = d3.select('#model-canvas');
+            const W = svg.node().getBoundingClientRect().width;
+            const H = svg.node().getBoundingClientRect().height;
+            const centerX = W / 2;
+            const centerY = H / 2;
+
+            // Classify tables
+            const factTables = [];
+            const dimensionTables = [];
+            const dateTables = [];
+
+            modelData.nodes.forEach((node, idx) => {
+                const type = getTableType(node.name);
+                if (type === 'fact') factTables.push({ ...node, idx });
+                else if (type === 'date') dateTables.push({ ...node, idx });
+                else dimensionTables.push({ ...node, idx });
+            });
+
+            // All surrounding tables (dimensions + dates)
+            const surroundingTables = [...dateTables, ...dimensionTables];
+
+            // Position fact tables in the center (stacked if multiple)
+            factTables.forEach((fact, i) => {
+                modelData.nodes[fact.idx].x = centerX - NODE_W / 2 + (i * 30);
+                modelData.nodes[fact.idx].y = centerY - 100 + (i * 30);
+            });
+
+            // Position surrounding tables in a circle
+            const numSurrounding = surroundingTables.length;
+            const radius = Math.max(280, numSurrounding * 35);
+            const startAngle = -Math.PI / 2; // Start from top
+
+            surroundingTables.forEach((table, i) => {
+                const angle = startAngle + (2 * Math.PI * i / numSurrounding);
+                const x = centerX + radius * Math.cos(angle) - NODE_W / 2;
+                const y = centerY + radius * Math.sin(angle) - 80;
+                modelData.nodes[table.idx].x = x;
+                modelData.nodes[table.idx].y = y;
+            });
+
+            // Re-render with new positions
+            render();
+
+            // Zoom to fit the new layout
+            setTimeout(() => zoomFit(), 100);
+
+            // Show success message
+            showToast(`✨ Star schema layout applied! ${factTables.length} fact table(s) centered, ${surroundingTables.length} dimension table(s) arranged around.`);
+        }
+
+        // Toast notification helper
+        function showToast(message) {
+            // Create toast element if doesn't exist
+            let toast = document.getElementById('toast-notification');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'toast-notification';
+                toast.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold text-sm shadow-2xl transition-all duration-300 transform translate-y-20 opacity-0';
+                document.body.appendChild(toast);
+            }
+
+            toast.textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // ==========================================
+        // LAYOUT DROPDOWN
+        // ==========================================
+        function toggleLayoutDropdown() {
+            const menu = document.getElementById('layout-dropdown-menu');
+            menu.classList.toggle('hidden');
+        }
+
+        function closeLayoutDropdown() {
+            const menu = document.getElementById('layout-dropdown-menu');
+            menu.classList.add('hidden');
+        }
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function (event) {
+            const container = document.getElementById('layout-dropdown-container');
+            if (container && !container.contains(event.target)) {
+                closeLayoutDropdown();
+            }
+        });
+
+        // ==========================================
+        // GRID LAYOUT
+        // ==========================================
+        function autoLayoutGrid() {
+            if (!modelData.nodes.length) {
+                alert('No tables loaded. Please select a DataStore first.');
+                return;
+            }
+
+            const GRID_COLS = 4;
+            const GAP_X = 220;
+            const GAP_Y = 60;
+            const START_X = 100;
+            const START_Y = 80;
+
+            modelData.nodes.forEach((node, idx) => {
+                const cols = (node.columns || []).slice(0, MAX_COLS);
+                const h = NODE_H_BASE + cols.length * ROW_H + 8;
+
+                modelData.nodes[idx].x = START_X + (idx % GRID_COLS) * GAP_X;
+                modelData.nodes[idx].y = START_Y + Math.floor(idx / GRID_COLS) * (h + GAP_Y);
+            });
+
+            render();
+            setTimeout(() => zoomFit(), 100);
+            showToast(`📊 Grid layout applied! ${modelData.nodes.length} tables arranged in ${Math.ceil(modelData.nodes.length / GRID_COLS)} rows.`);
+        }
+
+        // ==========================================
+        // SNOWFLAKE LAYOUT
+        // ==========================================
+        function autoLayoutSnowflake() {
+            if (!modelData.nodes.length) {
+                alert('No tables loaded. Please select a DataStore first.');
+                return;
+            }
+
+            const svg = d3.select('#model-canvas');
+            const W = svg.node().getBoundingClientRect().width;
+            const H = svg.node().getBoundingClientRect().height;
+            const centerX = W / 2;
+            const centerY = H / 2;
+
+            // Classify tables
+            const factTables = [];
+            const primaryDimensions = [];
+            const secondaryDimensions = [];
+
+            modelData.nodes.forEach((node, idx) => {
+                const type = getTableType(node.name);
+                const name = node.name.toLowerCase();
+
+                if (type === 'fact') {
+                    factTables.push({ ...node, idx });
+                } else if (type === 'date' || name.includes('customer') || name.includes('product') || name.includes('store') || name.includes('employee')) {
+                    primaryDimensions.push({ ...node, idx });
+                } else {
+                    secondaryDimensions.push({ ...node, idx });
+                }
+            });
+
+            // Position fact tables in the center
+            factTables.forEach((fact, i) => {
+                modelData.nodes[fact.idx].x = centerX - NODE_W / 2 + (i * 30);
+                modelData.nodes[fact.idx].y = centerY - 80 + (i * 30);
+            });
+
+            // Primary dimensions in inner circle
+            const innerRadius = 280;
+            primaryDimensions.forEach((table, i) => {
+                const angle = -Math.PI / 2 + (2 * Math.PI * i / primaryDimensions.length);
+                modelData.nodes[table.idx].x = centerX + innerRadius * Math.cos(angle) - NODE_W / 2;
+                modelData.nodes[table.idx].y = centerY + innerRadius * Math.sin(angle) - 80;
+            });
+
+            // Secondary dimensions in outer circle (snowflake branches)
+            const outerRadius = 480;
+            secondaryDimensions.forEach((table, i) => {
+                const angle = -Math.PI / 2 + (2 * Math.PI * i / secondaryDimensions.length) + Math.PI / (secondaryDimensions.length || 1);
+                modelData.nodes[table.idx].x = centerX + outerRadius * Math.cos(angle) - NODE_W / 2;
+                modelData.nodes[table.idx].y = centerY + outerRadius * Math.sin(angle) - 80;
+            });
+
+            render();
+            setTimeout(() => zoomFit(), 100);
+            showToast(`❄️ Snowflake layout applied! ${factTables.length} fact, ${primaryDimensions.length} primary, ${secondaryDimensions.length} secondary dimensions.`);
+        }
+
+        // ==========================================
+        // HORIZONTAL FLOW LAYOUT
+        // ==========================================
+        function autoLayoutHorizontal() {
+            if (!modelData.nodes.length) {
+                alert('No tables loaded. Please select a DataStore first.');
+                return;
+            }
+
+            const GAP_X = 250;
+            const GAP_Y = 30;
+            const START_X = 100;
+            const START_Y = 80;
+
+            // Classify tables by type
+            const factTables = [];
+            const dimensionTables = [];
+            const dateTables = [];
+
+            modelData.nodes.forEach((node, idx) => {
+                const type = getTableType(node.name);
+                if (type === 'fact') factTables.push({ ...node, idx });
+                else if (type === 'date') dateTables.push({ ...node, idx });
+                else dimensionTables.push({ ...node, idx });
+            });
+
+            // Column 1: Date tables (leftmost)
+            let col1Y = START_Y;
+            dateTables.forEach((table) => {
+                const h = NODE_H_BASE + (table.columns || []).slice(0, MAX_COLS).length * ROW_H + 8;
+                modelData.nodes[table.idx].x = START_X;
+                modelData.nodes[table.idx].y = col1Y;
+                col1Y += h + GAP_Y;
+            });
+
+            // Column 2: Dimension tables
+            let col2Y = START_Y;
+            dimensionTables.forEach((table) => {
+                const h = NODE_H_BASE + (table.columns || []).slice(0, MAX_COLS).length * ROW_H + 8;
+                modelData.nodes[table.idx].x = START_X + GAP_X;
+                modelData.nodes[table.idx].y = col2Y;
+                col2Y += h + GAP_Y;
+            });
+
+            // Column 3: Fact tables (rightmost, center vertically)
+            const totalFactHeight = factTables.reduce((sum, t) => {
+                return sum + NODE_H_BASE + (t.columns || []).slice(0, MAX_COLS).length * ROW_H + 8 + GAP_Y;
+            }, 0) - GAP_Y;
+            let col3Y = Math.max(START_Y, (Math.max(col1Y, col2Y) - totalFactHeight) / 2);
+
+            factTables.forEach((table) => {
+                const h = NODE_H_BASE + (table.columns || []).slice(0, MAX_COLS).length * ROW_H + 8;
+                modelData.nodes[table.idx].x = START_X + GAP_X * 2;
+                modelData.nodes[table.idx].y = col3Y;
+                col3Y += h + GAP_Y;
+            });
+
+            render();
+            setTimeout(() => zoomFit(), 100);
+            showToast(`→ Horizontal flow layout applied! Data flows left to right: Dates → Dimensions → Facts.`);
+        }
+
+        // ==========================================
+        // TABLE COLLAPSE/EXPAND
+        // ==========================================
+        let tablesCollapsed = false;
+
+        function toggleAllTables() {
+            tablesCollapsed = !tablesCollapsed;
+
+            // Update icon
+            const icon = document.getElementById('collapse-icon');
+            if (tablesCollapsed) {
+                icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />';
+            } else {
+                icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />';
+            }
+
+            // Toggle collapse state for all tables
+            modelData.nodes.forEach((node, idx) => {
+                modelData.nodes[idx].collapsed = tablesCollapsed;
+            });
+
+            render();
+
+            showToast(tablesCollapsed ? '📦 All tables collapsed (header only)' : '📂 All tables expanded (showing columns)');
+        }
+
+        function toggleTable(tableId) {
+            const idx = modelData.nodes.findIndex(n => (n.id || n.name) === tableId);
+            if (idx >= 0) {
+                modelData.nodes[idx].collapsed = !modelData.nodes[idx].collapsed;
+                render();
+            }
+        }
+
+        // ==========================================
+        // MINIMAP
+        // ==========================================
+        function updateMinimap() {
+            if (!modelData.nodes.length) return;
+
+            const minimap = d3.select('#minimap');
+            minimap.selectAll('*').remove();
+
+            const container = document.getElementById('minimap-container');
+            const mmW = container.offsetWidth;
+            const mmH = container.offsetHeight;
+
+            // Calculate bounds
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            modelData.nodes.forEach(n => {
+                const x = n.x || 0;
+                const y = n.y || 0;
+                const h = NODE_H_BASE + (n.columns || []).slice(0, MAX_COLS).length * ROW_H + 8;
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x + NODE_W);
+                maxY = Math.max(maxY, y + h);
+            });
+
+            const contentW = maxX - minX + 100;
+            const contentH = maxY - minY + 100;
+            const scale = Math.min((mmW - 20) / contentW, (mmH - 25) / contentH);
+
+            // Draw tables as small rectangles
+            modelData.nodes.forEach(n => {
+                const x = ((n.x || 0) - minX + 50) * scale + 5;
+                const y = ((n.y || 0) - minY + 50) * scale + 18;
+                const w = NODE_W * scale;
+                const type = getTableType(n.name);
+                const color = type === 'fact' ? '#3b82f6' : type === 'date' ? '#8b5cf6' : '#10b981';
+
+                minimap.append('rect')
+                    .attr('x', x)
+                    .attr('y', y)
+                    .attr('width', w)
+                    .attr('height', 4)
+                    .attr('fill', color)
+                    .attr('rx', 1);
+            });
+
+            // Store scale info for viewport
+            window.minimapScale = scale;
+            window.minimapOffset = { x: minX - 50, y: minY - 50 };
+
+            updateMinimapViewport();
+        }
+
+        function updateMinimapViewport() {
+            if (!window.svgRef || !currentZoom || !window.minimapScale) return;
+
+            const container = document.getElementById('minimap-container');
+            const mmW = container.offsetWidth;
+            const mmH = container.offsetHeight;
+
+            const svg = window.svgRef;
+            const mainW = svg.node().getBoundingClientRect().width;
+            const mainH = svg.node().getBoundingClientRect().height;
+
+            const transform = d3.zoomTransform(svg.node());
+            const viewportW = mainW / transform.k;
+            const viewportH = mainH / transform.k;
+            const viewportX = -transform.x / transform.k + (window.minimapOffset?.x || 0);
+            const viewportY = -transform.y / transform.k + (window.minimapOffset?.y || 0);
+
+            const scale = window.minimapScale || 0.1;
+            const vpX = viewportX * scale + 5;
+            const vpY = viewportY * scale + 18;
+            const vpW = viewportW * scale;
+            const vpH = viewportH * scale;
+
+            const viewport = document.getElementById('minimap-viewport');
+            viewport.style.left = Math.max(0, Math.min(mmW - vpW, vpX)) + 'px';
+            viewport.style.top = Math.max(18, Math.min(mmH - vpH, vpY)) + 'px';
+            viewport.style.width = Math.min(vpW, mmW - 10) + 'px';
+            viewport.style.height = Math.min(vpH, mmH - 20) + 'px';
+        }
+
+        // ==========================================
+        // TABLE PROPERTIES PANEL
+        // ==========================================
+        let selectedTable = null;
+
+        function showTableDetails(tableId) {
+            const node = modelData.nodes.find(n => (n.id || n.name) === tableId);
+            if (!node) return;
+
+            selectedTable = tableId;
+
+            // Show the section
+            document.getElementById('table-details-section').style.display = 'block';
+
+            // Table name and type
+            const type = getTableType(node.name);
+            document.getElementById('table-name').textContent = node.name;
+            document.getElementById('table-type-label').textContent = type.charAt(0).toUpperCase() + type.slice(1) + ' Table';
+
+            // Type badge color
+            const badge = document.getElementById('table-type-badge');
+            const colorMap = {
+                'fact': 'bg-blue-100 dark:bg-blue-900/40',
+                'dimension': 'bg-emerald-100 dark:bg-emerald-900/40',
+                'date': 'bg-purple-100 dark:bg-purple-900/40'
+            };
+            badge.className = `w-10 h-10 rounded-xl flex items-center justify-center ${colorMap[type] || colorMap.dimension}`;
+
+            // Stats
+            const columns = node.columns || [];
+            document.getElementById('table-col-count').textContent = columns.length;
+            document.getElementById('table-row-count').textContent = node.row_count || '-';
+
+            // Columns list
+            const colList = document.getElementById('table-columns-list');
+            colList.innerHTML = '';
+
+            columns.forEach(col => {
+                const colName = typeof col === 'string' ? col : col.name;
+                const isPK = col.is_primary_key || colName.toLowerCase() === 'id';
+                const isFK = col.is_foreign_key || colName.toLowerCase().endsWith('_id');
+                const icon = isPK ? '🔑' : isFK ? '🔗' : '○';
+                const iconColor = isPK ? 'text-amber-500' : isFK ? 'text-emerald-500' : 'text-slate-400';
+
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-2 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-xs';
+                div.innerHTML = `
+                    <span class="${iconColor} text-[10px]">${icon}</span>
+                    <span class="font-medium text-slate-700 dark:text-slate-200 truncate flex-1">${colName}</span>
+                    ${col.data_type ? `<span class="text-slate-400 dark:text-slate-500 text-[10px] uppercase">${col.data_type}</span>` : ''}
+                `;
+                colList.appendChild(div);
             });
         }
 
-        function getNodeX(n) { return typeof n === 'object' ? n.x : modelData.nodes.find(x => x.id === n || x.name === n)?.x || 0; }
-        function getNodeY(n) { return typeof n === 'object' ? n.y : modelData.nodes.find(x => x.id === n || x.name === n)?.y || 0; }
-        function getTableType(name) { const n = name.toLowerCase(); if (n.includes('fact') || n.includes('trans') || n.includes('order') || n.includes('sales')) return 'fact'; if (n.includes('date') || n.includes('calendar') || n.includes('time')) return 'date'; return 'dimension'; }
+        function closeTableDetails() {
+            document.getElementById('table-details-section').style.display = 'none';
+            selectedTable = null;
+        }
 
-        function dragStart(e, d) { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; }
-        function dragging(e, d) { d.fx = e.x; d.fy = e.y; }
-        function dragEnd(e, d) { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; }
+        function toggleSelectedTable() {
+            if (selectedTable) {
+                toggleTable(selectedTable);
+            }
+        }
 
-        // Render relationship list
+        function focusSelectedTable() {
+            if (!selectedTable || !window.svgRef || !currentZoom) return;
+
+            const node = modelData.nodes.find(n => (n.id || n.name) === selectedTable);
+            if (!node) return;
+
+            const svg = window.svgRef;
+            const W = svg.node().getBoundingClientRect().width;
+            const H = svg.node().getBoundingClientRect().height;
+
+            svg.transition().duration(500).call(
+                currentZoom.transform,
+                d3.zoomIdentity
+                    .translate(W / 2, H / 2)
+                    .scale(1.2)
+                    .translate(-node.x - NODE_W / 2, -node.y - 80)
+            );
+        }
+
+        // ==========================================
+        // RENDER RELATIONSHIP LIST
+        // ==========================================
         function renderRelList() {
             const edges = modelData.edges || [];
             $('#rel-count').text(edges.length);
             const c = $('#rel-list').empty();
-            if (!edges.length) { c.html('<p class="text-sm text-gray-500 italic">No relationships detected</p>'); return; }
 
-            edges.forEach(r => {
+            if (!edges.length) {
+                c.html('<p class="text-sm text-slate-500 dark:text-slate-400 italic text-center py-4">No relationships detected yet. Click "Auto-Detect" to find relationships.</p>');
+                return;
+            }
+
+            edges.forEach((r, idx) => {
+                const relId = r.id || `rel-${idx}`;
                 const fromT = r.from_table || r.source || '?';
                 const toT = r.to_table || r.target || '?';
                 const fromC = r.from_column || r.source_column || '?';
                 const toC = r.to_column || r.target_column || '?';
                 const type = r.relationship_type || r.type || '*:1';
                 const active = r.is_active !== false;
+                const crossFilter = r.cross_filter || r.cross_filter_direction || 'single';
 
                 c.append(`
-                <div class="rel-card ${active ? '' : 'inactive'} ${selectedRel === r.id ? 'selected' : ''}" onclick="selectRel('${r.id}')">
+                <div class="rel-card ${active ? '' : 'inactive'} ${selectedRel === relId ? 'selected' : ''}" 
+                     data-rel-id="${relId}" 
+                     onclick="selectRel('${relId}')">
                     <div class="flex items-center justify-between">
-                        <span class="text-sm font-medium text-gray-700 dark:text-gray-200">${fromT} → ${toT}</span>
-                        <span class="text-xs px-1.5 py-0.5 rounded ${active ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'}">${active ? 'Active' : 'Inactive'}</span>
+                        <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">${fromT} → ${toT}</span>
+                        <div class="flex items-center gap-1.5">
+                            ${crossFilter === 'both' ? '<span class="text-xs text-emerald-600 dark:text-emerald-400">↔</span>' : ''}
+                            <span class="text-xs px-2 py-0.5 rounded-full font-semibold ${active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-400'}">${active ? 'Active' : 'Inactive'}</span>
+                        </div>
                     </div>
-                    <div class="text-xs text-gray-500 mt-1">${fromC} → ${toC} (${type})</div>
+                    <div class="flex items-center justify-between mt-2">
+                        <span class="text-xs text-slate-500 dark:text-slate-400">${fromC} → ${toC}</span>
+                        <span class="text-xs font-bold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-900/30 px-2 py-0.5 rounded">${type}</span>
+                    </div>
                 </div>
             `);
             });
 
-            // Role-playing
+            // Role-playing dimensions (inactive relationships)
             const inactive = edges.filter(r => r.is_active === false);
             const rp = $('#role-playing-list').empty();
             if (inactive.length) {
-                inactive.forEach(r => {
-                    rp.append(`<div class="text-xs p-2 bg-purple-50 dark:bg-purple-900/20 rounded mb-2">
-                    <strong>${r.role_name || r.from_column || '?'}</strong>: ${r.from_table || r.source} → ${r.to_table || r.target}
-                </div>`);
+                inactive.forEach((r, idx) => {
+                    const relId = r.id || `rel-inactive-${idx}`;
+                    rp.append(`
+                    <div class="p-3 bg-purple-50 dark:bg-purple-900/20 rounded-xl border border-purple-200 dark:border-purple-800/50 mb-2">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-purple-700 dark:text-purple-300">${r.role_name || r.from_column || 'Alternate Role'}</span>
+                            <button onclick="generateDAX('${r.from_table || r.source}', '${r.to_table || r.target}')" 
+                                class="text-[10px] font-semibold text-purple-600 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-200 transition">
+                                Generate DAX
+                            </button>
+                        </div>
+                        <span class="text-xs text-purple-600 dark:text-purple-400">${r.from_table || r.source} → ${r.to_table || r.target}</span>
+                    </div>
+                `);
                 });
             } else {
-                rp.html('<p class="text-xs text-gray-500 italic">No inactive relationships</p>');
+                rp.html('<p class="text-xs text-slate-500 dark:text-slate-400 italic text-center py-3">No inactive relationships</p>');
             }
+        }
+
+
+        // Show relationship details when clicked (from canvas or list)
+        function showRelationshipDetails(rel) {
+            if (!rel) return;
+
+            const relId = rel.id || `rel-${modelData.edges.indexOf(rel)}`;
+            selectedRel = relId;
+
+            $('#rel-details-section').show();
+            $('#rel-details').html(`
+            <div class="space-y-4">
+                <!-- From/To Section -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                        <label class="text-[10px] uppercase font-bold text-slate-400 tracking-wide">From (PK)</label>
+                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">${rel.from_table || rel.source}</p>
+                        <p class="text-xs text-brand-600 dark:text-brand-400 font-medium">${rel.from_column || rel.source_column}</p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                        <label class="text-[10px] uppercase font-bold text-slate-400 tracking-wide">To (FK)</label>
+                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">${rel.to_table || rel.target}</p>
+                        <p class="text-xs text-emerald-600 dark:text-emerald-400 font-medium">${rel.to_column || rel.target_column}</p>
+                    </div>
+                </div>
+                
+                <!-- Properties Section -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] uppercase font-bold text-slate-400 tracking-wide">Cardinality</label>
+                        <p class="text-sm font-bold text-slate-800 dark:text-slate-100 mt-1">${rel.relationship_type || rel.type || '*:1'}</p>
+                    </div>
+                    <div>
+                        <label class="text-[10px] uppercase font-bold text-slate-400 tracking-wide">Cross-filter</label>
+                        <p class="text-sm font-semibold mt-1 ${(rel.cross_filter || rel.cross_filter_direction) === 'both' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'}">
+                            ${(rel.cross_filter || rel.cross_filter_direction) === 'both' ? 'Both ↔' : 'Single →'}
+                        </p>
+                    </div>
+                </div>
+                
+                <!-- Status -->
+                <div class="flex items-center gap-2">
+                    <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wide">Status:</span>
+                    <span class="text-xs font-bold px-2 py-1 rounded-full ${rel.is_active !== false ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-400'}">
+                        ${rel.is_active !== false ? '✓ Active' : '○ Inactive'}
+                    </span>
+                </div>
+                
+                <!-- Actions -->
+                <div class="flex gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+                    <button onclick="toggleRel('${relId}')" 
+                        class="flex-1 px-3 py-2 text-xs font-bold rounded-lg transition-all ${rel.is_active !== false ? 'bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-400' : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400'}">
+                        ${rel.is_active !== false ? '⏸ Deactivate' : '▶ Activate'}
+                    </button>
+                    <button onclick="deleteRel('${relId}')" 
+                        class="px-3 py-2 text-xs font-bold bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 rounded-lg transition-all">
+                        🗑 Delete
+                    </button>
+                </div>
+            </div>
+        `);
+
+            // Highlight in list
+            $(`.rel-card`).removeClass('selected');
+            $(`.rel-card[data-rel-id="${relId}"]`).addClass('selected');
         }
 
         function selectRel(id) {
             selectedRel = id;
-            const rel = modelData.edges.find(r => r.id === id);
+            const relIndex = modelData.edges.findIndex(r => (r.id || `rel-${modelData.edges.indexOf(r)}`) === id);
+            const rel = modelData.edges[relIndex >= 0 ? relIndex : modelData.edges.findIndex(r => r.id === id)];
             if (!rel) return;
 
-            renderRelList();
-            $('#rel-details-section').show();
-            $('#rel-details').html(`
-            <div class="space-y-3 text-sm">
-                <div><label class="text-gray-500 dark:text-gray-400">From:</label><p class="font-medium dark:text-white">${rel.from_table || rel.source}[${rel.from_column || rel.source_column}]</p></div>
-                <div><label class="text-gray-500 dark:text-gray-400">To:</label><p class="font-medium dark:text-white">${rel.to_table || rel.target}[${rel.to_column || rel.target_column}]</p></div>
-                <div><label class="text-gray-500 dark:text-gray-400">Cardinality:</label><p class="font-medium dark:text-white">${rel.relationship_type || rel.type || '*:1'}</p></div>
-                <div><label class="text-gray-500 dark:text-gray-400">Cross-filter:</label><p class="font-medium dark:text-white">${rel.cross_filter || rel.cross_filter_direction || 'single'}</p></div>
-                <div class="flex gap-2 pt-2">
-                    <button onclick="toggleRel('${id}')" class="px-3 py-1.5 text-xs font-medium rounded ${rel.is_active !== false ? 'bg-yellow-100 text-yellow-700' : 'bg-green-100 text-green-700'}">${rel.is_active !== false ? 'Deactivate' : 'Activate'}</button>
-                    <button onclick="deleteRel('${id}')" class="px-3 py-1.5 text-xs font-medium bg-red-100 text-red-700 rounded">Delete</button>
-                </div>
-            </div>
-        `);
+            // Highlight on canvas
+            d3.selectAll('.relationship-line').classed('selected', false);
+            d3.select(`.link-group[data-rel-id="${id}"] .relationship-line`).classed('selected', true);
+
+            // Show details
+            showRelationshipDetails(rel);
+
+            // Highlight in list
+            $(`.rel-card`).removeClass('selected');
+            $(`.rel-card[data-rel-id="${id}"]`).addClass('selected');
         }
 
         async function toggleRel(id) {
-            try { await fetch(`/api/datastores/${dsId}/data-model/relationships/${id}/toggle/`, { method: 'POST' }); loadModel(); } catch (e) { console.error(e); }
+            try {
+                await fetch(`/api/datastores/${dsId}/data-model/relationships/${id}/toggle/`, { method: 'POST' });
+                loadModel();
+            } catch (e) {
+                console.error(e);
+                alert('Failed to toggle relationship status');
+            }
         }
 
         async function deleteRel(id) {
-            if (!confirm('Delete this relationship?')) return;
-            try { await fetch(`/api/datastores/${dsId}/data-model/relationships/${id}/`, { method: 'DELETE' }); loadModel(); $('#rel-details-section').hide(); } catch (e) { console.error(e); }
+            if (!confirm('Are you sure you want to delete this relationship?')) return;
+            try {
+                await fetch(`/api/datastores/${dsId}/data-model/relationships/${id}/`, { method: 'DELETE' });
+                loadModel();
+                $('#rel-details-section').hide();
+                selectedRel = null;
+            } catch (e) {
+                console.error(e);
+                alert('Failed to delete relationship');
+            }
+        }
+
+        async function generateDAX(fromTable, toTable) {
+            try {
+                const r = await fetch(`/api/datastores/${dsId}/data-model/dax/userelationship/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ from_table: fromTable, to_table: toTable })
+                });
+                const d = await r.json();
+                if (d.dax_code) {
+                    alert('DAX Code:\n\n' + d.dax_code);
+                }
+            } catch (e) {
+                console.error(e);
+                alert('Failed to generate DAX code');
+            }
         }
 
         function manageRels() { $('#props-panel').toggleClass('hidden'); }
@@ -731,6 +2890,388 @@
                 closeNewRelModal();
                 loadModel();
             } catch (e) { console.error(e); alert('Failed to create relationship'); }
+        }
+
+        // ==========================================
+        // PHASE 5: ADVANCED FEATURES
+        // ==========================================
+
+        // Data storage for advanced features
+        let hierarchies = [];
+        let calculatedColumns = [];
+        let measures = [];
+        let hierarchyLevels = [];
+
+        // -------------------------------------------
+        // HIERARCHIES
+        // -------------------------------------------
+        function openHierarchyBuilder() {
+            // Populate table dropdown
+            const tableSelect = document.getElementById('hierarchy-table');
+            tableSelect.innerHTML = '<option value="">Select a table...</option>';
+            modelData.nodes.forEach(node => {
+                tableSelect.innerHTML += `<option value="${node.name}">${node.name}</option>`;
+            });
+
+            // Reset levels
+            hierarchyLevels = [];
+            document.getElementById('hierarchy-levels').innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Select columns below to add levels</p>';
+            document.getElementById('hierarchy-name').value = '';
+
+            document.getElementById('hierarchy-modal').classList.remove('hidden');
+        }
+
+        function closeHierarchyModal() {
+            document.getElementById('hierarchy-modal').classList.add('hidden');
+        }
+
+        function loadHierarchyColumns() {
+            const tableName = document.getElementById('hierarchy-table').value;
+            const columnsDiv = document.getElementById('hierarchy-columns');
+
+            if (!tableName) {
+                columnsDiv.innerHTML = '<p class="text-xs text-slate-400 col-span-2 text-center py-2">Select a table first</p>';
+                return;
+            }
+
+            const table = modelData.nodes.find(n => n.name === tableName);
+            const columns = table?.columns || [];
+
+            columnsDiv.innerHTML = '';
+            columns.forEach((col, idx) => {
+                const colName = typeof col === 'string' ? col : col.name;
+                const btn = document.createElement('button');
+                btn.className = 'text-xs px-3 py-2 rounded-lg border-2 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/30 transition text-left truncate';
+                btn.textContent = colName;
+                btn.onclick = () => addHierarchyLevel(colName);
+                columnsDiv.appendChild(btn);
+            });
+        }
+
+        function addHierarchyLevel(columnName) {
+            if (hierarchyLevels.includes(columnName)) {
+                showToast('⚠️ Column already in hierarchy');
+                return;
+            }
+
+            hierarchyLevels.push(columnName);
+            renderHierarchyLevels();
+        }
+
+        function removeHierarchyLevel(idx) {
+            hierarchyLevels.splice(idx, 1);
+            renderHierarchyLevels();
+        }
+
+        function renderHierarchyLevels() {
+            const container = document.getElementById('hierarchy-levels');
+
+            if (hierarchyLevels.length === 0) {
+                container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Select columns below to add levels</p>';
+                return;
+            }
+
+            container.innerHTML = '';
+            hierarchyLevels.forEach((level, idx) => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-2 bg-white dark:bg-slate-800 rounded-lg px-3 py-2 border border-slate-200 dark:border-slate-700 cursor-move';
+                div.innerHTML = `
+                    <span class="text-xs font-medium text-amber-600 dark:text-amber-400 w-5">${idx + 1}.</span>
+                    <span class="flex-1 text-sm text-slate-700 dark:text-slate-200 truncate">${level}</span>
+                    <button onclick="removeHierarchyLevel(${idx})" class="text-slate-400 hover:text-red-500 transition">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function createHierarchy() {
+            const name = document.getElementById('hierarchy-name').value.trim();
+            const table = document.getElementById('hierarchy-table').value;
+
+            if (!name) {
+                showToast('⚠️ Please enter a hierarchy name');
+                return;
+            }
+            if (!table) {
+                showToast('⚠️ Please select a table');
+                return;
+            }
+            if (hierarchyLevels.length < 2) {
+                showToast('⚠️ At least 2 levels required');
+                return;
+            }
+
+            hierarchies.push({
+                id: Date.now(),
+                name,
+                table,
+                levels: [...hierarchyLevels]
+            });
+
+            closeHierarchyModal();
+            renderHierarchiesList();
+            showToast(`✅ Hierarchy "${name}" created with ${hierarchyLevels.length} levels`);
+        }
+
+        function renderHierarchiesList() {
+            const container = document.getElementById('hierarchies-list');
+
+            if (hierarchies.length === 0) {
+                container.innerHTML = '<p class="text-xs text-slate-500 dark:text-slate-400 italic text-center py-2">No hierarchies created yet</p>';
+                return;
+            }
+
+            container.innerHTML = '';
+            hierarchies.forEach(h => {
+                const div = document.createElement('div');
+                div.className = 'bg-amber-50 dark:bg-amber-900/20 rounded-xl p-3 border border-amber-200 dark:border-amber-800/50';
+                div.innerHTML = `
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-sm font-bold text-amber-700 dark:text-amber-300">${h.name}</span>
+                        <button onclick="deleteHierarchy(${h.id})" class="text-xs text-slate-400 hover:text-red-500 transition">Delete</button>
+                    </div>
+                    <div class="text-xs text-amber-600 dark:text-amber-400">
+                        ${h.levels.join(' → ')}
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function deleteHierarchy(id) {
+            hierarchies = hierarchies.filter(h => h.id !== id);
+            renderHierarchiesList();
+            showToast('🗑️ Hierarchy deleted');
+        }
+
+        // -------------------------------------------
+        // CALCULATED COLUMNS
+        // -------------------------------------------
+        function openCalcColumnBuilder() {
+            // Populate table dropdown
+            const tableSelect = document.getElementById('calc-table');
+            tableSelect.innerHTML = '<option value="">Select table...</option>';
+            modelData.nodes.forEach(node => {
+                tableSelect.innerHTML += `<option value="${node.name}">${node.name}</option>`;
+            });
+
+            document.getElementById('calc-column-name').value = '';
+            document.getElementById('calc-expression').value = '';
+
+            document.getElementById('calc-column-modal').classList.remove('hidden');
+        }
+
+        function closeCalcColumnModal() {
+            document.getElementById('calc-column-modal').classList.add('hidden');
+        }
+
+        function insertCalcFunction(funcName) {
+            const textarea = document.getElementById('calc-expression');
+            const templates = {
+                'IF': 'IF([Condition], TrueValue, FalseValue)',
+                'SWITCH': 'SWITCH([Column], Value1, Result1, Value2, Result2, DefaultResult)',
+                'FORMAT': 'FORMAT([Column], "Format String")',
+                'YEAR': 'YEAR([DateColumn])',
+                'MONTH': 'MONTH([DateColumn])',
+                'CONCATENATE': 'CONCATENATE([Column1], [Column2])'
+            };
+            textarea.value += templates[funcName] || funcName + '()';
+            textarea.focus();
+        }
+
+        function saveCalcColumn() {
+            const table = document.getElementById('calc-table').value;
+            const name = document.getElementById('calc-column-name').value.trim();
+            const expression = document.getElementById('calc-expression').value.trim();
+
+            if (!table || !name || !expression) {
+                showToast('⚠️ Please fill in all fields');
+                return;
+            }
+
+            calculatedColumns.push({
+                id: Date.now(),
+                table,
+                name,
+                expression
+            });
+
+            closeCalcColumnModal();
+            renderCalcColumnsList();
+            showToast(`✅ Calculated column "${name}" created`);
+        }
+
+        function copyCalcColumnDAX() {
+            const table = document.getElementById('calc-table').value;
+            const name = document.getElementById('calc-column-name').value.trim();
+            const expression = document.getElementById('calc-expression').value.trim();
+
+            const dax = `${name} = ${expression}`;
+            navigator.clipboard.writeText(dax);
+            showToast('📋 DAX copied to clipboard');
+        }
+
+        function renderCalcColumnsList() {
+            const container = document.getElementById('calc-columns-list');
+
+            if (calculatedColumns.length === 0) {
+                container.innerHTML = '<p class="text-xs text-slate-500 dark:text-slate-400 italic text-center py-2">No calculated columns</p>';
+                return;
+            }
+
+            container.innerHTML = '';
+            calculatedColumns.forEach(cc => {
+                const div = document.createElement('div');
+                div.className = 'bg-cyan-50 dark:bg-cyan-900/20 rounded-xl p-3 border border-cyan-200 dark:border-cyan-800/50';
+                div.innerHTML = `
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-sm font-bold text-cyan-700 dark:text-cyan-300">${cc.name}</span>
+                        <button onclick="deleteCalcColumn(${cc.id})" class="text-xs text-slate-400 hover:text-red-500 transition">Delete</button>
+                    </div>
+                    <div class="text-xs text-cyan-600 dark:text-cyan-400 font-mono truncate">${cc.expression}</div>
+                    <div class="text-[10px] text-slate-400 mt-1">${cc.table}</div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function deleteCalcColumn(id) {
+            calculatedColumns = calculatedColumns.filter(c => c.id !== id);
+            renderCalcColumnsList();
+            showToast('🗑️ Calculated column deleted');
+        }
+
+        // -------------------------------------------
+        // MEASURES
+        // -------------------------------------------
+        function openMeasureBuilder() {
+            // Populate table dropdown
+            const tableSelect = document.getElementById('measure-table');
+            tableSelect.innerHTML = '<option value="">Select table...</option>';
+            modelData.nodes.forEach(node => {
+                tableSelect.innerHTML += `<option value="${node.name}">${node.name}</option>`;
+            });
+
+            document.getElementById('measure-name').value = '';
+            document.getElementById('measure-expression').value = '';
+            document.getElementById('measure-template').value = '';
+            document.getElementById('measure-format').value = '';
+
+            document.getElementById('measure-modal').classList.remove('hidden');
+        }
+
+        function closeMeasureModal() {
+            document.getElementById('measure-modal').classList.add('hidden');
+        }
+
+        function applyMeasureTemplate() {
+            const template = document.getElementById('measure-template').value;
+            const textarea = document.getElementById('measure-expression');
+
+            const templates = {
+                'sum': 'SUM(Table[Column])',
+                'count': 'COUNT(Table[Column])',
+                'countrows': 'COUNTROWS(Table)',
+                'average': 'AVERAGE(Table[Column])',
+                'min': 'MIN(Table[Column])',
+                'max': 'MAX(Table[Column])',
+                'distinctcount': 'DISTINCTCOUNT(Table[Column])',
+                'calculate': 'CALCULATE(\n    SUM(Table[Column]),\n    Filter1,\n    Filter2\n)',
+                'sumx': 'SUMX(\n    Table,\n    [Column1] * [Column2]\n)',
+                'divide': 'DIVIDE(\n    [Numerator Measure],\n    [Denominator Measure],\n    0\n)',
+                'ytd': 'TOTALYTD(\n    SUM(Sales[Amount]),\n    \'Date\'[Date]\n)',
+                'mom': 'VAR CurrentMonth = SUM(Sales[Amount])\nVAR PreviousMonth = CALCULATE(SUM(Sales[Amount]), PREVIOUSMONTH(\'Date\'[Date]))\nRETURN\nDIVIDE(CurrentMonth - PreviousMonth, PreviousMonth)'
+            };
+
+            if (templates[template]) {
+                textarea.value = templates[template];
+            }
+        }
+
+        function saveMeasure() {
+            const table = document.getElementById('measure-table').value;
+            const name = document.getElementById('measure-name').value.trim();
+            const expression = document.getElementById('measure-expression').value.trim();
+            const format = document.getElementById('measure-format').value;
+
+            if (!table || !name || !expression) {
+                showToast('⚠️ Please fill in all required fields');
+                return;
+            }
+
+            measures.push({
+                id: Date.now(),
+                table,
+                name,
+                expression,
+                format
+            });
+
+            closeMeasureModal();
+            renderMeasuresList();
+            showToast(`✅ Measure "${name}" created`);
+        }
+
+        function copyMeasureDAX() {
+            const name = document.getElementById('measure-name').value.trim() || 'Measure';
+            const expression = document.getElementById('measure-expression').value.trim();
+
+            const dax = `${name} = ${expression}`;
+            navigator.clipboard.writeText(dax);
+            showToast('📋 DAX copied to clipboard');
+        }
+
+        function addQuickMeasure(type) {
+            // Pre-fill the measure builder with a template
+            openMeasureBuilder();
+            document.getElementById('measure-template').value = type;
+            applyMeasureTemplate();
+
+            // Auto-generate name
+            const names = {
+                'sum': 'Total ',
+                'count': 'Count of ',
+                'average': 'Average ',
+                'distinctcount': 'Distinct '
+            };
+            document.getElementById('measure-name').value = names[type] || '';
+        }
+
+        function renderMeasuresList() {
+            const container = document.getElementById('measures-list');
+
+            if (measures.length === 0) {
+                container.innerHTML = '<p class="text-xs text-slate-500 dark:text-slate-400 italic text-center py-2">No measures defined</p>';
+                return;
+            }
+
+            container.innerHTML = '';
+            measures.forEach(m => {
+                const div = document.createElement('div');
+                div.className = 'bg-rose-50 dark:bg-rose-900/20 rounded-xl p-3 border border-rose-200 dark:border-rose-800/50';
+                div.innerHTML = `
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-sm font-bold text-rose-700 dark:text-rose-300">${m.name}</span>
+                        <button onclick="deleteMeasure(${m.id})" class="text-xs text-slate-400 hover:text-red-500 transition">Delete</button>
+                    </div>
+                    <div class="text-xs text-rose-600 dark:text-rose-400 font-mono truncate">${m.expression.split('\n')[0]}${m.expression.includes('\n') ? '...' : ''}</div>
+                    <div class="flex items-center gap-2 mt-1">
+                        <span class="text-[10px] text-slate-400">${m.table}</span>
+                        ${m.format ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400">${m.format}</span>` : ''}
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function deleteMeasure(id) {
+            measures = measures.filter(m => m.id !== id);
+            renderMeasuresList();
+            showToast('🗑️ Measure deleted');
         }
     </script>
 </body>
