@@ -43,13 +43,34 @@ logger = logging.getLogger(__name__)
 # =============================================================================
 
 def ensure_db_connection():
-    """Ensure database connection is fresh for the worker process."""
+    """
+    Ensure database connection is fresh for the worker process.
+    
+    Critical for handling multiple simultaneous uploads:
+    - Closes stale connections that might hold locks
+    - Retries connection establishment
+    - Prevents SQLite database locking issues
+    """
+    import time
+    
+    # Always close old connections first (prevents lock issues)
     close_old_connections()
-    try:
-        connection.ensure_connection()
-    except Exception as e:
-        logger.warning(f"Database connection issue: {e}")
-        close_old_connections()
+    
+    # Try to establish connection with retry logic
+    max_retries = 3
+    for attempt in range(max_retries):
+        try:
+            connection.ensure_connection()
+            logger.debug(f"Database connection established (attempt {attempt + 1})")
+            return
+        except Exception as e:
+            logger.warning(f"Database connection attempt {attempt + 1}/{max_retries} failed: {e}")
+            close_old_connections()
+            if attempt < max_retries - 1:
+                time.sleep(0.5 * (attempt + 1))  # Exponential backoff
+            else:
+                logger.error(f"Failed to establish database connection after {max_retries} attempts")
+                raise
 
 
 def get_task_status(task_id: str) -> Dict[str, Any]:

@@ -32,9 +32,16 @@
             border: 1px solid rgba(255, 255, 255, 0.3);
         }
 
-        .dark .glass-effect {
+        .dark .glass-effect,
+        .dark .feature-card {
             background: rgba(15, 23, 42, 0.7);
             border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Fix for white background in dropdown options */
+        .dark select option {
+            background-color: #0f172a;
+            color: #f1f5f9;
         }
 
         .feature-card {
@@ -357,7 +364,7 @@
     </footer>
 
     <script>
-        const THEME_KEY = 'ldai-theme';
+        const THEME_KEY = 'theme';
         const themeToggle = document.getElementById('theme-toggle');
         function applyTheme(theme) {
             const isDark = theme === 'dark';
@@ -366,10 +373,11 @@
                 themeToggle.innerHTML = `<span class="text-lg">${isDark ? '☀️' : '🌙'}</span><span>${isDark ? 'Light Mode' : 'Dark Mode'}</span>`;
             }
         }
-        const storedTheme = localStorage.getItem(THEME_KEY) || 'light';
+        const storedTheme = localStorage.getItem(THEME_KEY) || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
         applyTheme(storedTheme);
         themeToggle?.addEventListener('click', () => {
-            const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+            const isDark = document.documentElement.classList.toggle('dark');
+            const nextTheme = isDark ? 'dark' : 'light';
             localStorage.setItem(THEME_KEY, nextTheme);
             applyTheme(nextTheme);
         });

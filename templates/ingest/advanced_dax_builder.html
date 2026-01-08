@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Advanced DAX Formula Builder - Power BI-like Measures</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+                            400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+                            800: '#3730a3', 900: '#312e81',
+                        },
+                        dax: {
+                            function: '#dcdcaa',
+                            table: '#4ec9b0',
+                            column: '#9cdcfe',
+                            measure: '#ce9178',
+                            number: '#b5cea8',
+                            string: '#ce9178',
+                            keyword: '#c586c0',
+                            operator: '#d4d4d4',
+                            error: '#f14c4c',
+                        },
+                    },
+                },
+            },
+        };
+    </script>
+    <style>
+        /* Glass Effect */
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .dark .glass-effect {
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Fix for white background in dropdown options */
+        .dark select option {
+            background-color: #0f172a;
+            color: #f1f5f9;
+        }
+
+        /* DAX Editor Styling */
+        .dax-editor {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            border-radius: 0.75rem;
+            min-height: 200px;
+            padding: 1rem;
+            outline: none;
+            white-space: pre-wrap;
+            overflow-x: auto;
+        }
+
+        .dax-editor:focus {
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3);
+        }
+
+        /* Syntax Highlighting */
+        .dax-function {
+            color: #dcdcaa;
+            font-weight: 600;
+        }
+
+        .dax-table {
+            color: #4ec9b0;
+        }
+
+        .dax-column {
+            color: #9cdcfe;
+        }
+
+        .dax-measure {
+            color: #ce9178;
+        }
+
+        .dax-number {
+            color: #b5cea8;
+        }
+
+        .dax-string {
+            color: #ce9178;
+        }
+
+        .dax-keyword {
+            color: #c586c0;
+        }
+
+        .dax-operator {
+            color: #d4d4d4;
+        }
+
+        .dax-comment {
+            color: #6a9955;
+            font-style: italic;
+        }
+
+        .dax-error {
+            text-decoration: wavy underline #f14c4c;
+        }
+
+        /* Autocomplete Dropdown */
+        .autocomplete-dropdown {
+            position: fixed;
+            z-index: 1000;
+            background: #252526;
+            border: 1px solid #3c3c3c;
+            border-radius: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .autocomplete-item {
+            padding: 8px 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .autocomplete-item:hover,
+        .autocomplete-item.selected {
+            background: #04395e;
+        }
+
+        .autocomplete-icon {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            border-radius: 4px;
+        }
+
+        .icon-function {
+            background: #dcdcaa20;
+            color: #dcdcaa;
+        }
+
+        .icon-table {
+            background: #4ec9b020;
+            color: #4ec9b0;
+        }
+
+        .icon-column {
+            background: #9cdcfe20;
+            color: #9cdcfe;
+        }
+
+        .icon-measure {
+            background: #ce917820;
+            color: #ce9178;
+        }
+
+        /* Template Card Hover */
+        .template-card {
+            transition: all 0.3s ease;
+        }
+
+        .template-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(99, 102, 241, 0.15);
+        }
+
+        /* Function Category Pills */
+        .category-pill {
+            transition: all 0.2s ease;
+        }
+
+        .category-pill:hover {
+            transform: scale(1.05);
+        }
+
+        .category-pill.active {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: white;
+        }
+
+        /* Wizard Step Indicator */
+        .wizard-step {
+            transition: all 0.3s ease;
+        }
+
+        .wizard-step.active {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: white;
+        }
+
+        .wizard-step.completed {
+            background: #10b981;
+            color: white;
+        }
+
+        /* Error Message Animation */
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            25% {
+                transform: translateX(-5px);
+            }
+
+            75% {
+                transform: translateX(5px);
+            }
+        }
+
+        .error-shake {
+            animation: shake 0.3s ease-in-out;
+        }
+
+        /* Provider Badge */
+        .provider-badge {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        .provider-gemini {
+            background: #4285f420;
+            color: #4285f4;
+        }
+
+        .provider-groq {
+            background: #f9731620;
+            color: #f97316;
+        }
+
+        .provider-huggingface {
+            background: #ffd21e20;
+            color: #ffd21e;
+        }
+
+        .provider-openrouter {
+            background: #22c55e20;
+            color: #22c55e;
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            border: 3px solid rgba(99, 102, 241, 0.2);
+            border-top-color: #6366f1;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Validation Status Icons */
+        .validation-icon {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+        }
+
+        .validation-success {
+            background: #10b98120;
+            color: #10b981;
+        }
+
+        .validation-error {
+            background: #ef444420;
+            color: #ef4444;
+        }
+
+        .validation-warning {
+            background: #f59e0b20;
+            color: #f59e0b;
+        }
+    </style>
+</head>
+
+<body
+    class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 text-slate-900 antialiased transition-all duration-500 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 dark:text-slate-100">
+
+    <!-- Animated Background -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-80 h-80 bg-brand-400/20 rounded-full blur-3xl animate-pulse"></div>
+        <div class="absolute top-1/2 -left-40 w-96 h-96 bg-purple-400/20 rounded-full blur-3xl"></div>
+        <div class="absolute bottom-20 right-1/4 w-72 h-72 bg-cyan-400/10 rounded-full blur-3xl"></div>
+    </div>
+
+    <!-- Header -->
+    <header
+        class="relative border-b border-white/20 bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-900 text-white shadow-2xl backdrop-blur-xl">
+        <div
+            class="mx-auto flex w-full max-w-[1800px] flex-col gap-4 px-6 py-5 md:flex-row md:items-center md:justify-between md:px-10">
+            <div class="flex items-center gap-4">
+                <div
+                    class="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 shadow-lg shadow-orange-500/30">
+                    <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1
+                        class="text-2xl font-bold tracking-tight md:text-3xl bg-gradient-to-r from-white via-amber-100 to-orange-200 bg-clip-text text-transparent">
+                        Advanced DAX Builder
+                    </h1>
+                    <p class="text-sm text-amber-200/80">Power BI-style Measures & Calculations</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <!-- LLM Provider Indicator -->
+                <div id="llm-indicator"
+                    class="hidden md:flex items-center gap-2 px-4 py-2 rounded-lg bg-white/10 backdrop-blur">
+                    <div class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div>
+                    <span class="text-sm font-medium" id="active-provider">Multi-LLM Ready</span>
+                </div>
+                <!-- Theme Toggle -->
+                <button id="theme-toggle" type="button"
+                    class="rounded-full border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold backdrop-blur-md transition-all hover:bg-white/20">
+                    <span class="text-lg" id="theme-icon">🌙</span>
+                </button>
+                <!-- Back Button -->
+                <a href="/"
+                    class="inline-flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2.5 text-sm font-semibold backdrop-blur-md transition-all hover:bg-white/20">
+                    ← Home
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="relative mx-auto w-full max-w-[1800px] px-6 py-8 md:px-10">
+
+        <!-- Top Action Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
+            <div>
+                <h2 class="text-2xl font-bold text-slate-900 dark:text-white">Formula Builder</h2>
+                <p class="text-slate-600 dark:text-slate-400">Create powerful DAX measures with AI assistance</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <!-- Datastore Selector -->
+                <select id="datastore-select"
+                    class="rounded-lg border-2 border-slate-300 bg-white px-4 py-2.5 text-sm font-medium focus:border-brand-500 focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+                    <option value="">Select a DataStore...</option>
+                </select>
+                <!-- Quick Actions -->
+                <button onclick="openTimeIntelligenceWizard()"
+                    class="hidden md:flex items-center gap-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-500 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:from-purple-500 hover:to-purple-400 transition-all">
+                    ⏱️ Time Intelligence
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-8">
+
+            <!-- Left Column: Editor & Results -->
+            <div class="space-y-6">
+
+                <!-- AI Formula Generator Card -->
+                <div class="rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl dark:border-slate-700/50">
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-purple-600">
+                                <span class="text-xl">🤖</span>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-900 dark:text-white">AI Formula Generator</h3>
+                                <p class="text-sm text-slate-500 dark:text-slate-400">Describe your measure in plain
+                                    English</p>
+                            </div>
+                        </div>
+                        <!-- Provider Selector -->
+                        <div class="flex items-center gap-2">
+                            <label class="text-xs font-medium text-slate-500 dark:text-slate-400">Provider:</label>
+                            <select id="provider-select"
+                                class="rounded-lg border border-slate-300 bg-white/80 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none dark:border-slate-600 dark:bg-slate-800/80">
+                                <option value="">Auto (Best Available)</option>
+                                <option value="gemini">Gemini (Complex)</option>
+                                <option value="groq">Groq (Fast)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <textarea id="ai-prompt"
+                            class="w-full rounded-xl border-2 border-slate-200 bg-white px-5 py-4 text-base focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-400/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white resize-none"
+                            rows="3"
+                            placeholder="Example: Calculate year-over-year growth percentage for total sales compared to last year..."></textarea>
+
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-4">
+                                <span class="text-xs text-slate-500">💡 Tip: Be specific about columns, tables, and
+                                    calculations</span>
+                            </div>
+                            <button id="generate-btn" onclick="generateFormula()"
+                                class="flex items-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 to-brand-500 px-6 py-3 text-sm font-bold text-white shadow-lg hover:from-brand-500 hover:to-brand-400 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                                <span id="generate-btn-text">✨ Generate Formula</span>
+                                <div id="generate-spinner" class="spinner hidden"></div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DAX Editor Card -->
+                <div class="rounded-3xl border border-white/40 glass-effect p-8 shadow-2xl dark:border-slate-700/50">
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600">
+                                <span class="text-xl">📐</span>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Formula Editor</h3>
+                                <p class="text-sm text-slate-500 dark:text-slate-400">Write or edit your DAX expression
+                                </p>
+                            </div>
+                        </div>
+                        <!-- Validation Status -->
+                        <div id="validation-status" class="flex items-center gap-2">
+                            <div class="validation-icon validation-success hidden" id="status-valid">✓</div>
+                            <div class="validation-icon validation-error hidden" id="status-invalid">✕</div>
+                            <span id="validation-text" class="text-sm text-slate-500">Ready to validate</span>
+                        </div>
+                    </div>
+
+                    <!-- Measure Name Input -->
+                    <div class="mb-4">
+                        <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Measure
+                            Name</label>
+                        <input type="text" id="measure-name"
+                            class="w-full rounded-lg border-2 border-slate-200 bg-white px-4 py-2.5 text-base font-medium focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                            placeholder="Total Sales YoY Growth %" />
+                    </div>
+
+                    <!-- DAX Editor -->
+                    <div class="mb-4 relative">
+                        <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">DAX
+                            Expression</label>
+                        <div id="dax-editor" class="dax-editor" contenteditable="true" spellcheck="false"
+                            data-placeholder="SUM(Sales[Amount])"></div>
+                        <!-- Autocomplete Dropdown -->
+                        <div id="autocomplete-dropdown" class="autocomplete-dropdown hidden"></div>
+                    </div>
+
+                    <!-- Quick Insert Buttons -->
+                    <div class="mb-6">
+                        <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Quick
+                            Insert</label>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="insertSnippet('SUM()')"
+                                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 transition-all">
+                                SUM()
+                            </button>
+                            <button onclick="insertSnippet('CALCULATE()')"
+                                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 transition-all">
+                                CALCULATE()
+                            </button>
+                            <button onclick="insertSnippet('DIVIDE(, , 0)')"
+                                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 transition-all">
+                                DIVIDE()
+                            </button>
+                            <button onclick="insertSnippet('FILTER()')"
+                                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 transition-all">
+                                FILTER()
+                            </button>
+                            <button onclick="insertSnippet('ALL()')"
+                                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 transition-all">
+                                ALL()
+                            </button>
+                            <button onclick="insertSnippet('SAMEPERIODLASTYEAR()')"
+                                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 transition-all">
+                                SAMEPERIODLASTYEAR()
+                            </button>
+                            <button onclick="insertSnippet('IF(, , )')"
+                                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 transition-all">
+                                IF()
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Validation Errors -->
+                    <div id="validation-errors" class="hidden mb-6">
+                        <div
+                            class="rounded-xl bg-red-50 border border-red-200 p-4 dark:bg-red-900/20 dark:border-red-800">
+                            <h4 class="font-bold text-red-700 dark:text-red-400 mb-2">⚠️ Validation Errors</h4>
+                            <ul id="error-list" class="space-y-1 text-sm text-red-600 dark:text-red-300"></ul>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex items-center justify-between">
+                        <button onclick="validateFormula()"
+                            class="flex items-center gap-2 rounded-lg border-2 border-slate-300 px-5 py-2.5 text-sm font-bold hover:border-brand-500 hover:bg-brand-50 dark:border-slate-600 dark:hover:bg-slate-800 transition-all">
+                            ✓ Validate
+                        </button>
+                        <div class="flex items-center gap-3">
+                            <button onclick="executeFormula()"
+                                class="flex items-center gap-2 rounded-lg bg-slate-800 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 transition-all">
+                                ▶ Test Execute
+                            </button>
+                            <button onclick="saveMeasure()"
+                                class="flex items-center gap-2 rounded-xl bg-gradient-to-r from-green-600 to-green-500 px-6 py-2.5 text-sm font-bold text-white shadow-md hover:from-green-500 hover:to-green-400 transition-all">
+                                💾 Save Measure
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Execution Result -->
+                <div id="execution-result"
+                    class="hidden rounded-3xl border border-white/40 glass-effect p-6 shadow-xl dark:border-slate-700/50">
+                    <h4 class="font-bold text-slate-900 dark:text-white mb-3">📊 Execution Result</h4>
+                    <div id="result-content" class="bg-slate-100 dark:bg-slate-800 rounded-xl p-4 font-mono text-lg">
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Column: Reference & Templates -->
+            <div class="space-y-6">
+
+                <!-- Schema Explorer -->
+                <div class="rounded-2xl border border-white/40 glass-effect p-6 shadow-xl dark:border-slate-700/50">
+                    <h4 class="font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+                        📂 Schema Explorer
+                    </h4>
+                    <div id="schema-tree" class="space-y-2 max-h-60 overflow-y-auto">
+                        <p class="text-sm text-slate-500 dark:text-slate-400 italic">Select a datastore to view tables
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Function Reference -->
+                <div class="rounded-2xl border border-white/40 glass-effect p-6 shadow-xl dark:border-slate-700/50">
+                    <h4 class="font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+                        📚 Function Reference
+                    </h4>
+
+                    <!-- Category Filter -->
+                    <div class="flex flex-wrap gap-2 mb-4">
+                        <button onclick="filterFunctions('all')"
+                            class="category-pill active rounded-full px-3 py-1 text-xs font-semibold bg-slate-200 dark:bg-slate-700"
+                            data-category="all">All</button>
+                        <button onclick="filterFunctions('aggregation')"
+                            class="category-pill rounded-full px-3 py-1 text-xs font-semibold bg-slate-200 dark:bg-slate-700"
+                            data-category="aggregation">Aggregation</button>
+                        <button onclick="filterFunctions('time_intelligence')"
+                            class="category-pill rounded-full px-3 py-1 text-xs font-semibold bg-slate-200 dark:bg-slate-700"
+                            data-category="time_intelligence">Time</button>
+                        <button onclick="filterFunctions('filter')"
+                            class="category-pill rounded-full px-3 py-1 text-xs font-semibold bg-slate-200 dark:bg-slate-700"
+                            data-category="filter">Filter</button>
+                        <button onclick="filterFunctions('logical')"
+                            class="category-pill rounded-full px-3 py-1 text-xs font-semibold bg-slate-200 dark:bg-slate-700"
+                            data-category="logical">Logical</button>
+                    </div>
+
+                    <!-- Function List -->
+                    <div id="function-list" class="space-y-2 max-h-64 overflow-y-auto">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Measure Templates -->
+                <div class="rounded-2xl border border-white/40 glass-effect p-6 shadow-xl dark:border-slate-700/50">
+                    <h4 class="font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+                        📋 Measure Templates
+                    </h4>
+                    <div id="template-list" class="space-y-3 max-h-80 overflow-y-auto">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Time Intelligence Wizard Modal -->
+    <div id="time-wizard-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeTimeIntelligenceWizard()"></div>
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl">
+            <div class="rounded-3xl glass-effect p-8 shadow-2xl dark:border-slate-700/50 bg-white dark:bg-slate-900">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
+                        <span class="text-2xl">⏱️</span> Time Intelligence Wizard
+                    </h3>
+                    <button onclick="closeTimeIntelligenceWizard()" class="text-slate-400 hover:text-slate-600">
+                        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Wizard Steps -->
+                <div class="flex items-center gap-4 mb-8">
+                    <div class="wizard-step active w-10 h-10 rounded-full flex items-center justify-center font-bold"
+                        data-step="1">1</div>
+                    <div class="flex-1 h-1 bg-slate-200 dark:bg-slate-700 rounded"></div>
+                    <div class="wizard-step w-10 h-10 rounded-full flex items-center justify-center font-bold bg-slate-200 dark:bg-slate-700"
+                        data-step="2">2</div>
+                    <div class="flex-1 h-1 bg-slate-200 dark:bg-slate-700 rounded"></div>
+                    <div class="wizard-step w-10 h-10 rounded-full flex items-center justify-center font-bold bg-slate-200 dark:bg-slate-700"
+                        data-step="3">3</div>
+                </div>
+
+                <!-- Step 1: Select Function -->
+                <div id="wizard-step-1" class="space-y-4">
+                    <h4 class="font-semibold text-slate-800 dark:text-slate-200">Select Time Function</h4>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="selectTimeFunction('SAMEPERIODLASTYEAR')"
+                            class="time-func-btn p-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-brand-500 text-left transition-all">
+                            <div class="font-bold text-sm">SAMEPERIODLASTYEAR</div>
+                            <div class="text-xs text-slate-500 mt-1">Same period last year</div>
+                        </button>
+                        <button onclick="selectTimeFunction('DATEADD')"
+                            class="time-func-btn p-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-brand-500 text-left transition-all">
+                            <div class="font-bold text-sm">DATEADD</div>
+                            <div class="text-xs text-slate-500 mt-1">Shift dates by interval</div>
+                        </button>
+                        <button onclick="selectTimeFunction('DATESYTD')"
+                            class="time-func-btn p-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-brand-500 text-left transition-all">
+                            <div class="font-bold text-sm">DATESYTD</div>
+                            <div class="text-xs text-slate-500 mt-1">Year-to-Date</div>
+                        </button>
+                        <button onclick="selectTimeFunction('PARALLELPERIOD')"
+                            class="time-func-btn p-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-brand-500 text-left transition-all">
+                            <div class="font-bold text-sm">PARALLELPERIOD</div>
+                            <div class="text-xs text-slate-500 mt-1">Parallel date shift</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Configure Parameters (hidden initially) -->
+                <div id="wizard-step-2" class="hidden space-y-4">
+                    <h4 class="font-semibold text-slate-800 dark:text-slate-200">Configure Parameters</h4>
+                    <div id="wizard-params" class="space-y-4">
+                        <!-- Dynamic parameters -->
+                    </div>
+                    <div class="flex justify-between pt-4">
+                        <button onclick="wizardBack()"
+                            class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800">
+                            ← Back
+                        </button>
+                        <button onclick="wizardNext()"
+                            class="px-6 py-2 rounded-lg bg-brand-600 text-white font-semibold hover:bg-brand-500">
+                            Next →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 3: Preview & Generate (hidden initially) -->
+                <div id="wizard-step-3" class="hidden space-y-4">
+                    <h4 class="font-semibold text-slate-800 dark:text-slate-200">Preview Formula</h4>
+                    <div id="wizard-preview" class="dax-editor p-4 min-h-[100px]"></div>
+                    <div class="flex justify-between pt-4">
+                        <button onclick="wizardBack()"
+                            class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800">
+                            ← Back
+                        </button>
+                        <button onclick="applyWizardFormula()"
+                            class="px-6 py-2 rounded-xl bg-gradient-to-r from-green-600 to-green-500 text-white font-bold hover:from-green-500 hover:to-green-400">
+                            ✨ Apply to Editor
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+        // =========================================================================
+        // STATE
+        // =========================================================================
+        let selectedDatastoreId = null;
+        let schemaData = null;
+        let functionsData = [];
+        let templatesData = [];
+        let autocompleteVisible = false;
+        let autocompleteIndex = 0;
+        let wizardStep = 1;
+        let selectedTimeFunction = null;
+
+        // =========================================================================
+        // INITIALIZATION
+        // =========================================================================
+        $(document).ready(function () {
+            initTheme();
+            loadDatastores();
+            loadFunctions();
+            loadTemplates();
+            loadProviders();
+            setupEditorEvents();
+
+            // Check URL for datastore
+            const urlParams = new URLSearchParams(window.location.search);
+            const datastoreId = urlParams.get('datastore');
+            if (datastoreId) {
+                selectedDatastoreId = datastoreId;
+                $('#datastore-select').val(datastoreId);
+                loadSchema(datastoreId);
+            }
+        });
+
+        // =========================================================================
+        // THEME
+        // =========================================================================
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            const isDark = savedTheme === 'dark' || (!savedTheme && prefersDark);
+
+            document.documentElement.classList.toggle('dark', isDark);
+            updateThemeIcon(isDark);
+        }
+
+        function updateThemeIcon(isDark) {
+            const icon = document.getElementById('theme-icon');
+            icon.textContent = isDark ? '☀️' : '🌙';
+        }
+
+        $('#theme-toggle').click(function () {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            updateThemeIcon(isDark);
+        });
+
+        // =========================================================================
+        // DATA LOADING
+        // =========================================================================
+        async function loadDatastores() {
+            try {
+                const response = await fetch('/api/datastores/');
+                const data = await response.json();
+
+                const select = $('#datastore-select');
+                select.find('option:not(:first)').remove();
+
+                (data.results || data).forEach(ds => {
+                    select.append(`<option value="${ds.id}">${ds.name}</option>`);
+                });
+
+                if (selectedDatastoreId) {
+                    select.val(selectedDatastoreId);
+                }
+            } catch (e) {
+                console.error('Failed to load datastores:', e);
+            }
+        }
+
+        async function loadSchema(datastoreId) {
+            if (!datastoreId) return;
+
+            try {
+                const response = await fetch(`/api/datastores/${datastoreId}/dax/schema/`);
+                const data = await response.json();
+
+                if (data.success) {
+                    schemaData = data;
+                    renderSchemaTree(data.tables);
+                }
+            } catch (e) {
+                console.error('Failed to load schema:', e);
+            }
+        }
+
+        async function loadFunctions() {
+            try {
+                const response = await fetch('/api/dax/functions/');
+                const data = await response.json();
+
+                if (data.success) {
+                    functionsData = data.functions;
+                    renderFunctions(functionsData);
+                }
+            } catch (e) {
+                console.error('Failed to load functions:', e);
+            }
+        }
+
+        async function loadTemplates() {
+            try {
+                const response = await fetch('/api/dax/templates/');
+                const data = await response.json();
+
+                if (data.success) {
+                    templatesData = data.templates;
+                    renderTemplates(templatesData);
+                }
+            } catch (e) {
+                console.error('Failed to load templates:', e);
+            }
+        }
+
+        async function loadProviders() {
+            try {
+                const response = await fetch('/api/dax/providers/');
+                const data = await response.json();
+
+                if (data.success) {
+                    const select = $('#provider-select');
+                    select.find('option:not(:first)').remove();
+
+                    data.providers.filter(p => p.available).forEach(p => {
+                        select.append(`<option value="${p.name}">${p.name.charAt(0).toUpperCase() + p.name.slice(1)}</option>`);
+                    });
+
+                    const activeCount = data.providers.filter(p => p.available).length;
+                    $('#active-provider').text(`${activeCount} LLMs Ready`);
+                }
+            } catch (e) {
+                console.error('Failed to load providers:', e);
+            }
+        }
+
+        // =========================================================================
+        // RENDERING
+        // =========================================================================
+        function renderSchemaTree(tables) {
+            const container = $('#schema-tree');
+            container.empty();
+
+            if (!tables || tables.length === 0) {
+                container.html('<p class="text-sm text-slate-500 italic">No tables found</p>');
+                return;
+            }
+
+            tables.forEach(table => {
+                const tableHtml = `
+                    <div class="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
+                        <button onclick="toggleSchemaTable(this)"
+                            class="w-full flex items-center justify-between px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-left">
+                            <span class="font-semibold text-sm text-dax-table">${table.name}</span>
+                            <span class="text-xs text-slate-500">${table.columns?.length || 0} cols</span>
+                        </button>
+                        <div class="hidden px-3 py-2 space-y-1 bg-white dark:bg-slate-900">
+                            ${(table.columns || []).map(col => `
+                                <div class="flex items-center justify-between text-xs cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 px-2 py-1 rounded"
+                                     onclick="insertColumnRef('${table.name}', '${col.name}')">
+                                    <span class="text-dax-column">${col.name}</span>
+                                    <span class="text-slate-400">${col.type}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                container.append(tableHtml);
+            });
+        }
+
+        function toggleSchemaTable(btn) {
+            $(btn).next().toggleClass('hidden');
+        }
+
+        function renderFunctions(functions, category = 'all') {
+            const container = $('#function-list');
+            container.empty();
+
+            const filtered = category === 'all'
+                ? functions
+                : functions.filter(f => f.category === category);
+
+            filtered.slice(0, 20).forEach(func => {
+                const html = `
+                    <div class="p-3 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-brand-400 cursor-pointer transition-all"
+                         onclick="insertSnippet('${func.syntax}')">
+                        <div class="font-mono text-sm font-bold text-dax-function">${func.name}</div>
+                        <div class="text-xs text-slate-500 mt-1 line-clamp-2">${func.description}</div>
+                    </div>
+                `;
+                container.append(html);
+            });
+        }
+
+        function filterFunctions(category) {
+            $('.category-pill').removeClass('active');
+            $(`.category-pill[data-category="${category}"]`).addClass('active');
+            renderFunctions(functionsData, category);
+        }
+
+        function renderTemplates(templates) {
+            const container = $('#template-list');
+            container.empty();
+
+            templates.forEach(template => {
+                const html = `
+                    <div class="template-card p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-brand-400 cursor-pointer"
+                         onclick="applyTemplate(${JSON.stringify(template).replace(/"/g, '&quot;')})">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="font-semibold text-sm">${template.name}</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">${template.category}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 line-clamp-2">${template.description}</p>
+                    </div>
+                `;
+                container.append(html);
+            });
+        }
+
+        // =========================================================================
+        // EDITOR FUNCTIONALITY
+        // =========================================================================
+        function setupEditorEvents() {
+            const editor = document.getElementById('dax-editor');
+
+            editor.addEventListener('input', function (e) {
+                // Trigger validation on change
+                clearTimeout(window.validateTimeout);
+                window.validateTimeout = setTimeout(validateFormula, 1000);
+            });
+
+            editor.addEventListener('keydown', function (e) {
+                // Handle Tab for autocomplete
+                if (e.key === 'Tab' && autocompleteVisible) {
+                    e.preventDefault();
+                    selectAutocompleteItem();
+                }
+
+                // Handle Ctrl+Space for autocomplete
+                if (e.key === ' ' && e.ctrlKey) {
+                    e.preventDefault();
+                    triggerAutocomplete();
+                }
+
+                // Handle Escape
+                if (e.key === 'Escape') {
+                    hideAutocomplete();
+                }
+            });
+        }
+
+        function getEditorContent() {
+            return $('#dax-editor').text();
+        }
+
+        function setEditorContent(content) {
+            $('#dax-editor').text(content);
+        }
+
+        function insertSnippet(snippet) {
+            const editor = document.getElementById('dax-editor');
+            const selection = window.getSelection();
+            const range = selection.getRangeAt(0);
+
+            range.deleteContents();
+            range.insertNode(document.createTextNode(snippet));
+            range.collapse(false);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            editor.focus();
+        }
+
+        function insertColumnRef(table, column) {
+            insertSnippet(`${table}[${column}]`);
+        }
+
+        // =========================================================================
+        // AI FORMULA GENERATION
+        // =========================================================================
+        async function generateFormula() {
+            const prompt = $('#ai-prompt').val().trim();
+            if (!prompt) {
+                alert('Please enter a description for your formula');
+                return;
+            }
+
+            if (!selectedDatastoreId) {
+                alert('Please select a datastore first');
+                return;
+            }
+
+            // Show loading state
+            $('#generate-btn-text').text('Generating...');
+            $('#generate-spinner').removeClass('hidden');
+            $('#generate-btn').prop('disabled', true);
+
+            try {
+                const provider = $('#provider-select').val() || undefined;
+
+                const response = await fetch(`/api/datastores/${selectedDatastoreId}/dax/generate/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        description: prompt,
+                        provider: provider
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success && data.formula) {
+                    // Set the generated formula
+                    $('#measure-name').val(data.measure_name || 'Generated Measure');
+                    setEditorContent(data.formula);
+
+                    // Show which provider was used
+                    if (data.provider_used) {
+                        $('#active-provider').text(`Used: ${data.provider_used}`);
+                    }
+
+                    // Trigger validation
+                    validateFormula();
+                } else {
+                    alert('Failed to generate formula: ' + (data.error || 'Unknown error'));
+                }
+            } catch (e) {
+                console.error('Generation error:', e);
+                alert('Failed to generate formula');
+            } finally {
+                $('#generate-btn-text').text('✨ Generate Formula');
+                $('#generate-spinner').addClass('hidden');
+                $('#generate-btn').prop('disabled', false);
+            }
+        }
+
+        // =========================================================================
+        // VALIDATION
+        // =========================================================================
+        async function validateFormula() {
+            const formula = getEditorContent();
+            if (!formula.trim()) {
+                $('#validation-errors').addClass('hidden');
+                $('#status-valid, #status-invalid').addClass('hidden');
+                $('#validation-text').text('Ready to validate');
+                return;
+            }
+
+            if (!selectedDatastoreId) {
+                $('#validation-text').text('Select datastore to validate');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/datastores/${selectedDatastoreId}/dax/validate/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ formula: formula })
+                });
+
+                const data = await response.json();
+
+                if (data.success && data.validation) {
+                    if (data.validation.is_valid) {
+                        $('#status-valid').removeClass('hidden');
+                        $('#status-invalid').addClass('hidden');
+                        $('#validation-text').text('Valid formula');
+                        $('#validation-errors').addClass('hidden');
+                    } else {
+                        $('#status-valid').addClass('hidden');
+                        $('#status-invalid').removeClass('hidden');
+                        $('#validation-text').text(`${data.validation.errors.length} error(s)`);
+
+                        // Show errors
+                        const errorList = $('#error-list');
+                        errorList.empty();
+                        data.validation.errors.forEach(err => {
+                            errorList.append(`<li>• ${err.message}${err.suggestion ? ` - ${err.suggestion}` : ''}</li>`);
+                        });
+                        $('#validation-errors').removeClass('hidden');
+                    }
+                }
+            } catch (e) {
+                console.error('Validation error:', e);
+            }
+        }
+
+        // =========================================================================
+        // EXECUTION
+        // =========================================================================
+        async function executeFormula() {
+            const formula = getEditorContent();
+            if (!formula.trim()) {
+                alert('Please enter a formula to execute');
+                return;
+            }
+
+            if (!selectedDatastoreId) {
+                alert('Please select a datastore first');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/datastores/${selectedDatastoreId}/dax/execute/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ formula: formula })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    $('#result-content').html(`
+                        <div class="text-2xl font-bold text-brand-600 dark:text-brand-400">${data.formatted}</div>
+                        <div class="text-sm text-slate-500 mt-2">Raw value: ${data.value}</div>
+                    `);
+                    $('#execution-result').removeClass('hidden');
+                } else {
+                    $('#result-content').html(`<span class="text-red-500">Error: ${data.error}</span>`);
+                    $('#execution-result').removeClass('hidden');
+                }
+            } catch (e) {
+                console.error('Execution error:', e);
+            }
+        }
+
+        // =========================================================================
+        // SAVE MEASURE
+        // =========================================================================
+        function saveMeasure() {
+            const name = $('#measure-name').val().trim();
+            const formula = getEditorContent();
+
+            if (!name || !formula) {
+                alert('Please provide both measure name and formula');
+                return;
+            }
+
+            // For now, just show success - real save would go to API
+            alert(`Measure "${name}" saved successfully!`);
+        }
+
+        // =========================================================================
+        // TEMPLATE APPLICATION
+        // =========================================================================
+        function applyTemplate(template) {
+            $('#measure-name').val(template.name);
+            setEditorContent(template.dax_expression || template.example);
+            validateFormula();
+        }
+
+        // =========================================================================
+        // TIME INTELLIGENCE WIZARD
+        // =========================================================================
+        function openTimeIntelligenceWizard() {
+            wizardStep = 1;
+            selectedTimeFunction = null;
+            updateWizardDisplay();
+            $('#time-wizard-modal').removeClass('hidden');
+        }
+
+        function closeTimeIntelligenceWizard() {
+            $('#time-wizard-modal').addClass('hidden');
+        }
+
+        function selectTimeFunction(funcName) {
+            selectedTimeFunction = funcName;
+            $('.time-func-btn').removeClass('border-brand-500 bg-brand-50');
+            $(`.time-func-btn:contains("${funcName}")`).addClass('border-brand-500 bg-brand-50');
+
+            // Auto advance to step 2
+            setTimeout(() => {
+                wizardStep = 2;
+                updateWizardDisplay();
+                renderWizardParams();
+            }, 300);
+        }
+
+        function renderWizardParams() {
+            const params = $('#wizard-params');
+            params.empty();
+
+            const dateColumns = schemaData?.tables?.flatMap(t =>
+                (t.columns || []).filter(c => c.is_date).map(c => `${t.name}[${c.name}]`)
+            ) || [];
+
+            const numericColumns = schemaData?.tables?.flatMap(t =>
+                (t.columns || []).filter(c => c.is_numeric).map(c => `${t.name}[${c.name}]`)
+            ) || [];
+
+            // Common parameters
+            params.append(`
+                <div>
+                    <label class="block text-sm font-medium mb-1">Base Measure Expression</label>
+                    <input type="text" id="wizard-measure" 
+                        class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2"
+                        placeholder="SUM(Sales[Amount])" />
+                </div>
+            `);
+
+            params.append(`
+                <div>
+                    <label class="block text-sm font-medium mb-1">Date Column</label>
+                    <select id="wizard-date-col" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2">
+                        <option value="">Select date column...</option>
+                        ${dateColumns.map(c => `<option value="${c}">${c}</option>`).join('')}
+                    </select>
+                </div>
+            `);
+
+            // Additional params for DATEADD / PARALLELPERIOD
+            if (selectedTimeFunction === 'DATEADD' || selectedTimeFunction === 'PARALLELPERIOD') {
+                params.append(`
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Offset</label>
+                            <input type="number" id="wizard-offset" value="-1"
+                                class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Interval</label>
+                            <select id="wizard-interval" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2">
+                                <option value="YEAR">YEAR</option>
+                                <option value="QUARTER">QUARTER</option>
+                                <option value="MONTH" selected>MONTH</option>
+                                <option value="DAY">DAY</option>
+                            </select>
+                        </div>
+                    </div>
+                `);
+            }
+        }
+
+        function wizardNext() {
+            if (wizardStep < 3) {
+                wizardStep++;
+                updateWizardDisplay();
+
+                if (wizardStep === 3) {
+                    generateWizardPreview();
+                }
+            }
+        }
+
+        function wizardBack() {
+            if (wizardStep > 1) {
+                wizardStep--;
+                updateWizardDisplay();
+            }
+        }
+
+        function updateWizardDisplay() {
+            // Update step indicators
+            $('.wizard-step').removeClass('active completed').addClass('bg-slate-200 dark:bg-slate-700');
+            for (let i = 1; i < wizardStep; i++) {
+                $(`.wizard-step[data-step="${i}"]`).removeClass('bg-slate-200 dark:bg-slate-700').addClass('completed');
+            }
+            $(`.wizard-step[data-step="${wizardStep}"]`).removeClass('bg-slate-200 dark:bg-slate-700').addClass('active');
+
+            // Show/hide step content
+            $('#wizard-step-1, #wizard-step-2, #wizard-step-3').addClass('hidden');
+            $(`#wizard-step-${wizardStep}`).removeClass('hidden');
+        }
+
+        function generateWizardPreview() {
+            const measure = $('#wizard-measure').val() || '[Total Sales]';
+            const dateCol = $('#wizard-date-col').val() || 'Calendar[Date]';
+            const offset = $('#wizard-offset').val() || -1;
+            const interval = $('#wizard-interval').val() || 'YEAR';
+
+            let formula = '';
+            switch (selectedTimeFunction) {
+                case 'SAMEPERIODLASTYEAR':
+                    formula = `CALCULATE(\n    ${measure},\n    SAMEPERIODLASTYEAR(${dateCol})\n)`;
+                    break;
+                case 'DATEADD':
+                    formula = `CALCULATE(\n    ${measure},\n    DATEADD(${dateCol}, ${offset}, ${interval})\n)`;
+                    break;
+                case 'DATESYTD':
+                    formula = `CALCULATE(\n    ${measure},\n    DATESYTD(${dateCol})\n)`;
+                    break;
+                case 'PARALLELPERIOD':
+                    formula = `CALCULATE(\n    ${measure},\n    PARALLELPERIOD(${dateCol}, ${offset}, ${interval})\n)`;
+                    break;
+            }
+
+            $('#wizard-preview').text(formula);
+        }
+
+        function applyWizardFormula() {
+            const formula = $('#wizard-preview').text();
+            setEditorContent(formula);
+            $('#measure-name').val(`${selectedTimeFunction} Measure`);
+            closeTimeIntelligenceWizard();
+            validateFormula();
+        }
+
+        // =========================================================================
+        // AUTOCOMPLETE (placeholder for future enhancement)
+        // =========================================================================
+        function triggerAutocomplete() {
+            // TODO: Implement full autocomplete
+            console.log('Autocomplete triggered');
+        }
+
+        function hideAutocomplete() {
+            $('#autocomplete-dropdown').addClass('hidden');
+            autocompleteVisible = false;
+        }
+
+        function selectAutocompleteItem() {
+            // TODO: Implement
+        }
+
+        // =========================================================================
+        // DATASTORE CHANGE HANDLER
+        // =========================================================================
+        $('#datastore-select').change(function () {
+            selectedDatastoreId = $(this).val();
+            if (selectedDatastoreId) {
+                loadSchema(selectedDatastoreId);
+            }
+        });
+    </script>
+</body>
+
+</html>

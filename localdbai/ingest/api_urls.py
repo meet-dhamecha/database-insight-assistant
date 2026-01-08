@@ -109,71 +109,7 @@ urlpatterns = [
         api_views.DataStoreFastQueryView.as_view(),
         name="datastore-fast-query",
     ),
-    
-    # ==========================================================================
-    # LLAMAINDEX INTEGRATION ENDPOINTS
-    # ==========================================================================
-    # LlamaIndex provides advanced AI capabilities including:
-    # - Text-to-SQL: Natural language to SQL conversion
-    # - Schema Search: Semantic search over database schemas
-    # - Agent Query: Complex multi-step query handling
-    # - Hybrid Query: Combined document + SQL querying
-    
-    # Status endpoint - check LlamaIndex availability
-    path(
-        "llamaindex/status/",
-        api_views.LlamaIndexStatusView.as_view(),
-        name="llamaindex-status",
-    ),
-    
-    # Unified query endpoint (auto-selects best approach)
-    path(
-        "datastores/<uuid:id>/llamaindex/query/",
-        api_views.LlamaIndexQueryView.as_view(),
-        name="llamaindex-query",
-    ),
-    
-    # Text-to-SQL specific endpoint
-    path(
-        "datastores/<uuid:id>/llamaindex/text-to-sql/",
-        api_views.LlamaIndexTextToSQLView.as_view(),
-        name="llamaindex-text-to-sql",
-    ),
-    
-    # Schema semantic search
-    path(
-        "datastores/<uuid:id>/llamaindex/schema-search/",
-        api_views.LlamaIndexSchemaSearchView.as_view(),
-        name="llamaindex-schema-search",
-    ),
-    
-    # Agent-based complex queries
-    path(
-        "datastores/<uuid:id>/llamaindex/agent/",
-        api_views.LlamaIndexAgentQueryView.as_view(),
-        name="llamaindex-agent",
-    ),
-    
-    # Hybrid (document + SQL) queries
-    path(
-        "datastores/<uuid:id>/llamaindex/hybrid/",
-        api_views.LlamaIndexHybridQueryView.as_view(),
-        name="llamaindex-hybrid",
-    ),
-    
-    # Cache management
-    path(
-        "datastores/<uuid:id>/llamaindex/clear-cache/",
-        api_views.LlamaIndexClearCacheView.as_view(),
-        name="llamaindex-clear-cache",
-    ),
-    
-    # Build/rebuild schema index
-    path(
-        "datastores/<uuid:id>/llamaindex/build-index/",
-        api_views.LlamaIndexBuildIndexView.as_view(),
-        name="llamaindex-build-index",
-    ),
+
 
     # ==========================================================================
     # DASHBOARD ENDPOINTS
@@ -197,6 +133,82 @@ urlpatterns = [
         "dashboards/<uuid:id>/",
         api_views.DashboardDetailView.as_view(),
         name="dashboard-detail",
+    ),
+    
+    # ==========================================================================
+    # POWER BI-LIKE DASHBOARD ENGINE ENDPOINTS
+    # ==========================================================================
+    # These provide Power BI-like functionality including:
+    # - AI-powered single-prompt dashboard generation
+    # - VertiPaq-like in-memory caching
+    # - DAX measure evaluation
+    # - Portable dashboard files (.dbia format)
+    # - Time intelligence calculations
+    
+    # Generate complete dashboard from natural language prompt
+    path(
+        "datastores/<uuid:id>/powerbi/generate/",
+        api_views.PowerBIDashboardGenerateView.as_view(),
+        name="powerbi-generate",
+    ),
+    
+    # Export dashboard as .dbia file (like .pbix)
+    path(
+        "dashboards/<uuid:id>/export/",
+        api_views.PowerBIDashboardExportView.as_view(),
+        name="powerbi-export",
+    ),
+    
+    # Import dashboard from .dbia file
+    path(
+        "datastores/<uuid:id>/powerbi/import/",
+        api_views.PowerBIDashboardImportView.as_view(),
+        name="powerbi-import",
+    ),
+    
+    # VertiPaq-like cache management
+    path(
+        "datastores/<uuid:id>/powerbi/cache/",
+        api_views.PowerBICacheStatusView.as_view(),
+        name="powerbi-cache-status",
+    ),
+    path(
+        "datastores/<uuid:id>/powerbi/cache/import/",
+        api_views.PowerBICacheImportView.as_view(),
+        name="powerbi-cache-import",
+    ),
+    path(
+        "datastores/<uuid:id>/powerbi/cache/invalidate/",
+        api_views.PowerBICacheInvalidateView.as_view(),
+        name="powerbi-cache-invalidate",
+    ),
+    
+    # DAX measure evaluation
+    path(
+        "datastores/<uuid:id>/powerbi/measure/",
+        api_views.PowerBIMeasureEvaluateView.as_view(),
+        name="powerbi-measure",
+    ),
+    
+    # Time intelligence calculations
+    path(
+        "datastores/<uuid:id>/powerbi/time-intelligence/",
+        api_views.PowerBITimeIntelligenceView.as_view(),
+        name="powerbi-time-intelligence",
+    ),
+    
+    # Get dashboard widget data with filters
+    path(
+        "dashboards/<uuid:id>/data/",
+        api_views.PowerBIDashboardDataView.as_view(),
+        name="powerbi-dashboard-data",
+    ),
+    
+    # Get visualization suggestions for a table
+    path(
+        "datastores/<uuid:id>/powerbi/suggest/<str:table_name>/",
+        api_views.PowerBISuggestVisualizationsView.as_view(),
+        name="powerbi-suggest-visualizations",
     ),
     
     # ==========================================================================
@@ -231,6 +243,137 @@ urlpatterns = [
         api_views.DataStoreAsyncSchemaScanView.as_view(),
         name="datastore-scan-schema-async",
     ),
+    
+    # ==========================================================================
+    # ADVANCED DAX FORMULA BUILDER ENDPOINTS
+    # ==========================================================================
+    # Professional DAX formula building with:
+    # - AI-powered formula generation (multi-LLM)
+    # - Real-time validation with inline errors
+    # - Autocomplete suggestions
+    # - Pre-built measure templates
+    # - Time intelligence wizard
+    
+    # Get all DAX functions with descriptions
+    path(
+        "dax/functions/",
+        api_views.AdvancedDAXFunctionsView.as_view(),
+        name="dax-functions",
+    ),
+    
+    # Get pre-built measure templates
+    path(
+        "dax/templates/",
+        api_views.AdvancedDAXTemplatesView.as_view(),
+        name="dax-templates",
+    ),
+    
+    # Get time intelligence wizard config
+    path(
+        "dax/time-intelligence/",
+        api_views.AdvancedDAXTimeIntelligenceWizardView.as_view(),
+        name="dax-time-intelligence-wizard",
+    ),
+    
+    # Get available LLM providers for formula generation
+    path(
+        "dax/providers/",
+        api_views.AdvancedDAXLLMProvidersView.as_view(),
+        name="dax-llm-providers",
+    ),
+    
+    # Validate a DAX formula
+    path(
+        "datastores/<uuid:id>/dax/validate/",
+        api_views.AdvancedDAXValidateView.as_view(),
+        name="dax-validate",
+    ),
+    
+    # Generate formula with AI (multi-LLM)
+    path(
+        "datastores/<uuid:id>/dax/generate/",
+        api_views.AdvancedDAXGenerateView.as_view(),
+        name="dax-generate",
+    ),
+    
+    # Get autocomplete suggestions
+    path(
+        "datastores/<uuid:id>/dax/autocomplete/",
+        api_views.AdvancedDAXAutocompleteView.as_view(),
+        name="dax-autocomplete",
+    ),
+    
+    # Execute a DAX formula
+    path(
+        "datastores/<uuid:id>/dax/execute/",
+        api_views.AdvancedDAXExecuteView.as_view(),
+        name="dax-execute",
+    ),
+    
+    # Get datastore schema for formula builder
+    path(
+        "datastores/<uuid:id>/dax/schema/",
+        api_views.AdvancedDAXDataStoreSchemaView.as_view(),
+        name="dax-schema",
+    ),
+    
+    # ==========================================================================
+    # DATA MODELING & RELATIONSHIP MANAGEMENT ENDPOINTS
+    # ==========================================================================
+    # Power BI-style data model management with:
+    # - AI-powered relationship detection (multi-LLM)
+    # - One-to-many, many-to-many relationships
+    # - Cross-filtering direction control
+    # - Role-playing dimensions with USERELATIONSHIP
+    # - Interactive visual diagram (D3.js)
+    
+    # Analyze schema and detect relationships
+    path(
+        "datastores/<uuid:id>/data-model/analyze/",
+        api_views.DataModelAnalyzeView.as_view(),
+        name="data-model-analyze",
+    ),
+    
+    # List all relationships / Create new relationship
+    path(
+        "datastores/<uuid:id>/data-model/relationships/",
+        api_views.DataModelRelationshipsView.as_view(),
+        name="data-model-relationships",
+    ),
+    
+    # Get/Update/Delete specific relationship
+    path(
+        "datastores/<uuid:id>/data-model/relationships/<str:rel_id>/",
+        api_views.DataModelRelationshipDetailView.as_view(),
+        name="data-model-relationship-detail",
+    ),
+    
+    # Toggle relationship active/inactive (for role-playing dimensions)
+    path(
+        "datastores/<uuid:id>/data-model/relationships/<str:rel_id>/toggle/",
+        api_views.DataModelToggleRelationshipView.as_view(),
+        name="data-model-relationship-toggle",
+    ),
+    
+    # Set cross-filter direction
+    path(
+        "datastores/<uuid:id>/data-model/relationships/<str:rel_id>/cross-filter/",
+        api_views.DataModelCrossFilterView.as_view(),
+        name="data-model-cross-filter",
+    ),
+    
+    # Get D3.js diagram data
+    path(
+        "datastores/<uuid:id>/data-model/diagram/",
+        api_views.DataModelDiagramView.as_view(),
+        name="data-model-diagram",
+    ),
+    
+    # Generate USERELATIONSHIP DAX code
+    path(
+        "datastores/<uuid:id>/data-model/userelationship/",
+        api_views.DataModelUseRelationshipDAXView.as_view(),
+        name="data-model-userelationship",
+    ),
 ]
-
 

@@ -22,6 +22,7 @@ from django.urls import include, path
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include('localdbai.ingest.api_urls')),
+    path('api/', include('localdbai.ingest.agent_urls')),  # Multi-Agent System
     path('', include('localdbai.ingest.ui_urls')),
 ]
 

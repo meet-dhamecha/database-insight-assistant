@@ -1,21 +1,23 @@
 # 📊 Database Insight Assistant - Complete Project Documentation
 
-**Version:** 3.0 (with LlamaIndex, Groq & Docker Support)  
-**Last Updated:** December 18, 2025  
+**Version:** 4.5 (Multi-Agent System + Power BI-like Dashboard Engine)  
+**Last Updated:** January 1, 2026  
 **Project Type:** Django-based AI-Powered Database Analytics Platform
 
 ---
 
 ## 🎯 Project Overview
 
-**Database Insight Assistant** is a local-first, AI-powered SQLite database explorer that combines natural language processing with advanced data analytics. Users can upload databases (SQLite, CSV, JSON, XML, SQL files), ask questions in plain English, and receive intelligent insights powered by Google Gemini AI.
+**Database Insight Assistant** is a local-first, AI-powered database explorer that combines natural language processing with advanced data analytics. Users can upload databases (SQLite, CSV, JSON, XML, SQL files) or connect to online databases (PostgreSQL, MySQL, SQL Server), ask questions in plain English, and receive intelligent insights powered by a sophisticated Multi-Agent AI system.
 
 ### Core Value Proposition
-- **Zero Cloud Dependencies**: All data stays local; only embeddings and AI queries use external services
-- **Natural Language Interface**: Ask questions like "Show top 10 customers by revenue"
-- **Multi-Database Operations**: Transfer data between databases, perform cross-database queries
+- **Multi-Agent AI Orchestration**: Intelligent routing of tasks between specialized SQL, Analyst, Reporter, and Monitor agents
+- **Power BI-like Dashboard Engine**: AI-powered dashboard generation with DAX-like measures and time intelligence
+- **Zero Cloud Dependencies**: All data stays local; only AI queries use external LLM services
+- **Natural Language Interface**: Ask questions like "Show top 10 customers by revenue" or "Create a sales dashboard"
+- **Online Database Support**: Connect to PostgreSQL, MySQL, SQL Server via connection strings
 - **Automated Data Quality Assessment**: Built-in data profiling and health scoring
-- **Visual Analytics**: Interactive charts and data health dashboards
+- **Background Processing**: Celery-powered async operations with real-time progress tracking
 
 --- 
 
@@ -24,947 +26,631 @@
 ### Technology Stack
 
 #### Backend
-- **Framework**: Django 4.x
-- **Database**: SQLite (for app metadata), User-uploaded SQLite databases
-- **Online Databases**: PostgreSQL, MySQL, SQL Server (via pyodbc)
-- **AI/ML**:
-  - Google Gemini Flash 2.5 (LLM for query planning)
-  - **Groq LLM** (FREE alternative with high rate limits)
-  - **LlamaIndex** (Advanced Text-to-SQL and Agent queries)
-  - Sentence Transformers (all-MiniLM-L6-v2) for embeddings
-  - ChromaDB for vector storage
-- **Data Processing**: Pandas, NumPy, SQLAlchemy
-- **API**: Django REST Framework
-- **Caching**: Redis (optional, for online database query caching)
+| Component | Technology |
+|-----------|------------|
+| **Framework** | Django 4.2+ |
+| **API** | Django REST Framework |
+| **Database** | SQLite (app metadata) + User databases |
+| **Online DBs** | PostgreSQL, MySQL, SQL Server |
+| **Vector DB** | Qdrant (replaced ChromaDB) |
+| **Caching** | Redis |
+| **Background Tasks** | Celery + Flower |
+| **Server** | Gunicorn (thread-based) |
 
-#### Deployment
-- **Docker**: Full Docker Compose setup with multi-service orchestration
-- **Services**: Web (Django + Gunicorn), Redis
-- **Production**: Gunicorn with thread-based workers for SQLite compatibility
+#### AI/ML Stack
+| Component | Technology |
+|-----------|------------|
+| **Multi-Agent System** | Custom orchestrator with specialized agents |
+| **LLM Providers** | Google Gemini 2.5, Groq (Llama 3.3), OpenRouter |
+| **Embeddings** | Sentence Transformers (all-MiniLM-L6-v2) |
+| **Vector Search** | Qdrant similarity search |
+
+#### Frontend
+| Component | Technology |
+|-----------|------------|
+| **Framework** | Vanilla JS + jQuery |
+| **Styling** | TailwindCSS with Glassmorphism |
+| **Charts** | Chart.js 4.x |
+| **Icons** | Heroicons |
 
 ### Project Structure
 
 ```
 localdbai/
-├── localdbai/                    # Django project root
-│   ├── settings.py              # Configuration
-│   ├── urls.py                  # URL routing
-│   └── ingest/                  # Main application
-│       ├── models.py            # Data models (DataStore, TableProfile, OperationLog)
-│       ├── api_views.py         # REST API endpoints
-│       ├── api_urls.py          # API routing
-│       ├── ui_views.py          # Template views
-│       ├── serializers.py       # DRF serializers
-│       ├── signals.py           # Django signals for cleanup
-│       └── services/            # Business logic layer
-│           ├── operations.py    # Core orchestration
-│           ├── llm_client.py    # Gemini AI integration
-│           ├── llamaindex_service.py  # LlamaIndex Text-to-SQL & Agent
-│           ├── embedding_manager.py  # ChromaDB integration
-│           ├── sqlite_inspector.py   # Database introspection
-│           ├── db_connection.py      # Online database connections
-│           ├── data_profiler.py      # Data quality analysis
-│           ├── file_converter.py     # CSV/JSON/XML to SQLite
-│           ├── sandbox.py            # Safe SQL execution
-│           └── storage.py            # File management
-├── templates/ingest/
-│   ├── index.html               # Upload & datastore list
-│   └── datastore_detail.html   # Table viewer & analytics
-├── media/databases/             # Uploaded database files
-├── storage/chroma/              # Vector embeddings
-├── storage/llamaindex/          # LlamaIndex indexes
-├── Dockerfile                   # Docker image definition
-├── docker-compose.yml           # Multi-service orchestration
-├── .env                         # Environment variables
-├── .env.example                 # Environment template
-└── static/                      # Static assets
+├── localdbai/                          # Django project root
+│   ├── settings.py                    # Configuration
+│   ├── urls.py                        # URL routing
+│   ├── celery.py                      # Celery configuration
+│   └── ingest/                        # Main application
+│       ├── models.py                  # DataStore, TableProfile, OperationLog, AnalyticsDashboard
+│       ├── api_views.py               # 76 API view classes (1975 lines)
+│       ├── api_urls.py                # 45+ API endpoints
+│       ├── agent_views.py             # Multi-Agent API endpoints
+│       ├── agent_urls.py              # Agent routing
+│       ├── tasks.py                   # 22 Celery tasks (970 lines)
+│       ├── serializers.py             # DRF serializers
+│       ├── signals.py                 # Django signals for cleanup
+│       └── services/                  # Business logic layer
+│           ├── agents/                # Multi-Agent System (10 files)
+│           │   ├── orchestrator.py    # Central coordinator
+│           │   ├── sql_agent.py       # SQL generation specialist
+│           │   ├── analyst_agent.py   # Statistical analysis
+│           │   ├── reporter_agent.py  # Dashboard/report generation
+│           │   ├── monitor_agent.py   # Data quality monitoring
+│           │   ├── llm_providers.py   # LLM provider management
+│           │   ├── memory.py          # Conversation memory
+│           │   ├── tools.py           # Agent tools
+│           │   └── base.py            # Base agent class
+│           ├── dashboard_engine/      # Power BI-like Engine (8 files)
+│           │   ├── dashboard_generator.py  # AI dashboard creation (1093 lines)
+│           │   ├── measure_engine.py       # DAX-like measures (799 lines)
+│           │   ├── advanced_dax_engine.py  # NEW: Advanced DAX with 40+ functions
+│           │   ├── dax_api_views.py        # NEW: DAX Builder API endpoints
+│           │   ├── cache_engine.py         # VertiPaq-like caching
+│           │   ├── dashboard_file.py       # .dbia file format
+│           │   └── api_views.py            # Dashboard API views
+│           ├── operations.py          # Core orchestration (57KB)
+│           ├── llm_client.py          # Gemini/Groq adapters
+│           ├── embedding_manager.py   # Qdrant integration
+│           ├── db_connection.py       # Online database connections
+│           ├── online_db_cache.py     # Redis mirroring
+│           ├── data_profiler.py       # Quality analysis
+│           ├── file_converter.py      # CSV/JSON/XML to SQLite
+│           ├── sandbox.py             # Safe SQL execution
+│           └── sqlite_inspector.py    # Schema introspection
+├── templates/ingest/                  # 14 HTML templates
+│   ├── index.html                     # Main UI (245KB, 4209 lines)
+│   ├── advanced_dax_builder.html      # NEW: Advanced DAX Formula Builder
+│   ├── datastore_detail.html          # Table viewer & health
+│   ├── powerbi_dashboard.html         # AI Dashboard builder
+│   ├── dashboard_builder.html         # Visual dashboard editor
+│   ├── data_modeling.html             # Relationship visualization
+│   ├── data_transformation.html       # ETL tools
+│   ├── dax_measures.html              # Measure creator
+│   ├── reports.html                   # Report exporter
+│   └── powerbi_features.html          # Feature showcase
+├── docker-compose.yml                 # 5 services orchestration
+├── Dockerfile                         # Container definition
+├── requirements.txt                   # 41 Python packages
+└── docs/                              # Documentation (59 files)
 ```
 
 ---
 
-## 📦 Current Features (Implemented)
+## 📦 Core Features (Implemented)
 
-### 1. **Multi-Format Data Ingestion** 📥
-- **Supported Formats**: SQLite (.db, .sqlite, .sqlite3), CSV, JSON, XML, SQL dumps
-- **Auto-Conversion**: Non-SQLite files automatically converted to SQLite
-- **Drag-and-Drop Upload**: Modern file upload interface
-- **Multi-File Upload**: Process multiple files simultaneously
-- **Checksum Validation**: Detect duplicate uploads
+### 1. **Multi-Agent AI System** 🤖
+The heart of the application - an intelligent orchestrator that routes queries to specialized agents.
 
-**Technical Implementation:**
-- `file_converter.py`: Handles CSV/JSON/XML → SQLite conversion
-- `operations.py::ingest_sqlite()`: Main ingestion orchestrator
-- Pandas-based data parsing with error handling
+#### Agent Types
+| Agent | Responsibility | Use Cases |
+|-------|---------------|-----------|
+| **SQL Agent** | SQL generation & execution | "Show top 10 customers", "Count orders by month" |
+| **Analyst Agent** | Statistical analysis | "Analyze correlation between X and Y", "Find outliers" |
+| **Reporter Agent** | Dashboard & report creation | "Create a sales dashboard", "Generate summary report" |
+| **Monitor Agent** | Data quality monitoring | "Check data health", "Detect schema changes" |
 
-### 2. **Intelligent Database Indexing** 🔍
-- **Schema Extraction**: Automatic table/column discovery
-- **Sample Data Collection**: Stores representative rows for context
-- **Vector Embeddings**: Each table indexed with semantic embeddings
-- **Metadata Storage**: Row counts, data types, relationships
+#### Orchestrator Features
+- **Smart Routing**: Pattern-based + LLM-assisted query classification
+- **Multi-Agent Workflows**: Complex queries span multiple agents
+- **Conversation Memory**: Context preserved across chat turns
+- **Provider Management**: Automatic LLM provider selection and failover
 
-**Technical Implementation:**
-- `sqlite_inspector.py::describe_database()`: Schema introspection
-- `embedding_manager.py`: ChromaDB integration for similarity search
-- `TableProfile` model: Stores extracted metadata
+### 2. **Power BI-like Dashboard Engine** 📊
+Professional-grade dashboard generation inspired by Power BI.
 
-### 3. **Natural Language Query Interface** 💬
-- **AI-Powered Planning**: Gemini converts questions to SQL
-- **Context-Aware**: Uses embeddings to find relevant tables
-- **Cross-Database Queries**: Reference multiple databases in one query
-- **Operation Logging**: Full audit trail of queries and results
+#### Dashboard Generator (1093 lines)
+- **AI-Powered Layout**: Natural language → complete dashboard configuration
+- **Widget Types**: KPI cards, bar/line/pie/scatter charts, tables
+- **Smart Column Detection**: Auto-identifies numeric, categorical, date columns
+- **Template System**: Sales, Operations, Quality dashboard templates
+- **Slicer/Filter Support**: Interactive cross-filtering widgets
 
-**Technical Implementation:**
-- `llm_client.py::GeminiClient`: Structured output generation
-- `operations.py::ask_datastore()`: Query orchestration
-- `OperationLog` model: Stores prompts, plans, results
+#### DAX-like Measure Engine (799 lines)
+| Function Type | Examples |
+|---------------|----------|
+| **Aggregations** | SUM, AVG, COUNT, MIN, MAX, DISTINCTCOUNT |
+| **Time Intelligence** | YoY (Year-over-Year), MoM, YTD, MTD, QTD |
+| **Statistical** | STDEV, VAR, MEDIAN, PERCENTILE |
+| **Conditional** | IF, SWITCH, CALCULATE with filters |
 
-**Example Queries:**
-```
-"Show the first 10 rows from customers table"
-"What's the average order value by month?"
-"Transfer active users from DB A to DB B"
-"Find all orders where amount > 1000"
-```
+#### VertiPaq-like Cache Engine
+- In-memory DataFrame caching for fast measure evaluation
+- Table-level caching with automatic invalidation
+- Filter context propagation
 
-### 4. **Data Quality & Health Dashboard** 🏥
-- **Quality Scoring**: 0-100 score based on completeness, duplicates, outliers
-- **Issue Detection**: Missing values, duplicates, outliers, data type problems
-- **Visual Reports**: Circular progress indicators, issue lists
-- **Column-Level Analysis**: Per-column statistics and quality metrics
-- **Missing Values Chart**: Bar chart showing missing data by column
+### 3. **Advanced DAX Formula Builder** 📐 (NEW)
+Professional DAX formula building with AI assistance and multi-LLM routing.
 
-**Technical Implementation:**
-- `data_profiler.py::generate_profile()`: Statistical analysis
-- `data_profiler.py::assess_quality()`: Quality scoring algorithm
-- Chart.js integration for visualizations
+#### Visual Formula Editor
+- **Syntax Highlighting**: Functions, tables, columns, measures color-coded
+- **Autocomplete**: Context-aware suggestions for columns and functions
+- **Real-time Validation**: Inline error messages with position indicators
+- **Quick Insert Buttons**: One-click insertion of common functions
 
-**Quality Metrics:**
-- Missing data percentage (overall & per-column)
-- Duplicate row detection
-- Outlier identification (IQR method)
-- Data type consistency
-- Correlation analysis for numeric columns
+#### 40+ DAX Functions Supported
+| Category | Functions |
+|----------|-----------|
+| **Aggregation** | SUM, AVERAGE, COUNT, COUNTROWS, DISTINCTCOUNT, MIN, MAX |
+| **Filter** | CALCULATE, FILTER, ALL, ALLEXCEPT, RELATED, RELATEDTABLE |
+| **Time Intelligence** | DATEADD, PARALLELPERIOD, SAMEPERIODLASTYEAR, DATESYTD, DATESMTD, DATESQTD, PREVIOUSYEAR, PREVIOUSMONTH |
+| **Logical** | IF, SWITCH, IFERROR, ISBLANK, AND, OR, NOT |
+| **Math** | DIVIDE, ABS, ROUND, FLOOR, CEILING |
+| **Statistical** | STDEV, VAR, MEDIAN, PERCENTILE.INC, RANKX |
 
-### 5. **Interactive Data Visualization** 📊
-- **Chart Types**: Bar, Line, Pie, Scatter
-- **Dynamic Axis Selection**: Choose X/Y columns from dropdowns
-- **Record Limiting**: Select 50, 100, 250, 500, 1000, or all records
-- **Responsive Charts**: Auto-resize with dark mode support
-- **Real-Time Generation**: Fetch data and render on-demand
+#### Time Intelligence Wizard
+Interactive wizard for creating time-based calculations:
+- **SAMEPERIODLASTYEAR**: Compare to same period last year
+- **DATEADD**: Shift dates by any interval (Day/Month/Quarter/Year)
+- **DATESYTD**: Year-to-Date cumulative calculations
+- **PARALLELPERIOD**: Parallel period comparisons
 
-**Technical Implementation:**
-- Chart.js 4.4.0 for rendering
-- Dynamic data fetching via AJAX
-- Color-coded themes matching UI design
+#### Pre-built Measure Templates
+| Template | Description |
+|----------|-------------|
+| Year-over-Year Growth % | Compare to same period last year |
+| Month-over-Month Growth % | Monthly comparison |
+| Year-to-Date Total | Running YTD cumulative |
+| Market Share % | Percentage of total |
+| Profit Margin % | Revenue to profit ratio |
+| Running Total | Cumulative sum over time |
+| Top N Rank | Ranking by measure value |
+| Moving Average | Rolling average calculation |
 
-### 6. **Table Data Explorer** 🗂️
-- **Paginated Views**: 250 records per page
-- **Search & Filter**: Search tables by name
-- **Column Details**: View schema, data types, sample data
-- **Sorting**: Order by any column
-- **Refresh Capability**: Update row counts on-demand
+#### Multi-LLM AI Generation
+- **Smart Provider Routing**: Complex formulas → Gemini, Simple → Groq
+- **Automatic Fallback**: If primary LLM fails, tries alternatives
+- **Provider Status Display**: Shows which LLMs are available
 
-**Technical Implementation:**
-- `api_views.py::DataStoreTableRowsView`: Pagination API
-- jQuery-based dynamic loading
-- Custom scrollbar styling
+### 4. **Data Modeling & Relationship Management** 🔗 (NEW)
+Power BI-style data model with interactive visual relationship diagram.
 
-### 7. **Cross-Database Operations** 🔄
-- **Data Transfer**: Copy rows between databases
-- **Schema Replication**: Auto-create target tables
-- **Filtered Transfers**: Apply WHERE conditions
-- **Automatic Reindexing**: Keep metadata in sync
+#### Visual Relationship Diagram (D3.js)
+- **Force-Directed Graph**: Interactive, draggable table nodes
+- **Zoom & Pan**: Full canvas navigation
+- **Visual Indicators**: Fact tables (blue), Dimension tables (teal)
+- **Relationship Lines**: Solid (active) vs Dashed (inactive)
 
-**Technical Implementation:**
-- `operations.py::_copy_rows_between_datastores()`: Transfer logic
-- Python-level row copying (no ATTACH DATABASE for security)
-- Automatic duplicate prevention
+#### Relationship Types
+| Cardinality | Description |
+|-------------|-------------|
+| **1:1** | One-to-One - Unique keys on both sides |
+| **1:\*** | One-to-Many - Primary key to foreign key |
+| **\*:1** | Many-to-One - Foreign key to primary key |
+| **\*:\*** | Many-to-Many - Requires bridge table |
 
-### 8. **Security & Safety** 🔒
-- **SQL Sandboxing**: Blocks dangerous statements (ATTACH, PRAGMA)
-- **Read-Only Execution**: Queries run in safe mode
-- **File Isolation**: Each database stored separately
-- **Checksum Verification**: Detect file corruption
-- **Operation Logging**: Full audit trail
+#### Cross-Filtering Direction
+- **Single**: Filters flow one direction only (from → to)
+- **Both**: Bidirectional filtering between tables
 
-**Technical Implementation:**
-- `sandbox.py::execute_statements()`: SQL validation
-- Whitelist/blacklist approach for SQL keywords
-- Transaction management for data integrity
+#### Role-Playing Dimensions
+- Same dimension table used multiple times
+- E.g., Date table linked to OrderDate, ShipDate, DeliveryDate
+- Only one active relationship per table pair
+- Inactive relationships activated via DAX USERELATIONSHIP
 
-### 9. **Modern UI/UX** 🎨
-- **Glassmorphism Design**: Frosted glass effects, backdrop blur
-- **Dark Mode**: Full dark theme support with localStorage persistence
-- **Gradient Animations**: Animated backgrounds and buttons
-- **Responsive Layout**: Mobile-friendly design
-- **Loading States**: Spinners and overlays for async operations
-- **Hover Effects**: Interactive micro-animations
+#### AI-Powered Detection
+- **Pattern Matching**: Detects `table_id`, `fk_table` naming patterns
+- **Key Analysis**: Identifies PK/FK relationships
+- **Multi-LLM Semantic**: Uses Gemini/Groq for intelligent detection
+- **Automatic Fallback**: Tries multiple providers for reliability
 
-**Design System:**
-- TailwindCSS utility classes
-- Custom color palette (Indigo/Brand colors)
-- Google Fonts (Inter)
-- Custom scrollbars
-- Shadow and glow effects
+### 5. **Database Ingestion Pipeline** 📥
 
-### 10. **LlamaIndex Integration** 🦙
-- **Text-to-SQL**: Natural language to SQL using advanced NLSQLTableQueryEngine
-- **SQL Agent**: Autonomous agent for complex multi-step queries
-- **Schema Search**: Semantic search over table/column schemas
-- **Hybrid Queries**: Combine document understanding with SQL queries
-- **Response Caching**: Built-in caching for faster repeat queries
+#### Supported Formats
+| Format | Processing |
+|--------|------------|
+| SQLite (.db, .sqlite, .sqlite3) | Direct import |
+| CSV | Pandas → SQLite conversion |
+| JSON | Nested JSON flattening |
+| XML | XML parsing → SQLite |
+| SQL dumps | Statement execution |
 
-**Query Types:**
-- **Auto**: Automatically selects best query method
-- **Text-to-SQL**: Direct natural language to SQL conversion
-- **Agent**: Multi-step reasoning for complex queries
-- **Hybrid**: Uses schema context to improve SQL generation
-- **Schema Search**: Find relevant tables/columns semantically
+#### Processing Pipeline
+1. **Upload** → Checksum validation → Duplicate detection
+2. **Conversion** → Non-SQLite files converted to SQLite
+3. **Indexing** → Celery background task with progress tracking
+4. **Embedding** → Schema indexed in Qdrant for semantic search
 
-**Technical Implementation:**
-- `llamaindex_service.py`: Comprehensive LlamaIndex integration
-- SQLAlchemy engine for database connectivity
-- VectorStoreIndex for schema embeddings
-- NLSQLTableQueryEngine for Text-to-SQL
+### 6. **Online Database Connections** 🌐
 
-### 11. **Groq LLM Support** ⚡
-- **FREE API**: No cost with high rate limits
-- **Fast Inference**: Groq's LPU for low-latency responses
-- **Automatic Fallback**: Uses Groq when Gemini quota is exhausted
-- **Multiple Models**: Support for Llama 3.3, Mixtral, Gemma
+| Database | Driver | Features |
+|----------|--------|----------|
+| PostgreSQL | psycopg2-binary | Full schema discovery, live queries |
+| MySQL | PyMySQL | Full support with sha256 auth |
+| SQL Server | pyodbc | Windows/Linux ODBC support |
 
-**Available Models:**
-| Model | Description |
-|-------|-------------|
-| `llama-3.3-70b-versatile` | Best quality (default) |
-| `llama-3.1-8b-instant` | Fastest, good for quick queries |
-| `mixtral-8x7b-32768` | Good balance of speed and quality |
-| `gemma2-9b-it` | Google's Gemma model |
+#### Connection Features
+- Connection string testing before save
+- Lazy schema loading for fast connections
+- Redis-based mirror caching (100x speedup)
+- Background schema scanning
 
-**Technical Implementation:**
-- `llama-index-llms-groq` package
-- Automatic detection of GROQ_API_KEY
-- Falls back to Gemini if Groq not configured
+### 7. **Celery Background Tasks** 📋
+Comprehensive async task system with real-time progress tracking.
 
-### 12. **Online Database Connections** 🌐
-- **PostgreSQL**: Full support via psycopg2
-- **MySQL**: Full support via PyMySQL
-- **SQL Server**: Full support via pyodbc
-- **Live Queries**: Execute SQL directly on remote databases
-- **Schema Discovery**: Auto-detect tables and columns
+#### Task Categories
+| Category | Tasks |
+|----------|-------|
+| **Indexing** | `index_datastore_task`, `index_online_datastore_task`, `reindex_datastore_task` |
+| **Queries** | `execute_large_query_task` |
+| **Schema** | `scan_online_schema_task` |
+| **Profiling** | `profile_table_data_task` |
 
-**Technical Implementation:**
-- `db_connection.py`: Unified connection manager
-- SQLAlchemy for database abstraction
-- Connection pooling for performance
-- Secure credential handling
-
-### 13. **Docker Deployment** 🐳
-- **Multi-Service Architecture**: Web + Redis containers
-- **Production Ready**: Gunicorn with thread-based workers
-- **Volume Persistence**: Data survives container restarts
-- **Health Checks**: Automatic container health monitoring
-- **Easy Scaling**: Ready for Kubernetes deployment
-
-**Docker Services:**
-| Service | Description | Port |
-|---------|-------------|------|
-| `web` | Django + Gunicorn | 8000 |
-| `redis` | Query result caching | 6379 |
-
-**Commands:**
-```bash
-docker-compose up --build -d    # Start all services
-docker-compose logs -f web      # View logs
-docker-compose down             # Stop services
-docker-compose build --no-cache # Rebuild images
-```
-
----
-
-## 🚀 Proposed Power BI-Inspired Features
-
-### **Phase 1: Core Analytics Enhancement** (High Priority)
-
-#### 1.1 Interactive Dashboard Builder 📊
-**Description:** Multi-widget dashboard with drag-and-drop layout
-
-**Features:**
-- Grid-based layout system (12-column responsive grid)
-- Widget library: KPI cards, charts, tables, filters
-- Save/load dashboard configurations (JSON storage)
-- Dashboard templates (Sales, Operations, Quality)
-- Real-time data refresh
-- Cross-widget filtering
-
-**Technical Approach:**
-- **Frontend**: GridStack.js or React Grid Layout
-- **Backend**: New `Dashboard` and `DashboardWidget` models
-- **API**: Dashboard CRUD endpoints
-- **Storage**: JSON configuration in database
-
-**Database Schema:**
+#### Progress Tracking
 ```python
-class Dashboard(models.Model):
-    name = models.CharField(max_length=255)
-    datastore = models.ForeignKey(DataStore)
-    layout_config = models.JSONField()  # Widget positions
-    created_by = models.CharField(max_length=128)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-class DashboardWidget(models.Model):
-    dashboard = models.ForeignKey(Dashboard)
-    widget_type = models.CharField()  # 'chart', 'kpi', 'table'
-    config = models.JSONField()  # Chart settings, filters
-    position = models.JSONField()  # x, y, width, height
+class ProgressTracker:
+    # Reports: current step, percentage, ETA, details
+    # Frontend polls /api/tasks/{id}/status/ for updates
 ```
 
-#### 1.2 Advanced Chart Types 📈
-**New Visualizations:**
-- **Heatmap**: Correlation matrices, density plots
-- **Treemap**: Hierarchical data (sales by category/product)
-- **Waterfall**: Show cumulative effect of values
-- **Gauge**: KPI indicators with thresholds
-- **Funnel**: Conversion rate visualization
-- **Sankey**: Flow diagrams
-- **Combo Charts**: Bar + Line combined
-- **Geographic Maps**: If location data present (Leaflet.js)
+### 8. **Data Quality & Profiling** 🏥
+Automated data quality assessment and health scoring.
 
-**Technical Approach:**
-- Chart.js plugins for advanced types
-- D3.js for complex visualizations (Sankey, Treemap)
-- Plotly.js as alternative (more chart types)
+- **Quality Score**: 0-100 based on completeness, duplicates, outliers
+- **Missing Data Detection**: Per-column null percentage
+- **Duplicate Detection**: Row-level duplicate identification
+- **Outlier Detection**: IQR-based outlier flagging
+- **Data Type Analysis**: Type consistency checks
 
-#### 1.3 KPI Cards & Metrics 📌
-**Features:**
-- Large number displays
-- Trend indicators (↑ 15% vs previous period)
-- Sparklines (mini trend charts)
-- Color-coded thresholds (red/yellow/green)
-- Comparison periods (MoM, YoY, QoQ)
-- Goal tracking with progress bars
+### 8. **Modern UI/UX** 🎨
 
-**Technical Approach:**
-- Reusable Vue/React components
-- SQL aggregation functions
-- Time-series analysis
+#### Design System
+- **Theme**: Glassmorphism with frosted glass effects
+- **Dark Mode**: Full dark theme with unified `localStorage` persistence (`'theme'` key)
+- **Animations**: Gradient backgrounds, hover effects, loading states
+- **Responsive**: Mobile-first design approach
 
-#### 1.4 Advanced Filters & Slicers 🎚️
-**Features:**
-- Date range pickers (with presets: Last 7 days, This month, etc.)
-- Multi-select dropdowns with search
-- Numeric range sliders
-- Cascading filters (Country → State → City)
-- Filter sync across all widgets
-- Save filter presets
-
-**Technical Approach:**
-- **Frontend**: Select2, Flatpickr for date pickers
-- **State Management**: Redux or Vuex for filter state
-- **Backend**: Dynamic SQL WHERE clause generation
-
----
-
-### **Phase 2: Data Intelligence** (AI-Powered)
-
-#### 2.1 Enhanced Natural Language Queries 💬
-**Improvements:**
-- **Auto-Suggest**: Show suggested questions based on schema
-- **Query History**: Save and reuse past queries
-- **Favorites**: Bookmark frequently used queries
-- **Query Templates**: Pre-built queries for common patterns
-- **Multi-Step Queries**: "Show sales, then break down by region"
-
-**Technical Approach:**
-- Extend `llm_client.py` with prompt engineering
-- New `SavedQuery` model
-- Query suggestion algorithm based on table metadata
-
-#### 2.2 DAX-like Measures with AI 🧮
-**Description:** Create calculated columns/measures using natural language
-
-**Examples:**
-```
-"Create a measure for total revenue (price * quantity)"
-"Calculate year-over-year growth percentage"
-"Show running total of sales by date"
-"Create a column for customer lifetime value"
-```
-
-**Technical Approach:**
-- AI generates SQL expressions (CASE, window functions)
-- Store as virtual columns in `TableProfile`
-- Support for aggregations: SUM, AVG, COUNT, etc.
-- Window functions: ROW_NUMBER, LAG, LEAD
-
-**Database Schema:**
-```python
-class CalculatedMeasure(models.Model):
-    datastore = models.ForeignKey(DataStore)
-    table_name = models.CharField(max_length=255)
-    measure_name = models.CharField(max_length=255)
-    expression = models.TextField()  # SQL expression
-    description = models.TextField()
-    created_at = models.DateTimeField(auto_now_add=True)
-```
-
-#### 2.3 Auto-Insights & Anomaly Detection 🔍
-**Features:**
-- Automatic pattern detection (trends, seasonality)
-- Outlier alerts
-- Correlation discovery
-- Data distribution analysis
-- "Insights" panel with AI-generated observations
-
-**Technical Approach:**
-- Pandas statistical functions
-- Scikit-learn for anomaly detection (Isolation Forest)
-- AI summarization of findings
-
----
-
-### **Phase 3: Professional Features**
-
-#### 3.1 Report Builder & Export 📄
-**Features:**
-- Paginated report templates
-- Export to PDF (WeasyPrint or ReportLab)
-- Export to Excel (openpyxl)
-- Export to PowerPoint (python-pptx)
-- Scheduled reports (Celery + Celery Beat)
-- Email delivery
-- Custom branding (logo, colors)
-
-**Technical Approach:**
-- **PDF**: WeasyPrint (HTML → PDF)
-- **Excel**: openpyxl with formatting
-- **Scheduling**: Celery for async tasks
-- **Email**: Django email backend
-
-#### 3.2 Drill-Down & Drill-Through 🔍
-**Features:**
-- Click chart element → see underlying records
-- Hierarchical drill-down (Year → Quarter → Month → Day)
-- Breadcrumb navigation
-- Drill-through to related tables (via foreign keys)
-- Modal popups for detail views
-
-**Technical Approach:**
-- Chart.js onClick events
-- Dynamic SQL generation based on clicked segment
-- Modal components for detail views
-
-#### 3.3 Data Relationships & Model View 🔗
-**Features:**
-- Visual relationship diagram (ER diagram)
-- Auto-detect foreign keys
-- Manual relationship creation
-- Relationship-based filtering
-- Lineage tracking
-
-**Technical Approach:**
-- **Visualization**: D3.js force-directed graph or Cytoscape.js
-- **Detection**: Analyze column names and data patterns
-- **Storage**: New `TableRelationship` model
-
-```python
-class TableRelationship(models.Model):
-    datastore = models.ForeignKey(DataStore)
-    source_table = models.CharField(max_length=255)
-    source_column = models.CharField(max_length=255)
-    target_table = models.CharField(max_length=255)
-    target_column = models.CharField(max_length=255)
-    relationship_type = models.CharField()  # 'one-to-many', 'many-to-many'
-```
-
-#### 3.4 Bookmarks & Story Telling 📖
-**Features:**
-- Save current view state (filters, selections)
-- Create presentation mode
-- Step-by-step guided tours
-- Annotations on charts
-- Share bookmarks via URL
-
-**Technical Approach:**
-- Serialize UI state to JSON
-- URL parameter encoding
-- New `Bookmark` model
-
----
-
-### **Phase 4: Enterprise Features** (Optional)
-
-#### 4.1 Row-Level Security (RLS) 🔒
-**Features:**
-- User-based data filtering
-- Role-based access control
-- Dynamic security rules
-- Audit logging
-
-**Technical Approach:**
-- Django authentication integration
-- Dynamic WHERE clause injection
-- Middleware for security enforcement
-
-#### 4.2 Collaboration Features 👥
-**Features:**
-- Share dashboards via link
-- Comments on visualizations
-- @mentions for team members
-- Version history
-- Team workspaces
-
-**Technical Approach:**
-- WebSocket for real-time updates (Django Channels)
-- New `Comment` and `Share` models
-- Notification system
-
-#### 4.3 Data Refresh & Live Connections 🔄
-**Features:**
-- Schedule automatic refreshes
-- Incremental refresh (only new data)
-- Real-time streaming (WebSocket)
-- Change detection alerts
-
-**Technical Approach:**
-- Celery Beat for scheduling
-- Django Channels for WebSocket
-- Timestamp-based incremental logic
-
----
-
-## 📊 Database Schema (Current + Proposed)
-
-### Current Models
-
-```python
-# DataStore: Uploaded databases
-- id (UUID)
-- name (CharField)
-- original_filename (CharField)
-- file_type (CharField: sqlite, csv, json, xml, sql)
-- db_file (FileField)
-- file_size (BigIntegerField)
-- uploaded_at (DateTimeField)
-- embedding_collection (CharField)
-- metadata (JSONField)
-- checksum (CharField)
-
-# TableProfile: Table metadata
-- datastore (ForeignKey → DataStore)
-- table_name (CharField)
-- schema_sql (TextField)
-- column_details (JSONField)
-- row_count (BigIntegerField)
-- sample_rows (JSONField)
-- quality_score (IntegerField)
-- quality_report (JSONField)
-- embedding_reference (CharField)
-- updated_at (DateTimeField)
-
-# OperationLog: Query audit trail
-- id (UUID)
-- datastore (ForeignKey → DataStore)
-- related_datastores (JSONField)
-- action (CharField)
-- prompt (TextField)
-- llm_plan (JSONField)
-- response_payload (JSONField)
-- status (CharField: pending, success, failed)
-- error_message (TextField)
-- created_at (DateTimeField)
-```
-
-### Proposed Models
-
-```python
-# Dashboard: User-created dashboards
-# DashboardWidget: Individual widgets
-# CalculatedMeasure: AI-generated measures
-# TableRelationship: Foreign key relationships
-# Bookmark: Saved view states
-# SavedQuery: Reusable queries
-# ScheduledReport: Automated reports
-# Comment: Collaboration comments
-# Share: Dashboard sharing
-```
+#### UI Components
+- **Query Modes**: AI Query, Direct SQL, Multi-Agent tabs
+- **Dashboard Builder**: Drag-and-drop widget placement
+- **Table Viewer**: Paginated data with sorting
+- **Chart Visualizer**: Dynamic axis selection
 
 ---
 
 ## 🔌 API Endpoints (Current)
 
-### DataStore Management
+### Health & Status
 ```
-GET    /api/datastores/                    # List all datastores
-GET    /api/datastores/{id}/               # Get datastore details
-POST   /api/datastores/upload/             # Upload new files
-DELETE /api/datastores/{id}/delete/        # Delete datastore
-GET    /api/datastores/{id}/download/      # Download SQLite file
+GET  /api/health/                              # Docker health check
+GET  /api/agents/status/                       # Multi-agent system status
 ```
 
-### Table Operations
+### DataStore CRUD
 ```
-GET    /api/datastores/{id}/tables/        # List tables
-GET    /api/datastores/{id}/tables/{name}/rows/  # Get table rows
-       ?limit=250&offset=0&order_by=column_name
-```
-
-### Query Interface
-```
-POST   /api/datastores/{id}/query/         # Natural language query
-       Body: {
-         "question": "Show top 10 customers",
-         "related_datastores": ["uuid1", "uuid2"]
-       }
+GET  /api/datastores/                          # List all datastores
+POST /api/datastores/upload/                   # Upload files (returns task_id)
+GET  /api/datastores/{id}/                     # Get datastore details
+DELETE /api/datastores/{id}/delete/            # Delete datastore
+GET  /api/datastores/{id}/download/            # Download SQLite file
 ```
 
-### Proposed Endpoints
+### Online Database
 ```
-# Dashboards
-GET    /api/dashboards/
-POST   /api/dashboards/
-GET    /api/dashboards/{id}/
-PUT    /api/dashboards/{id}/
-DELETE /api/dashboards/{id}/
+POST /api/datastores/connect/                  # Connect to online DB
+POST /api/datastores/test-connection/          # Test connection string
+POST /api/datastores/{id}/refresh/             # Refresh metadata
+POST /api/datastores/{id}/index/               # Index for semantic search
+```
 
-# Measures
-GET    /api/measures/
-POST   /api/measures/create/  # AI-powered measure creation
+### Queries
+```
+POST /api/datastores/{id}/query/               # Natural language query
+POST /api/datastores/{id}/execute/             # Execute raw SQL
+```
 
-# Relationships
-GET    /api/datastores/{id}/relationships/
-POST   /api/datastores/{id}/relationships/detect/  # Auto-detect
+### Tables
+```
+GET  /api/datastores/{id}/tables/              # List tables
+GET  /api/datastores/{id}/tables/{name}/rows/  # Get rows (paginated)
+GET  /api/datastores/{id}/tables/{name}/schema/ # Get schema
+```
 
-# Bookmarks
-GET    /api/bookmarks/
-POST   /api/bookmarks/
+### Cache Management
+```
+GET  /api/datastores/{id}/cache/status/        # Cache status
+POST /api/datastores/{id}/cache/create-mirror/ # Create local cache
+POST /api/datastores/{id}/cache/invalidate/    # Clear cache
+GET  /api/datastores/{id}/cache/export-json/   # Export to JSON
+POST /api/datastores/{id}/fast-query/          # Query from cache
+```
+
+### Multi-Agent System
+```
+POST /api/datastores/{id}/agent/query/         # Orchestrated AI query
+POST /api/datastores/{id}/agent/dashboard/     # Generate dashboard
+POST /api/datastores/{id}/agent/analyze/       # Statistical analysis
+POST /api/datastores/{id}/agent/monitor/       # Data quality check
+GET  /api/agents/sessions/{id}/                # Conversation history
+DELETE /api/agents/sessions/{id}/              # Clear session
+```
+
+### Power BI Dashboard Engine
+```
+POST /api/datastores/{id}/dashboard/generate/  # AI dashboard generation
+GET  /api/datastores/{id}/dashboards/          # List saved dashboards
+POST /api/datastores/{id}/dashboards/          # Create dashboard
+GET  /api/dashboards/{id}/                     # Get dashboard
+PUT  /api/dashboards/{id}/                     # Update dashboard
+DELETE /api/dashboards/{id}/                   # Delete dashboard
+```
+
+### Power BI Advanced Features
+```
+POST /api/datastores/{id}/powerbi/generate/    # Single-prompt dashboard
+GET  /api/dashboards/{id}/export/              # Export as .dbia file
+POST /api/datastores/{id}/powerbi/import/      # Import .dbia file
+GET  /api/datastores/{id}/powerbi/cache/       # Cache status
+POST /api/datastores/{id}/powerbi/cache/import/ # Import to cache
+POST /api/datastores/{id}/powerbi/cache/invalidate/ # Clear cache
+POST /api/datastores/{id}/powerbi/measure/     # Evaluate DAX measure
+POST /api/datastores/{id}/powerbi/time-intelligence/ # Time calculations
+GET  /api/dashboards/{id}/data/                # Widget data with filters
+GET  /api/datastores/{id}/powerbi/suggest/{table}/ # Visualization suggestions
+```
+
+### Celery Tasks
+```
+GET  /api/tasks/{id}/status/                   # Get task status/progress
+POST /api/datastores/{id}/index-async/         # Async indexing
+POST /api/datastores/{id}/query-async/         # Async query
+POST /api/datastores/{id}/scan-schema-async/   # Async schema scan
+```
+
+### Advanced DAX Formula Builder (NEW)
+```
+GET  /api/dax/functions/                       # List all DAX functions with descriptions
+GET  /api/dax/templates/                       # Get pre-built measure templates
+GET  /api/dax/time-intelligence/               # Time intelligence wizard config
+GET  /api/dax/providers/                       # Available LLM providers for generation
+POST /api/datastores/{id}/dax/validate/        # Validate DAX formula
+POST /api/datastores/{id}/dax/generate/        # AI-generate formula (multi-LLM)
+POST /api/datastores/{id}/dax/autocomplete/    # Get autocomplete suggestions
+POST /api/datastores/{id}/dax/execute/         # Execute DAX formula
+GET  /api/datastores/{id}/dax/schema/          # Get schema for formula builder
+```
+
+### Data Modeling & Relationships (NEW)
+```
+POST /api/datastores/{id}/data-model/analyze/               # AI-detect relationships
+GET  /api/datastores/{id}/data-model/relationships/         # List all relationships
+POST /api/datastores/{id}/data-model/relationships/         # Create relationship
+GET  /api/datastores/{id}/data-model/relationships/{id}/    # Get relationship details
+PUT  /api/datastores/{id}/data-model/relationships/{id}/    # Update relationship
+DELETE /api/datastores/{id}/data-model/relationships/{id}/  # Delete relationship
+POST /api/datastores/{id}/data-model/relationships/{id}/toggle/  # Toggle active/inactive
+PUT  /api/datastores/{id}/data-model/relationships/{id}/cross-filter/  # Set cross-filter
+GET  /api/datastores/{id}/data-model/diagram/               # D3.js diagram data
+POST /api/datastores/{id}/data-model/userelationship/       # Generate USERELATIONSHIP DAX
 ```
 
 ---
 
-## 🛠️ Implementation Roadmap
+## 📊 Database Schema
 
-### **Quarter 1: Foundation**
-- ✅ Core database ingestion (DONE)
-- ✅ Natural language queries (DONE)
-- ✅ Basic visualizations (DONE)
-- ✅ Data quality dashboard (DONE)
-- 🔲 Dashboard builder framework
-- 🔲 Advanced chart types
+### Current Models
 
-### **Quarter 2: Intelligence**
-- 🔲 Enhanced NL queries with suggestions
-- 🔲 DAX-like measures
-- 🔲 Auto-insights engine
-- 🔲 Relationship detection
+```python
+class DataStore(models.Model):
+    """Represents a database - local SQLite or online connection."""
+    id = models.UUIDField(primary_key=True)
+    name = models.CharField(max_length=255)
+    original_filename = models.CharField(max_length=255, blank=True)
+    source_type = models.CharField()  # 'local' or 'online'
+    db_type = models.CharField()      # 'sqlite', 'postgresql', 'mysql', 'mssql'
+    file_type = models.CharField()    # 'sqlite', 'csv', 'json', 'xml', 'sql'
+    db_file = models.FileField(blank=True)
+    file_size = models.BigIntegerField()
+    checksum = models.CharField(max_length=64)
+    # Online database fields
+    connection_string = models.TextField(blank=True)
+    host = models.CharField(max_length=255, blank=True)
+    port = models.IntegerField(null=True)
+    database_name = models.CharField(max_length=255, blank=True)
+    username = models.CharField(max_length=255, blank=True)
+    is_connected = models.BooleanField(default=False)
+    # Metadata
+    embedding_collection = models.CharField(max_length=255, unique=True)
+    metadata = models.JSONField(default=dict)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    last_synced_at = models.DateTimeField(null=True)
 
-### **Quarter 3: Professional**
-- 🔲 Report builder & export
-- 🔲 Drill-down capabilities
-- 🔲 Bookmarks & sharing
-- 🔲 Advanced filters
+class TableProfile(models.Model):
+    """Table-level metadata and quality metrics."""
+    datastore = models.ForeignKey(DataStore, related_name="tables")
+    table_name = models.CharField(max_length=255)
+    schema_sql = models.TextField()
+    column_details = models.JSONField()      # Column names, types, stats
+    row_count = models.BigIntegerField()
+    sample_rows = models.JSONField()         # Representative data samples
+    quality_score = models.IntegerField()    # 0-100 quality score
+    quality_report = models.JSONField()      # Detailed quality metrics
+    embedding_reference = models.CharField() # Qdrant collection reference
 
-### **Quarter 4: Enterprise**
-- 🔲 Row-level security
-- 🔲 Collaboration features
-- 🔲 Scheduled refreshes
-- 🔲 Mobile optimization
+class OperationLog(models.Model):
+    """Audit trail for all operations."""
+    id = models.UUIDField(primary_key=True)
+    datastore = models.ForeignKey(DataStore, null=True)
+    action = models.CharField(max_length=128)
+    prompt = models.TextField()
+    llm_plan = models.JSONField()
+    execution_payload = models.JSONField()
+    response_payload = models.JSONField()
+    status = models.CharField()  # 'pending', 'success', 'failed'
+    error_message = models.TextField(blank=True)
 
----
-
-## 🎨 Design Philosophy
-
-### Visual Design Principles
-1. **Premium Aesthetics**: Glassmorphism, gradients, smooth animations
-2. **Dark Mode First**: Optimized for both light and dark themes
-3. **Micro-Interactions**: Hover effects, transitions, loading states
-4. **Responsive**: Mobile-first approach
-5. **Accessibility**: ARIA labels, keyboard navigation
-
-### Color Palette
-```css
-Brand Colors:
-- Primary: #6366f1 (Indigo 500)
-- Secondary: #4f46e5 (Indigo 600)
-- Accent: #818cf8 (Indigo 400)
-
-Semantic Colors:
-- Success: #10b981 (Emerald 500)
-- Warning: #f59e0b (Amber 500)
-- Error: #ef4444 (Red 500)
-- Info: #06b6d4 (Cyan 500)
+class AnalyticsDashboard(models.Model):
+    """Saved dashboard configurations."""
+    id = models.UUIDField(primary_key=True)
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    datastore = models.ForeignKey(DataStore)
+    layout_config = models.JSONField()  # Widgets, measures, filters
+    is_favorite = models.BooleanField()
+    is_shared = models.BooleanField()
+    share_link = models.CharField(max_length=100, blank=True)
+    auto_refresh = models.BooleanField()
+    refresh_interval_minutes = models.IntegerField()
+    version = models.CharField(default="1.0")
 ```
 
 ---
 
-## 🔧 Configuration & Setup
+## 🐳 Docker Deployment
+
+### Services
+| Service | Image | Port | Purpose |
+|---------|-------|------|---------|
+| `web`   | Custom (Django) | 8000 | Main web application |
+| `redis` | redis:7-alpine | 6379 | Caching + Celery broker |
+| `qdrant` | qdrant/qdrant | 6333/6334 | Vector embeddings |
+| `celery-worker` | Custom (Django) | - | Background tasks |
+| `flower` | Custom (Django) | 5555 | Celery monitoring |
+
+### Commands
+```bash
+# Start all services
+docker-compose up --build -d
+
+# View logs
+docker-compose logs -f web
+
+# Access services
+# Web UI: http://localhost:8000
+# Flower: http://localhost:5555
+# Qdrant: http://localhost:6333
+
+# Stop services
+docker-compose down
+
+# Rebuild after changes
+docker-compose build --no-cache && docker-compose up -d
+```
+
+---
+
+## 🔧 Configuration
 
 ### Environment Variables
 ```env
-# Required - Choose ONE LLM provider
+# Required - LLM Provider (choose one or more)
 GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL_NAME=models/gemini-2.5-flash
+GEMINI_MODEL_NAME=models/gemini-2.5-pro
 
-# OR use Groq (FREE with high rate limits!)
+# Groq (FREE alternative)
 GROQ_API_KEY=your_groq_api_key
 GROQ_MODEL_NAME=llama-3.3-70b-versatile
 
 # Embedding Model
 EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2
 
-# LlamaIndex Configuration
-LLAMAINDEX_ENABLED=True
-LLAMAINDEX_MODEL_NAME=models/gemini-2.0-flash
-LLAMAINDEX_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
-LLAMAINDEX_CHUNK_SIZE=512
-LLAMAINDEX_CACHE_TTL=600
+# Qdrant (auto-configured in Docker)
+QDRANT_URL=http://qdrant:6333
 
-# Optional
+# Celery
+CELERY_BROKER_URL=redis://redis:6379/0
+CELERY_RESULT_BACKEND=redis://redis:6379/0
+
+# Redis Cache
+REDIS_URL=redis://redis:6379/1
+
+# Django
 DEBUG=True
 SECRET_KEY=your_secret_key
-ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0
-REDIS_URL=redis://redis:6379/1
 ```
 
-### Installation (Virtual Environment)
-```bash
-# Create virtual environment
-python -m venv venv
-.\venv\Scripts\Activate.ps1  # Windows
-source venv/bin/activate      # Linux/Mac
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Run migrations
-python manage.py migrate
-
-# Start server
-python manage.py runserver
-```
-
-### Installation (Docker - Recommended)
-```bash
-# Build and start all services
-docker-compose up --build -d
-
-# View logs
-docker-compose logs -f web
-
-# Stop services
-docker-compose down
-
-# Rebuild after code changes
-docker-compose build --no-cache && docker-compose up -d
-```
-
-### Dependencies (Key Packages)
+### Requirements (Key Packages)
 ```
 # Core Framework
-Django>=4.2
-djangorestframework>=3.14
-django-cors-headers>=4.3.0
+Django>=4.2,<5.0
+djangorestframework>=3.14.0
 gunicorn>=21.2.0
 
 # AI/ML
-chromadb>=0.4
-sentence-transformers>=2.2
-google-generativeai>=0.3
+qdrant-client>=1.7.0
+sentence-transformers>=2.2.0
+google-generativeai>=0.3.0
+openai>=1.0.0  # For Groq/OpenRouter
 
-# LlamaIndex (Advanced AI)
-llama-index>=0.10.0
-llama-index-llms-gemini>=0.1.0
-llama-index-llms-groq>=0.1.0
-llama-index-embeddings-huggingface>=0.1.0
-
-# Database Connectors
-psycopg2-binary>=2.9.0    # PostgreSQL
-PyMySQL>=1.1.0            # MySQL
-pyodbc>=4.0.39            # SQL Server
+# Database Drivers
+psycopg2-binary>=2.9.0  # PostgreSQL
+PyMySQL>=1.1.0          # MySQL
+pyodbc>=4.0.39          # SQL Server
 sqlalchemy>=2.0.0
 
 # Data Processing
-pandas>=2.0
-numpy>=1.24
+pandas>=2.0.0
+numpy>=1.24.0
 
-# Caching
-django-redis>=5.4.0
+# Background Tasks
+celery>=5.3.0
+flower>=2.0.0
 redis>=5.0.0
 ```
 
 ---
 
-## 📈 Performance Considerations
+## 📈 Project Metrics
 
-### Current Optimizations
-- **Pagination**: 250 records per page
-- **Lazy Loading**: Tables loaded on-demand
-- **Caching**: Metadata cached in Django models
-- **Indexing**: ChromaDB for fast similarity search
-- **Connection Pooling**: SQLite connections managed efficiently
-
-### Proposed Optimizations
-- **Redis Caching**: Cache frequently accessed data
-- **Celery**: Async processing for heavy operations
-- **Database Indexing**: Create indexes on frequently queried columns
-- **CDN**: Serve static assets from CDN
-- **Query Optimization**: Use EXPLAIN QUERY PLAN
-
----
-
-## 🔐 Security Features
-
-### Current Security
-- ✅ SQL injection prevention (parameterized queries)
-- ✅ Dangerous SQL blocking (ATTACH, PRAGMA)
-- ✅ File upload validation
-- ✅ Checksum verification
-- ✅ Operation audit logging
-
-### Proposed Security
-- 🔲 User authentication (Django Auth)
-- 🔲 API rate limiting
-- 🔲 CSRF protection
-- 🔲 XSS prevention
-- 🔲 Row-level security
-- 🔲 Encryption at rest
+| Metric | Value |
+|--------|-------|
+| **Total Python Files** | 30+ |
+| **Total Lines of Code** | ~25,000+ |
+| **API Endpoints** | 45+ |
+| **API View Classes** | 76 |
+| **Celery Tasks** | 22 |
+| **Template Pages** | 13 |
+| **Docker Services** | 5 |
+| **Supported File Formats** | 5 (SQLite, CSV, JSON, XML, SQL) |
+| **Supported Databases** | 4 (SQLite, PostgreSQL, MySQL, MSSQL) |
+| **Chart Types** | 5 (Bar, Line, Pie, Scatter, KPI) |
 
 ---
 
-## 🧪 Testing Strategy
+## 🛠️ Implementation Status
 
-### Current Testing
-- Manual testing of core features
-- API endpoint validation
+### ✅ Completed Features
+- Core database ingestion and storage
+- Natural language query interface
+- Multi-Agent AI System (Orchestrator, SQL, Analyst, Reporter, Monitor)
+- Power BI-like Dashboard Engine with AI generation
+- DAX-like Measure Engine (SUM, AVG, YoY, MoM, YTD)
+- Qdrant vector database integration
+- Celery background tasks with progress tracking
+- Online database connections (PostgreSQL, MySQL, MSSQL)
+- Redis caching for online database mirroring
+- Unified dark/light theme system
+- Interactive data visualization with Chart.js
+- Data quality profiling and scoring
+- Dashboard import/export (.dbia format)
 
-### Proposed Testing
-```python
-# Unit Tests
-- Model validation
-- Service layer logic
-- SQL generation
-
-# Integration Tests
-- API endpoints
-- Database operations
-- File uploads
-
-# E2E Tests
-- User workflows
-- Dashboard creation
-- Query execution
-
-# Performance Tests
-- Large dataset handling
-- Concurrent users
-- Query optimization
-```
+### 🚀 Upcoming Features
+- Advanced drill-down and drill-through
+- Scheduled PDF report generation
+- Row-level security (RLS)
+- Collaborative bookmarks and sharing
+- Incremental sync for online databases
+- Real-time dashboard refresh via WebSocket
+- More chart types (Heatmap, Treemap, Gauge)
 
 ---
 
-## 📚 Future Enhancements
+## 📚 Learning Resources
 
-### Advanced Analytics
-- Machine learning model integration
-- Predictive analytics
-- Time series forecasting
-- Clustering and segmentation
-
-### Data Governance
-- Data lineage tracking
-- Impact analysis
-- Data catalog
-- Metadata management
-
-### Integration
-- REST API for external tools
-- Webhook support
-- Export to BI tools (Tableau, Power BI)
-- Database connectors (PostgreSQL, MySQL)
+| Technology | Documentation |
+|------------|---------------|
+| Django | https://docs.djangoproject.com/ |
+| DRF | https://www.django-rest-framework.org/ |
+| Chart.js | https://www.chartjs.org/ |
+| TailwindCSS | https://tailwindcss.com/ |
+| Qdrant | https://qdrant.tech/documentation/ |
+| Celery | https://docs.celeryq.dev/ |
+| Gemini AI | https://ai.google.dev/ |
+| Groq | https://console.groq.com/docs |
 
 ---
 
-## 🤝 Contributing Guidelines
-
-### Code Standards
-- PEP 8 for Python
-- ESLint for JavaScript
-- Type hints for Python functions
-- Docstrings for all public methods
-
-### Git Workflow
-```bash
-# Feature branches
-git checkout -b feature/dashboard-builder
-
-# Commit messages
-feat: Add dashboard builder component
-fix: Resolve chart rendering issue
-docs: Update API documentation
-```
-
----
-
-## 📞 Support & Documentation
-
-### Resources
-- **README.md**: Quick start guide
-- **API Documentation**: Swagger/OpenAPI (planned)
-- **User Guide**: Step-by-step tutorials (planned)
-- **Developer Docs**: Architecture deep-dive (this file)
-
-### Contact
-- Project Repository: [GitHub Link]
-- Issue Tracker: [GitHub Issues]
-- Email: [Contact Email]
-
----
-
-## 📊 Project Metrics
-
-### Current Status
-- **Lines of Code**: ~5,000+ (Python + JavaScript + HTML/CSS)
-- **Models**: 3 (DataStore, TableProfile, OperationLog)
-- **API Endpoints**: 8
-- **Supported File Formats**: 5 (SQLite, CSV, JSON, XML, SQL)
-- **Chart Types**: 4 (Bar, Line, Pie, Scatter)
-
-### Proposed Expansion
-- **New Models**: +8 (Dashboard, Widget, Measure, etc.)
-- **New API Endpoints**: +15
-- **Chart Types**: +8 (Heatmap, Treemap, Gauge, etc.)
-- **Estimated LOC**: 15,000+
-
----
-
-## 🎓 Learning Resources
-
-### Technologies Used
-- **Django**: https://docs.djangoproject.com/
-- **DRF**: https://www.django-rest-framework.org/
-- **Chart.js**: https://www.chartjs.org/
-- **TailwindCSS**: https://tailwindcss.com/
-- **Gemini AI**: https://ai.google.dev/
-- **ChromaDB**: https://docs.trychroma.com/
-
----
-
-## 📝 License
-
-[Specify License - MIT, Apache 2.0, etc.]
-
----
-
-## 🙏 Acknowledgments
-
-- Google Gemini AI for natural language processing
-- ChromaDB for vector embeddings
-- Chart.js for visualization capabilities
-- TailwindCSS for beautiful UI components
-- Django community for excellent documentation
-
----
-
-**Last Updated**: December 18, 2025  
-**Project Status**: Active Development  
-**Version**: 3.0 (LlamaIndex + Groq + Docker)
+**Last Updated**: January 1, 2026  
+**Project Status**: Production Ready / Active Development  
+**Version**: 4.5 (Multi-Agent + Power BI Dashboard Engine)

@@ -298,7 +298,42 @@ LLAMAINDEX_STORAGE_PATH = BASE_DIR / 'storage' / 'llamaindex'
 # Set GROQ_API_KEY in .env to use Groq instead of Gemini
 
 GROQ_API_KEY = os.getenv('GROQ_API_KEY')
-GROQ_MODEL_NAME = os.getenv('GROQ_MODEL_NAME', 'llama-3.3-70b-versatile')
+GROQ_MODEL_NAME = os.getenv('GROQ_MODEL_NAME', 'openai/gpt-oss-120b')
+
+# =============================================================================
+# HUGGINGFACE CONFIGURATION (Alternative LLM Provider)
+# =============================================================================
+# HuggingFace provides access to many open-source models
+# Get your API key at: https://huggingface.co/settings/tokens
+
+HUGGINGFACE_API_KEY = os.getenv('HUGGINGFACE_API_KEY')
+HUGGINGFACE_MODEL = os.getenv('HUGGINGFACE_MODEL', 'deepseek-ai/DeepSeek-R1')
+
+# =============================================================================
+# OPENROUTER CONFIGURATION (Multi-Model Gateway)
+# =============================================================================
+# OpenRouter provides access to many models including free tiers
+# Get your API key at: https://openrouter.ai/keys
+
+OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY')
+OPENROUTER_MODEL = os.getenv('OPENROUTER_MODEL', 'nvidia/nemotron-3-nano-30b-a3b:free')
+
+# =============================================================================
+# MULTI-AGENT CONFIGURATION
+# =============================================================================
+# Configuration for the agentic AI system
+
+# Agent provider assignments (which LLM powers which agent)
+# Options: gemini, groq, huggingface, openrouter
+AGENT_SQL_PROVIDER = os.getenv('AGENT_SQL_PROVIDER', 'groq')
+AGENT_ANALYST_PROVIDER = os.getenv('AGENT_ANALYST_PROVIDER', 'gemini')
+AGENT_REPORTER_PROVIDER = os.getenv('AGENT_REPORTER_PROVIDER', 'huggingface')
+AGENT_MONITOR_PROVIDER = os.getenv('AGENT_MONITOR_PROVIDER', 'openrouter')
+
+# Agent settings
+AGENT_MAX_RETRIES = int(os.getenv('AGENT_MAX_RETRIES', '3'))
+AGENT_TIMEOUT_SECONDS = int(os.getenv('AGENT_TIMEOUT_SECONDS', '120'))
+AGENT_DEFAULT_TEMPERATURE = float(os.getenv('AGENT_DEFAULT_TEMPERATURE', '0.7'))
 
 # =============================================================================
 # CELERY CONFIGURATION (Background Task Processing)
