@@ -21,7 +21,7 @@ import logging
 import re
 from contextlib import contextmanager
 from typing import Any, Dict, Generator, List, Optional, Tuple
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote
 
 from django.conf import settings
 
@@ -143,8 +143,8 @@ def parse_connection_string(connection_string: str) -> Dict[str, Any]:
             'host': parsed.hostname or 'localhost',
             'port': parsed.port or _get_default_port(db_type),
             'database': parsed.path.lstrip('/') if parsed.path else '',
-            'username': parsed.username or '',
-            'password': parsed.password or '',
+            'username': unquote(parsed.username) if parsed.username else '',
+            'password': unquote(parsed.password) if parsed.password else '',
             'ssl': 'ssl' in query_params or 'sslmode' in query_params,
         }
     
@@ -512,7 +512,7 @@ def list_tables(config: Dict[str, Any], datastore_id: str = "") -> List[Dict[str
     with get_connection(config) as conn:
         if db_type == 'postgresql':
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
-                # Get tables with row counts
+                # Get tables with row counts from statistics
                 cursor.execute("""
                     SELECT 
                         schemaname,
@@ -528,6 +528,23 @@ def list_tables(config: Dict[str, Any], datastore_id: str = "") -> List[Dict[str
                         'schema': row['schemaname'],
                         'row_count': row['row_count'] or 0,
                     })
+                
+                # Check if all row counts are 0 (stale statistics)
+                # If so, use actual COUNT(*) for more accurate counts (slower but accurate)
+                all_zero = all(t['row_count'] == 0 for t in tables)
+                if all_zero and tables:
+                    logger.info("PostgreSQL statistics are stale (all 0). Using COUNT(*) for accurate counts...")
+                    for table_info in tables:
+                        try:
+                            table_name = table_info['table_name']
+                            # Quote table name for PostgreSQL (required for case-sensitive names)
+                            cursor.execute(f'SELECT COUNT(*) as cnt FROM "{table_name}"')
+                            result = cursor.fetchone()
+                            if result:
+                                table_info['row_count'] = result['cnt'] or 0
+                        except Exception as e:
+                            logger.warning(f"Could not get count for table {table_name}: {e}")
+                            table_info['row_count'] = 0
                     
         elif db_type == 'mysql':
             with conn.cursor() as cursor:

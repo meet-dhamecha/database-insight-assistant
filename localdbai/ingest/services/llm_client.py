@@ -93,7 +93,7 @@ class GeminiClient:
                 "FUZZY MATCHING for user typos:\n"
                 "Use LIKE '%search%' or SOUNDEX(col) = SOUNDEX('term') for partial/phonetic matches.\n"
             )
-        elif is_online and db_type == "postgres":
+        elif is_online and db_type in ("postgres", "postgresql"):
             db_assistant = "PostgreSQL database assistant"
             sql_dialect = (
                 "Generate PostgreSQL-compatible SQL.\n"
@@ -101,11 +101,25 @@ class GeminiClient:
                 "- Use LIMIT clause for row limits\n"
                 "- Use || for string concatenation\n"
                 "- Use COALESCE() for null handling\n"
-                "- Use double quotes for identifiers with special characters\n"
-                "- Use pg_catalog.pg_tables for table metadata\n"
                 "- Use information_schema for comprehensive metadata\n"
                 "- Date functions: NOW(), CURRENT_DATE, TO_CHAR()\n"
                 "DO NOT use SQLite-specific syntax.\n\n"
+                "CRITICAL - TABLE NAME QUOTING:\n"
+                "PostgreSQL is CASE-SENSITIVE for table and column names!\n"
+                "- Table/column names with CAPITAL LETTERS MUST be quoted with double quotes\n"
+                "- Example: SELECT * FROM \"Agencies\" (NOT: SELECT * FROM Agencies)\n"
+                "- Example: SELECT \"FirstName\", \"LastName\" FROM \"Contacts\"\n"
+                "- If a table name starts with capital letter, ALWAYS use double quotes\n"
+                "- Lowercase table names don't need quotes: SELECT * FROM users\n\n"
+                "TABLE ROW COUNTS (IMPORTANT!):\n"
+                "WARNING: Do NOT use pg_stat_user_tables.n_live_tup for row counts - statistics are often stale and show 0!\n"
+                "For ACCURATE row counts, you MUST use actual COUNT(*) queries:\n"
+                "- For a single table: SELECT COUNT(*) FROM \"TableName\"\n"
+                "- For listing tables ONLY (without counts): SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'\n"
+                "- When user asks for table names AND row counts, use UNION ALL with COUNT(*) for each table (with quoted names)\n"
+                "Example for accurate row counts:\n"
+                "SELECT 'Agencies' AS table_name, COUNT(*) AS row_count FROM \"Agencies\" UNION ALL\n"
+                "SELECT 'Contacts' AS table_name, COUNT(*) AS row_count FROM \"Contacts\";\n\n"
                 "FUZZY MATCHING for user typos:\n"
                 "Use ILIKE '%search%' for case-insensitive partial matches, or SIMILARITY function.\n"
             )
@@ -269,7 +283,7 @@ class GeminiClient:
                 "- Use IFNULL() or COALESCE() for null handling\n"
                 "- DO NOT use SQLite functions like date() or datetime()\n"
             )
-        elif is_online and db_type == "postgres":
+        elif is_online and db_type in ("postgres", "postgresql"):
             sql_dialect = (
                 "CRITICAL: Generate PostgreSQL-compatible SQL ONLY.\n"
                 "- Use LIMIT clause (e.g., LIMIT 20)\n"
@@ -277,6 +291,9 @@ class GeminiClient:
                 "- Use TO_CHAR() for date formatting\n"
                 "- Use COALESCE() for null handling\n"
                 "- DO NOT use SQLite functions\n"
+                "IMPORTANT: Table/column names with CAPITAL LETTERS must be quoted with double quotes!\n"
+                "- Example: SELECT * FROM \"Agencies\" (NOT: SELECT * FROM Agencies)\n"
+                "- Example: SELECT \"FirstName\" FROM \"Contacts\"\n"
             )
         elif is_online and db_type == "mssql":
             sql_dialect = (

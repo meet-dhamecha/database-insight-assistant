@@ -302,7 +302,7 @@ class GroqLLMClient(BaseLLMClient):
                 api_key=api_key,
                 base_url=self.BASE_URL,
             )
-            self._model_name = getattr(settings, 'GROQ_MODEL_NAME', 'llama-3.3-70b-versatile')
+            self._model_name = getattr(settings, 'GROQ_MODEL_NAME', None) or os.getenv('GROQ_MODEL_NAME', 'openai/gpt-oss-120b')
             self._initialized = True
             logger.info(f"Groq client initialized with model: {self._model_name}")
         except ImportError:
@@ -413,7 +413,7 @@ class HuggingFaceLLMClient(BaseLLMClient):
     """HuggingFace Inference API client."""
     
     provider = LLMProvider.HUGGINGFACE
-    DEFAULT_MODEL = "deepseek-ai/DeepSeek-V3"
+    DEFAULT_MODEL = "deepseek-ai/DeepSeek-V3.2"
     
     def __init__(self):
         self._client = None
@@ -431,7 +431,7 @@ class HuggingFaceLLMClient(BaseLLMClient):
             if not api_key:
                 raise ValueError("HUGGINGFACE_API_KEY not configured")
             
-            model = os.getenv('HUGGINGFACE_MODEL', self.DEFAULT_MODEL)
+            model = os.getenv('HUGGINGFACE_MODEL_NAME', self.DEFAULT_MODEL)
             self._client = InferenceClient(
                 model=model,
                 token=api_key,
@@ -517,7 +517,7 @@ class OpenRouterLLMClient(BaseLLMClient):
     
     provider = LLMProvider.OPENROUTER
     BASE_URL = "https://openrouter.ai/api/v1"
-    DEFAULT_MODEL = "google/gemini-2.0-flash-exp:free"
+    DEFAULT_MODEL = "nvidia/nemotron-3-nano-30b-a3b:free"
     
     def __init__(self):
         self._client = None
@@ -539,7 +539,7 @@ class OpenRouterLLMClient(BaseLLMClient):
                 base_url=self.BASE_URL,
                 api_key=api_key,
             )
-            self._model_name = os.getenv('OPENROUTER_MODEL', self.DEFAULT_MODEL)
+            self._model_name = os.getenv('OPENROUTER_MODEL_NAME', self.DEFAULT_MODEL)
             self._initialized = True
             logger.info(f"OpenRouter client initialized with model: {self._model_name}")
         except ImportError:

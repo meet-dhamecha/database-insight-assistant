@@ -19,6 +19,14 @@ from . import storage
 from .embedding_manager import EmbeddingEntry, embedding_manager
 from .file_converter import csv_to_sqlite, json_to_sqlite, xml_to_sqlite, sql_to_sqlite
 from .llm_client import GeminiClient
+from .agents.llm_providers import (
+    LLMManager, 
+    LLMProvider, 
+    Message, 
+    MessageRole, 
+    LLMConfig,
+    get_llm_manager,
+)
 from .sandbox import execute_statements
 from .sqlite_inspector import (
     describe_database,
@@ -685,13 +693,14 @@ def ask_datastore(
     datastore: DataStore,
     question: str,
     related_ids: Sequence[str] | None = None,
+    llm_provider: str = "gemini",
 ) -> Dict[str, object]:
     if related_ids is None:
         related_ids = []
 
     # Check if this is an online database
     if datastore.is_online_database:
-        return _ask_online_datastore(datastore, question)
+        return _ask_online_datastore(datastore, question, llm_provider)
     
     # Local SQLite file handling
     context = _build_context(datastore, question, related_ids)
@@ -733,7 +742,7 @@ def ask_datastore(
         raise
 
 
-def _ask_online_datastore(datastore: DataStore, question: str) -> Dict[str, object]:
+def _ask_online_datastore(datastore: DataStore, question: str, llm_provider: str = "gemini") -> Dict[str, object]:
     """Handle queries for online databases using native database connections.
     
     Supports both read (SELECT) and write (INSERT, UPDATE, DELETE) operations.
@@ -949,10 +958,11 @@ def _ask_online_datastore(datastore: DataStore, question: str) -> Dict[str, obje
             },
             "top_matches": [],  # No embeddings for online databases yet
             "related": [],
+            "llm_provider": llm_provider,  # Which LLM to use for query generation
         }
         
         # Get AI to generate SQL for the online database
-        plan = _plan_operation(context)
+        plan = _plan_operation(context, llm_provider=llm_provider)
         operation.llm_plan = plan
 
         
@@ -1175,20 +1185,175 @@ def _build_context(
     }
 
 
-def _plan_operation(context: Dict[str, object]) -> Dict[str, object]:
-    client = GeminiClient()
-    response = client.plan_operation(context)
-    plan = response.parsed if response.parsed else {}
-    if not isinstance(plan, dict) or "sql" not in plan:
-        plan = _parse_plan_text(response.raw_text)
+def _plan_operation(context: Dict[str, object], llm_provider: str = "gemini") -> Dict[str, object]:
+    """Generate SQL plan using the specified LLM provider.
+    
+    Args:
+        context: The query context including question, metadata, etc.
+        llm_provider: Which LLM to use ('gemini', 'groq', 'huggingface', 'openrouter')
+    
+    Returns:
+        Plan dictionary with SQL and commentary
+    """
+    logger.info(f"Using LLM provider: {llm_provider}")
+    
+    # Add provider info to context for prompt customization
+    context["llm_provider"] = llm_provider
+    
+    # Map string provider to LLMProvider enum
+    provider_map = {
+        "gemini": LLMProvider.GEMINI,
+        "groq": LLMProvider.GROQ,
+        "huggingface": LLMProvider.HUGGINGFACE,
+        "openrouter": LLMProvider.OPENROUTER,
+    }
+    
+    selected_provider = provider_map.get(llm_provider.lower())
+    
+    # For Gemini, use the existing GeminiClient which has specialized prompt building
+    # For other providers, use the LLMManager with the same prompt
+    if selected_provider == LLMProvider.GEMINI or selected_provider is None:
+        # Use existing Gemini client for backwards compatibility
+        try:
+            client = GeminiClient()
+            response = client.plan_operation(context)
+            plan = response.parsed if response.parsed else {}
+            if not isinstance(plan, dict) or "sql" not in plan:
+                plan = _parse_plan_text(response.raw_text)
+        except Exception as e:
+            logger.error(f"Gemini API failed: {e}")
+            raise
+    else:
+        # Use LLMManager for other providers (Groq, HuggingFace, OpenRouter)
+        try:
+            llm_manager = get_llm_manager()
+            
+            # Build the system prompt (same as GeminiClient._build_prompt)
+            system_prompt = _build_llm_prompt(context)
+            
+            # Create user message with EXPLICIT JSON formatting instructions
+            question = context.get('question', '')
+            user_message = f"""Question: {question}
+
+IMPORTANT: You MUST respond with ONLY valid JSON (no markdown, no code blocks, no JavaScript).
+The JSON must have this EXACT structure:
+{{
+  "action": "description of what the query does",
+  "sql": ["YOUR SQL QUERY HERE"],
+  "needs_confirmation": false,
+  "commentary": "brief explanation"
+}}
+
+CRITICAL: The "sql" value MUST be a JSON array with a single SQL string. Do NOT use string concatenation with + operators. Put all SQL in ONE string."""
+            
+            # Create messages for the LLM
+            messages = [
+                Message(role=MessageRole.SYSTEM, content=system_prompt),
+                Message(role=MessageRole.USER, content=user_message)
+            ]
+            
+            # Configure the LLM call
+            config = LLMConfig(
+                temperature=0.2,  # Lower temperature for more deterministic SQL generation
+                max_tokens=2048,  # Reduce max tokens to avoid response truncation issues
+            )
+            
+            # Call the selected provider
+            logger.info(f"Calling LLM provider: {selected_provider.value}")
+            response = llm_manager.chat(
+                messages=messages,
+                config=config,
+                provider=selected_provider,
+                fallback=False,  # Don't fallback to other providers - respect user's choice
+            )
+            
+            # Parse the response
+            raw_text = response.content
+            print(f"[DEBUG] LLM response from {selected_provider.value}: {raw_text[:500] if raw_text else 'EMPTY'}", flush=True)
+            
+            # Handle empty response
+            if not raw_text or not raw_text.strip():
+                raise RuntimeError(f"Empty response from {selected_provider.value}")
+            
+            plan = response.to_json()
+            print(f"[DEBUG] Parsed plan: sql={plan.get('sql')}, keys={list(plan.keys())}", flush=True)
+            
+            if not isinstance(plan, dict) or "sql" not in plan:
+                print(f"[DEBUG] No SQL in plan, trying _parse_plan_text", flush=True)
+                logger.warning(f"No SQL in parsed JSON, trying _parse_plan_text...")
+                plan = _parse_plan_text(raw_text)
+                print(f"[DEBUG] After _parse_plan_text: sql={plan.get('sql')}", flush=True)
+                
+                # If still no SQL, raise an error with helpful message
+                if not plan.get("sql"):
+                    raise RuntimeError(f"LLM returned invalid response without SQL. Raw: {raw_text[:200]}...")
+                
+        except Exception as e:
+            logger.error(f"{llm_provider} API failed: {e}")
+            raise RuntimeError(f"LLM provider '{llm_provider}' failed: {str(e)}")
+    
+    # Add provider info to the plan for debugging/display
+    plan["llm_provider_used"] = llm_provider
+    
     return plan
 
 
+def _build_llm_prompt(payload: Dict[str, Any]) -> str:
+    """Build a concise system prompt for LLM providers.
+    
+    Kept short to avoid hitting token limits on free-tier models.
+    """
+    # Extract table names only (first 30 tables max)
+    tables = []
+    metadata = payload.get("metadata", {})
+    if isinstance(metadata, dict) and "tables" in metadata:
+        tables = [t.get("table_name", "") for t in metadata.get("tables", [])][:30]
+    
+    table_list = ", ".join(tables) if tables else "Unknown"
+    
+    # Database-type specific hints (very concise)
+    db_type = payload.get("db_type", "sqlite").lower()
+    
+    if db_type in ("postgres", "postgresql"):
+        db_hint = 'PostgreSQL. Use double quotes for table names with capitals: SELECT * FROM "TableName". For row counts use COUNT(*), NOT pg_stat_user_tables.'
+    elif db_type == "mysql":
+        db_hint = "MySQL. Use backticks for identifiers. Use LIMIT for pagination."
+    elif db_type == "mssql":
+        db_hint = "SQL Server. Use TOP N instead of LIMIT."
+    else:
+        db_hint = "SQLite. Standard SQL syntax."
+
+    return f"""You are a {db_type.upper()} SQL expert. Generate SQL queries as JSON.
+
+TABLES: {table_list}
+DATABASE: {db_hint}
+
+RESPOND WITH VALID JSON ONLY:
+{{"action": "description", "sql": ["SELECT ..."], "commentary": "brief explanation"}}
+
+RULES:
+- sql must be an array with ONE string containing the full query
+- Quote table names with capitals in PostgreSQL
+- Never use pg_stat_user_tables for row counts - use COUNT(*)"""
+
+
 def _parse_plan_text(raw_text: str) -> Dict[str, object]:
+    """Parse LLM response text into a plan dict.
+    
+    Handles various malformed responses including:
+    - Valid JSON
+    - JSON with JavaScript-style string concatenation (e.g., "sql": ["SELECT ..." + "UNION ..."])
+    - Raw SQL statements in text
+    - Markdown code blocks with JSON/SQL
+    """
+    import re
+    
     if not raw_text:
         return {"raw": raw_text}
 
     cleaned = raw_text.strip()
+    
+    # Remove markdown code blocks
     if cleaned.startswith("```"):
         segments = []
         for line in cleaned.splitlines():
@@ -1197,14 +1362,88 @@ def _parse_plan_text(raw_text: str) -> Dict[str, object]:
             segments.append(line)
         cleaned = "\n".join(segments).strip()
 
+    # Try 1: Parse as valid JSON
     first = cleaned.find("{")
     last = cleaned.rfind("}")
     if first != -1 and last != -1 and last >= first:
         snippet = cleaned[first : last + 1]
         try:
-            return json.loads(snippet)
+            result = json.loads(snippet)
+            if isinstance(result, dict) and "sql" in result:
+                return result
         except json.JSONDecodeError:
             pass
+    
+    # Try 2: Handle JavaScript-style string concatenation in JSON
+    # Example: "sql": ["SELECT ..." + "UNION ALL\n" + "SELECT ..."]
+    # Convert to valid JSON by removing + operators and joining strings
+    try:
+        # Remove the + operators between strings
+        js_fixed = re.sub(r'"\s*\+\s*"', '', cleaned)
+        # Also handle newlines in strings
+        js_fixed = re.sub(r'\\n"\s*\+\s*"', '\\n', js_fixed)
+        
+        first = js_fixed.find("{")
+        last = js_fixed.rfind("}")
+        if first != -1 and last != -1:
+            snippet = js_fixed[first : last + 1]
+            try:
+                result = json.loads(snippet)
+                if isinstance(result, dict) and "sql" in result:
+                    print(f"[DEBUG] Successfully parsed JS-style JSON, sql={result.get('sql')}", flush=True)
+                    return result
+            except json.JSONDecodeError:
+                pass
+    except Exception as e:
+        print(f"[DEBUG] JS-style JSON parsing failed: {e}", flush=True)
+    
+    # Try 3: Extract SQL directly from the response using regex
+    # Look for SELECT, INSERT, UPDATE, DELETE statements
+    sql_patterns = [
+        r'"sql"\s*:\s*\[\s*"([^"]+(?:\\.[^"]*)*)"',  # "sql": ["SELECT ..."]
+        r'"sql"\s*:\s*"([^"]+(?:\\.[^"]*)*)"',  # "sql": "SELECT ..."
+        r'(SELECT\s+.+?(?:;|$))',  # Bare SELECT statement
+        r'(INSERT\s+INTO\s+.+?(?:;|$))',  # Bare INSERT
+        r'(UPDATE\s+.+?(?:;|$))',  # Bare UPDATE
+        r'(DELETE\s+FROM\s+.+?(?:;|$))',  # Bare DELETE
+    ]
+    
+    for pattern in sql_patterns:
+        matches = re.findall(pattern, cleaned, re.IGNORECASE | re.DOTALL)
+        if matches:
+            sql_statements = []
+            for match in matches:
+                # Clean up the SQL - unescape and trim
+                sql = match.replace('\\n', ' ').replace('\\t', ' ').replace('\\"', '"').strip()
+                if sql and len(sql) > 10:  # Minimum valid SQL length
+                    sql_statements.append(sql)
+            
+            if sql_statements:
+                print(f"[DEBUG] Extracted SQL via regex: {sql_statements[0][:100]}...", flush=True)
+                return {
+                    "sql": sql_statements if len(sql_statements) > 1 else sql_statements[0],
+                    "action": "extracted from response",
+                    "commentary": "SQL extracted from malformed response",
+                }
+    
+    # Try 4: Look for the raw SQL in text after "sql" keyword
+    # This handles cases where the JSON is completely broken
+    sql_section_match = re.search(r'"sql"[:\s]+\[?\s*"?([^}\]]+)', cleaned, re.IGNORECASE)
+    if sql_section_match:
+        sql_text = sql_section_match.group(1).strip()
+        # Remove trailing quotes and brackets
+        sql_text = re.sub(r'[\"\'\]\}]+$', '', sql_text).strip()
+        # Remove JavaScript + operators and join
+        sql_text = re.sub(r'"\s*\+\s*"', ' ', sql_text)
+        sql_text = sql_text.replace('\\n', ' ').replace('\\"', '"')
+        
+        if sql_text and 'SELECT' in sql_text.upper():
+            print(f"[DEBUG] Extracted SQL from broken JSON: {sql_text[:100]}...", flush=True)
+            return {
+                "sql": sql_text,
+                "action": "extracted from broken response",
+                "commentary": "SQL extracted from malformed JSON",
+            }
 
     return {"raw": raw_text}
 

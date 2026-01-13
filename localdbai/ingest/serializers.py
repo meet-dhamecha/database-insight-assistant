@@ -101,6 +101,17 @@ class QuerySerializer(serializers.Serializer):
     related_datastores = serializers.ListField(
         child=serializers.CharField(), required=False, allow_empty=True
     )
+    llm_provider = serializers.ChoiceField(
+        choices=[
+            ('gemini', 'Gemini'),
+            ('groq', 'Groq'),
+            ('huggingface', 'HuggingFace'),
+            ('openrouter', 'OpenRouter'),
+        ],
+        required=False,
+        default='gemini',
+        help_text="LLM provider to use for generating SQL queries"
+    )
 
 
 class OnlineQuerySerializer(serializers.Serializer):

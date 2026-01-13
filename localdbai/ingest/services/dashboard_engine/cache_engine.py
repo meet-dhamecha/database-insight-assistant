@@ -591,16 +591,26 @@ class InMemoryCacheEngine:
                 # Fetch data from source
                 if datastore.is_online_database:
                     config = parse_connection_string(datastore.connection_string)
-                    sql = f"SELECT * FROM {table_name}"
+                    db_type = config.get('db_type', 'postgresql')
+                    
+                    # Quote table names properly for PostgreSQL (case-sensitive)
+                    if db_type in ('postgres', 'postgresql'):
+                        quoted_table = f'"{table_name}"'
+                    elif db_type == 'mssql':
+                        quoted_table = f'[{table_name}]'
+                    else:   
+                        quoted_table = f'`{table_name}`'  # MySQL
+                    
+                    sql = f"SELECT * FROM {quoted_table}"
                     if row_limit:
                         sql += f" LIMIT {row_limit}"
                     result = execute_query(config, sql, row_limit or 100000, datastore_id)
                     df = pd.DataFrame(result.get('rows', []))
                 else:
-                    # Local SQLite
+                    # Local SQLite - quotes are optional but safe
                     db_path = datastore.db_file.path
                     with sqlite_connection(db_path) as conn:
-                        sql = f"SELECT * FROM {table_name}"
+                        sql = f'SELECT * FROM "{table_name}"'
                         if row_limit:
                             sql += f" LIMIT {row_limit}"
                         df = pd.read_sql_query(sql, conn)

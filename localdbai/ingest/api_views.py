@@ -718,6 +718,7 @@ class DataStoreQueryView(APIView):
                 datastore,
                 payload["question"],
                 related_ids=payload.get("related_datastores", []),
+                llm_provider=payload.get("llm_provider", "gemini"),
             )
         except Exception as exc:  # pylint: disable=broad-except
             logger.exception("Query execution failed")

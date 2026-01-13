@@ -379,7 +379,30 @@
                         </button>
                     </div>
                 </div>
-                <p id="query-mode-description" class="text-sm text-slate-600 dark:text-slate-300">
+
+                <!-- LLM Model Selector -->
+                <div class="flex items-center gap-3 mt-3">
+                    <label for="llm-model-select"
+                        class="text-sm font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                        </svg>
+                        AI Model:
+                    </label>
+                    <select id="llm-model-select"
+                        class="rounded-lg border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-400/30 transition-all cursor-pointer">
+                        <option value="gemini" selected>🌟 Gemini 2.5 Flash</option>
+                        <option value="groq">⚡ Groq (GPT-OSS-120B)</option>
+                        <option value="huggingface">🤗 HuggingFace (DeepSeek-R1)</option>
+                        <option value="openrouter">🔀 OpenRouter (Nemotron)</option>
+                    </select>
+                    <span id="llm-model-status" class="text-xs text-emerald-600 dark:text-emerald-400 hidden">
+                        ✓ Model switched
+                    </span>
+                </div>
+
+                <p id="query-mode-description" class="text-sm text-slate-600 dark:text-slate-300 mt-2">
                     Ask questions in natural language. AI generates and executes SQL for you.
                 </p>
             </div>
@@ -428,7 +451,8 @@
                             class="text-xs text-emerald-600 dark:text-emerald-400 font-mono hidden">
                             ⚡ Execution: 0ms
                         </span>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">⚡ Instant execution - no AI processing</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">⚡ Instant execution - no AI processing
+                        </p>
                     </div>
                 </div>
             </form>
@@ -500,7 +524,8 @@
                             class="text-xs text-brand-600 dark:text-brand-400 font-mono hidden">
                             🧠 Execution: 0s
                         </span>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">🧠 Powered by Multi-Agent AI System (SQL,
+                        <p class="text-xs text-slate-500 dark:text-slate-400">🧠 Powered by Multi-Agent AI System
+                            (SQL,
                             Analyst, Reporter, Monitor)</p>
                     </div>
                 </div>
@@ -800,6 +825,37 @@
                 const nextTheme = isDark ? 'dark' : 'light';
                 localStorage.setItem(THEME_KEY, nextTheme);
                 applyTheme(nextTheme);
+            });
+        }
+
+        // ========================================
+        // LLM MODEL SELECTOR
+        // ========================================
+        const llmModelSelect = document.getElementById('llm-model-select');
+        const llmModelStatus = document.getElementById('llm-model-status');
+
+        // Restore saved LLM model preference
+        const savedLlmModel = localStorage.getItem('selectedLlmModel');
+        if (savedLlmModel && llmModelSelect) {
+            llmModelSelect.value = savedLlmModel;
+        }
+
+        if (llmModelSelect) {
+            llmModelSelect.addEventListener('change', () => {
+                const selectedModel = llmModelSelect.value;
+
+                // Save preference
+                localStorage.setItem('selectedLlmModel', selectedModel);
+
+                // Show status feedback
+                if (llmModelStatus) {
+                    llmModelStatus.classList.remove('hidden');
+                    setTimeout(() => {
+                        llmModelStatus.classList.add('hidden');
+                    }, 2000);
+                }
+
+                console.log(`LLM Model switched to: ${selectedModel}`);
             });
         }
 
@@ -2264,6 +2320,10 @@
 
 
                 try {
+                    // Get selected LLM model
+                    const llmModelSelect = document.getElementById('llm-model-select');
+                    const llmProvider = llmModelSelect ? llmModelSelect.value : 'gemini';
+
                     const response = await fetch(`/api/datastores/${selectedDatastore}/query/`, {
                         method: 'POST',
                         headers: {
@@ -2271,7 +2331,11 @@
                             ...(token ? { 'X-CSRFToken': token } : {}),
                         },
                         credentials: 'same-origin',
-                        body: JSON.stringify({ question, related_datastores: relatedIds }),
+                        body: JSON.stringify({
+                            question,
+                            related_datastores: relatedIds,
+                            llm_provider: llmProvider
+                        }),
                     });
 
                     // Clear timer

@@ -27,7 +27,13 @@ services:
       - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME:-sentence-transformers/all-MiniLM-L6-v2}
       - GEMINI_MODEL_NAME=${GEMINI_MODEL_NAME:-models/gemini-2.5-pro}
       - GROQ_API_KEY=${GROQ_API_KEY}
-      - GROQ_MODEL_NAME=${GROQ_MODEL_NAME:-llama-3.3-70b-versatile}
+      - GROQ_MODEL_NAME=${GROQ_MODEL_NAME:-openai/gpt-oss-120b}
+      # OpenRouter - Multi-model gateway (for Nemotron and other models)
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - OPENROUTER_MODEL_NAME=${OPENROUTER_MODEL_NAME:-nvidia/nemotron-3-nano-30b-a3b:free}
+      # HuggingFace - For DeepSeek and other models
+      - HUGGINGFACE_API_KEY=${HUGGINGFACE_API_KEY}
+      - HUGGINGFACE_MODEL_NAME=${HUGGINGFACE_MODEL_NAME:-deepseek-ai/DeepSeek-V3.2}
       - REDIS_URL=redis://redis:6379/1
       # Celery broker - MUST use same database as celery-worker (db 0)
       - CELERY_BROKER_URL=redis://redis:6379/0
@@ -48,6 +54,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
       - "TA:192.168.1.33"
+      # PostgreSQL server - use this hostname in connection strings
+      - "pg-server:94.136.186.135"
     networks:
       - localdbai-network
 
@@ -110,13 +118,7 @@ services:
     # - prefetch-multiplier=1: takes one task at a time from queue
     # - max-tasks-per-child=10: restart worker after 10 tasks to prevent memory leaks
     command: >
-      celery -A localdbai worker
-      --pool=solo
-      --concurrency=1
-      --prefetch-multiplier=1
-      --max-tasks-per-child=10
-      --loglevel=INFO
-      -Q default,indexing,queries
+      celery -A localdbai worker --pool=solo --concurrency=1 --prefetch-multiplier=1 --max-tasks-per-child=10 --loglevel=INFO -Q default,indexing,queries
     volumes:
       # Mount same volumes as web for access to files
       - .:/app
@@ -130,7 +132,13 @@ services:
       - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME:-sentence-transformers/all-MiniLM-L6-v2}
       - GEMINI_MODEL_NAME=${GEMINI_MODEL_NAME:-models/gemini-2.5-flash}
       - GROQ_API_KEY=${GROQ_API_KEY}
-      - GROQ_MODEL_NAME=${GROQ_MODEL_NAME:-llama-3.3-70b-versatile}
+      - GROQ_MODEL_NAME=${GROQ_MODEL_NAME:-openai/gpt-oss-120b}
+      # OpenRouter - Multi-model gateway (for Nemotron and other models)
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - OPENROUTER_MODEL_NAME=${OPENROUTER_MODEL_NAME:-nvidia/nemotron-3-nano-30b-a3b:free}
+      # HuggingFace - For DeepSeek and other models
+      - HUGGINGFACE_API_KEY=${HUGGINGFACE_API_KEY}
+      - HUGGINGFACE_MODEL_NAME=${HUGGINGFACE_MODEL_NAME:-deepseek-ai/DeepSeek-V3.2}
       - REDIS_URL=redis://redis:6379/1
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
@@ -146,6 +154,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
       - "TA:192.168.1.33"
+      # PostgreSQL server - use this hostname in connection strings
+      - "pg-server:94.136.186.135"
     networks:
       - localdbai-network
 
