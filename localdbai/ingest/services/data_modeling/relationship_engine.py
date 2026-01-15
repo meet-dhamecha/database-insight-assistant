@@ -78,6 +78,84 @@ class ColumnInfo:
 
 
 @dataclass
+class RelationshipConfidence:
+    """
+    Detailed confidence breakdown for relationship detection.
+    
+    Each factor has a weight that sums to 1.0:
+    - fk_constraint_match: 0.30 (strongest signal)
+    - name_pattern_match: 0.20
+    - data_type_match: 0.15
+    - cardinality_valid: 0.15
+    - value_overlap_score: 0.10
+    - semantic_similarity: 0.10
+    """
+    fk_constraint_match: float = 0.0   # FK constraint from DB metadata (0-1)
+    name_pattern_match: float = 0.0    # Column name pattern matching (0-1)
+    data_type_match: float = 0.0       # Data types are compatible (0-1)
+    cardinality_valid: float = 0.0     # Many-side has higher cardinality (0-1)
+    value_overlap_score: float = 0.0   # FK values exist in PK table (0-1)
+    semantic_similarity: float = 0.0   # AI/embedding semantic match (0-1)
+    
+    # Weights for each factor
+    WEIGHTS = {
+        'fk_constraint_match': 0.30,
+        'name_pattern_match': 0.20,
+        'data_type_match': 0.15,
+        'cardinality_valid': 0.15,
+        'value_overlap_score': 0.10,
+        'semantic_similarity': 0.10,
+    }
+    
+    @property
+    def total(self) -> float:
+        """Calculate weighted total confidence score (0-1)."""
+        return (
+            self.fk_constraint_match * self.WEIGHTS['fk_constraint_match'] +
+            self.name_pattern_match * self.WEIGHTS['name_pattern_match'] +
+            self.data_type_match * self.WEIGHTS['data_type_match'] +
+            self.cardinality_valid * self.WEIGHTS['cardinality_valid'] +
+            self.value_overlap_score * self.WEIGHTS['value_overlap_score'] +
+            self.semantic_similarity * self.WEIGHTS['semantic_similarity']
+        )
+    
+    @property
+    def strength(self) -> str:
+        """Get relationship strength indicator."""
+        score = self.total
+        if score >= 0.85:
+            return "strong"
+        elif score >= 0.65:
+            return "moderate"
+        return "weak"
+    
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for storage/API."""
+        return {
+            'fk_constraint_match': self.fk_constraint_match,
+            'name_pattern_match': self.name_pattern_match,
+            'data_type_match': self.data_type_match,
+            'cardinality_valid': self.cardinality_valid,
+            'value_overlap_score': self.value_overlap_score,
+            'semantic_similarity': self.semantic_similarity,
+            'total': self.total,
+            'strength': self.strength,
+        }
+    
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> 'RelationshipConfidence':
+        """Create from dictionary."""
+        return cls(
+            fk_constraint_match=data.get('fk_constraint_match', 0.0),
+            name_pattern_match=data.get('name_pattern_match', 0.0),
+            data_type_match=data.get('data_type_match', 0.0),
+            cardinality_valid=data.get('cardinality_valid', 0.0),
+            value_overlap_score=data.get('value_overlap_score', 0.0),
+            semantic_similarity=data.get('semantic_similarity', 0.0),
+        )
+
+
+@dataclass
 class TableInfo:
     """Information about a table for relationship detection."""
     name: str
@@ -110,10 +188,11 @@ class RelationshipDefinition:
     role_name: Optional[str] = None  # For role-playing dimensions
     role: RelationshipRole = RelationshipRole.PRIMARY
     confidence: float = 1.0  # For AI-detected relationships
-    created_by: str = "system"  # "user", "system", "ai"
+    created_by: str = "system"  # "user", "system", "ai", "fk_constraint", "pattern", "self_reference"
+    confidence_breakdown: Dict[str, float] = field(default_factory=dict)  # Detailed scoring
     
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        result = {
             "id": self.id,
             "from_table": self.from_table,
             "from_column": self.from_column,
@@ -127,6 +206,39 @@ class RelationshipDefinition:
             "confidence": self.confidence,
             "created_by": self.created_by,
         }
+        # Include confidence breakdown if available
+        if self.confidence_breakdown:
+            result["confidence_breakdown"] = self.confidence_breakdown
+            result["strength"] = self._calculate_strength()
+        return result
+    
+    def _calculate_strength(self) -> str:
+        """Calculate strength based on confidence breakdown."""
+        if not self.confidence_breakdown:
+            if self.confidence >= 0.85:
+                return "strong"
+            elif self.confidence >= 0.65:
+                return "moderate"
+            return "weak"
+        
+        # Use RelationshipConfidence weights to calculate total
+        total = sum(
+            self.confidence_breakdown.get(k, 0) * w
+            for k, w in [
+                ('fk_constraint_match', 0.30),
+                ('name_pattern_match', 0.20),
+                ('data_type_match', 0.15),
+                ('cardinality_valid', 0.15),
+                ('value_overlap_score', 0.10),
+                ('semantic_similarity', 0.10),
+            ]
+        )
+        
+        if total >= 0.85:
+            return "strong"
+        elif total >= 0.65:
+            return "moderate"
+        return "weak"
     
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> 'RelationshipDefinition':
@@ -143,12 +255,14 @@ class RelationshipDefinition:
             role=RelationshipRole(data.get("role", "primary")),
             confidence=data.get("confidence", 1.0),
             created_by=data.get("created_by", "system"),
+            confidence_breakdown=data.get("confidence_breakdown", {}),
         )
     
     @property
     def key(self) -> str:
         """Unique key for this relationship."""
         return f"{self.from_table}.{self.from_column}->{self.to_table}.{self.to_column}"
+
 
 
 @dataclass
@@ -224,25 +338,38 @@ class RelationshipDetector:
         tables: List[TableInfo],
         use_ai: bool = True,
         check_data_overlap: bool = True,
+        include_self_references: bool = True,
+        fk_constraints: List[Dict] = None,
     ) -> List[RelationshipDefinition]:
         """
-        Detect relationships between tables.
+        Detect relationships between tables using multiple strategies.
         
         Args:
             tables: List of table info with column details
             use_ai: Whether to use AI for semantic detection
             check_data_overlap: Whether to analyze actual data overlap
+            include_self_references: Whether to detect self-referencing relationships
+            fk_constraints: Optional list of FK constraints from database metadata
             
         Returns:
-            List of detected relationship definitions
+            List of detected relationship definitions with confidence scores
         """
         relationships = []
         processed_pairs: Set[str] = set()
         
+        # 0. FK constraints from database (highest confidence)
+        if fk_constraints:
+            fk_rels = self._detect_by_fk_constraints(tables, fk_constraints)
+            for rel in fk_rels:
+                pair_key = f"{rel.from_table}.{rel.from_column}->{rel.to_table}.{rel.to_column}"
+                if pair_key not in processed_pairs:
+                    relationships.append(rel)
+                    processed_pairs.add(pair_key)
+        
         # 1. Pattern-based detection
         pattern_rels = self._detect_by_patterns(tables)
         for rel in pattern_rels:
-            pair_key = f"{rel.from_table}-{rel.to_table}"
+            pair_key = f"{rel.from_table}.{rel.from_column}->{rel.to_table}.{rel.to_column}"
             if pair_key not in processed_pairs:
                 relationships.append(rel)
                 processed_pairs.add(pair_key)
@@ -250,30 +377,250 @@ class RelationshipDetector:
         # 2. Primary key / Foreign key inference
         pk_fk_rels = self._detect_by_keys(tables)
         for rel in pk_fk_rels:
-            pair_key = f"{rel.from_table}-{rel.to_table}"
+            pair_key = f"{rel.from_table}.{rel.from_column}->{rel.to_table}.{rel.to_column}"
             if pair_key not in processed_pairs:
                 relationships.append(rel)
                 processed_pairs.add(pair_key)
         
-        # 3. Role-playing dimension detection
-        role_playing_rels = self._detect_role_playing_dimensions(tables)
-        relationships.extend(role_playing_rels)
-        
-        # 4. AI-powered detection for remaining possibilities
-        if use_ai and self.llm_manager:
-            ai_rels = self._detect_by_ai(tables, existing_relationships=relationships)
-            for rel in ai_rels:
-                pair_key = f"{rel.from_table}-{rel.to_table}"
+        # 3. Self-referencing detection (hierarchies like org charts, categories)
+        if include_self_references:
+            self_rels = self._detect_self_references(tables)
+            for rel in self_rels:
+                pair_key = f"{rel.from_table}.{rel.from_column}->{rel.to_table}.{rel.to_column}"
                 if pair_key not in processed_pairs:
                     relationships.append(rel)
                     processed_pairs.add(pair_key)
         
-        # Assign IDs
+        # 4. Role-playing dimension detection
+        role_playing_rels = self._detect_role_playing_dimensions(tables)
+        for rel in role_playing_rels:
+            pair_key = f"{rel.from_table}.{rel.from_column}->{rel.to_table}.{rel.to_column}"
+            if pair_key not in processed_pairs:
+                relationships.append(rel)
+                processed_pairs.add(pair_key)
+        
+        # 5. AI-powered detection for remaining possibilities
+        if use_ai and self.llm_manager:
+            ai_rels = self._detect_by_ai(tables, existing_relationships=relationships)
+            for rel in ai_rels:
+                pair_key = f"{rel.from_table}.{rel.from_column}->{rel.to_table}.{rel.to_column}"
+                if pair_key not in processed_pairs:
+                    relationships.append(rel)
+                    processed_pairs.add(pair_key)
+        
+        # Assign IDs and calculate enhanced confidence scores
         for i, rel in enumerate(relationships):
             if not rel.id:
                 rel.id = f"rel_{i}_{rel.from_table}_{rel.to_table}"
+            
+            # Build confidence breakdown
+            rel.confidence_breakdown = self._calculate_confidence_breakdown(rel, tables)
         
         return relationships
+    
+    def _detect_by_fk_constraints(
+        self,
+        tables: List[TableInfo],
+        fk_constraints: List[Dict]
+    ) -> List[RelationshipDefinition]:
+        """
+        Detect relationships from database FK constraints.
+        These have the highest confidence as they're defined in the database.
+        
+        Args:
+            tables: List of TableInfo
+            fk_constraints: List of dicts with keys:
+                - from_table, from_column, to_table, to_column
+        """
+        relationships = []
+        table_map = {t.name.lower(): t for t in tables}
+        
+        for fk in fk_constraints:
+            from_table = fk.get('from_table', '').lower()
+            to_table = fk.get('to_table', '').lower()
+            
+            # Verify tables exist
+            if from_table not in table_map or to_table not in table_map:
+                continue
+            
+            # Determine relationship type
+            rel_type = RelationshipType.MANY_TO_ONE
+            is_self_ref = from_table == to_table
+            
+            rel = RelationshipDefinition(
+                from_table=fk.get('from_table', ''),
+                from_column=fk.get('from_column', ''),
+                to_table=fk.get('to_table', ''),
+                to_column=fk.get('to_column', ''),
+                relationship_type=rel_type,
+                confidence=0.98,  # Highest confidence for DB-defined FKs
+                created_by="fk_constraint",
+            )
+            
+            # Self-referencing relationships are typically for hierarchies
+            if is_self_ref:
+                rel.role_name = "Parent-Child Hierarchy"
+            
+            relationships.append(rel)
+        
+        return relationships
+    
+    def _detect_self_references(self, tables: List[TableInfo]) -> List[RelationshipDefinition]:
+        """
+        Detect self-referencing relationships (hierarchies).
+        
+        Common patterns:
+        - parent_id -> id (organizational hierarchy)
+        - manager_id -> employee_id (reporting structure)
+        - category_parent_id -> category_id (nested categories)
+        """
+        relationships = []
+        
+        # Self-reference column patterns
+        SELF_REF_PATTERNS = [
+            # (column_pattern, parent_col_suffix, target_col_name)
+            (r'^parent_?id$', 'parent_id', 'id'),
+            (r'^parent_(.+)_id$', 'parent_{}_id', '{}_id'),
+            (r'^manager_?id$', 'manager_id', 'id'),
+            (r'^supervisor_?id$', 'supervisor_id', 'id'),
+            (r'^reports_?to_?id$', 'reports_to_id', 'id'),
+            (r'^(.+)_parent_?id$', '{}_parent_id', '{}_id'),
+            (r'^parent_(.+)$', 'parent_{}', '{}'),
+        ]
+        
+        for table in tables:
+            pk_col = self._find_primary_key(table)
+            if not pk_col:
+                continue
+            
+            pk_name = pk_col.name.lower()
+            
+            for col in table.columns:
+                col_lower = col.name.lower()
+                
+                # Skip the primary key itself
+                if col_lower == pk_name:
+                    continue
+                
+                # Check for self-reference patterns
+                is_self_ref = False
+                
+                # Pattern 1: parent_id pointing to id
+                if col_lower in ['parent_id', 'parentid', 'parent']:
+                    is_self_ref = True
+                
+                # Pattern 2: parent_{table}_id or {table}_parent_id
+                table_lower = table.name.lower()
+                if f'parent_{table_lower}_id' == col_lower or f'{table_lower}_parent_id' == col_lower:
+                    is_self_ref = True
+                
+                # Pattern 3: manager_id, supervisor_id, reports_to_id (for employee tables)
+                if col_lower in ['manager_id', 'managerid', 'supervisor_id', 'supervisorid', 
+                                 'reports_to_id', 'reportstoid', 'reports_to']:
+                    is_self_ref = True
+                
+                # Pattern 4: Check if column name contains 'parent' and ends with '_id'
+                if 'parent' in col_lower and col_lower.endswith('_id'):
+                    is_self_ref = True
+                
+                if is_self_ref:
+                    # Verify data types are compatible
+                    if self._are_types_compatible(col.data_type, pk_col.data_type):
+                        rel = RelationshipDefinition(
+                            from_table=table.name,
+                            from_column=col.name,
+                            to_table=table.name,  # Self-reference
+                            to_column=pk_col.name,
+                            relationship_type=RelationshipType.MANY_TO_ONE,
+                            confidence=0.85,
+                            created_by="self_reference",
+                            role_name="Hierarchy",
+                        )
+                        relationships.append(rel)
+        
+        return relationships
+    
+    def _calculate_confidence_breakdown(
+        self,
+        rel: RelationshipDefinition,
+        tables: List[TableInfo]
+    ) -> Dict[str, float]:
+        """Calculate detailed confidence breakdown for a relationship."""
+        
+        breakdown = {
+            'fk_constraint_match': 0.0,
+            'name_pattern_match': 0.0,
+            'data_type_match': 0.0,
+            'cardinality_valid': 0.0,
+            'value_overlap_score': 0.0,
+            'semantic_similarity': 0.0,
+        }
+        
+        # FK constraint match
+        if rel.created_by == 'fk_constraint':
+            breakdown['fk_constraint_match'] = 1.0
+        
+        # Name pattern match
+        if rel.created_by in ['pattern', 'key_analysis']:
+            breakdown['name_pattern_match'] = 0.8
+        elif rel.created_by == 'self_reference':
+            breakdown['name_pattern_match'] = 0.7
+        elif rel.created_by == 'role_playing_detection':
+            breakdown['name_pattern_match'] = 0.6
+        
+        # Data type compatibility
+        from_table = next((t for t in tables if t.name == rel.from_table), None)
+        to_table = next((t for t in tables if t.name == rel.to_table), None)
+        
+        if from_table and to_table:
+            from_col = from_table.get_column(rel.from_column)
+            to_col = to_table.get_column(rel.to_column)
+            
+            if from_col and to_col:
+                if self._are_types_compatible(from_col.data_type, to_col.data_type):
+                    breakdown['data_type_match'] = 1.0
+                else:
+                    breakdown['data_type_match'] = 0.3
+            
+            # Cardinality check (many side should have >= rows than one side for proper FK)
+            if from_table.row_count > 0 and to_table.row_count > 0:
+                if from_table.row_count >= to_table.row_count:
+                    breakdown['cardinality_valid'] = 1.0
+                else:
+                    # Fewer FKs than PKs is unusual but possible
+                    breakdown['cardinality_valid'] = 0.7
+        
+        # AI-detected relationships get semantic similarity score
+        if rel.created_by == 'ai':
+            breakdown['semantic_similarity'] = rel.confidence
+        
+        return breakdown
+    
+    def _are_types_compatible(self, type1: str, type2: str) -> bool:
+        """Check if two data types are compatible for a relationship."""
+        type1 = type1.lower() if type1 else ''
+        type2 = type2.lower() if type2 else ''
+        
+        # Same type
+        if type1 == type2:
+            return True
+        
+        # Integer types
+        int_types = ['int', 'integer', 'bigint', 'smallint', 'tinyint', 'serial', 'bigserial']
+        if any(t in type1 for t in int_types) and any(t in type2 for t in int_types):
+            return True
+        
+        # String types
+        str_types = ['char', 'varchar', 'text', 'string', 'nvarchar', 'nchar']
+        if any(t in type1 for t in str_types) and any(t in type2 for t in str_types):
+            return True
+        
+        # UUID types
+        uuid_types = ['uuid', 'guid', 'uniqueidentifier']
+        if any(t in type1 for t in uuid_types) and any(t in type2 for t in uuid_types):
+            return True
+        
+        return False
     
     def _detect_by_patterns(self, tables: List[TableInfo]) -> List[RelationshipDefinition]:
         """Detect relationships by column name patterns."""
