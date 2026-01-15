@@ -886,64 +886,134 @@ def _ask_online_datastore(datastore: DataStore, question: str, llm_provider: str
     #         logger.warning(f"Quick query failed, falling back to AI: {e}")
     
     # ==========================================================================
-    # STANDARD AI QUERY MODE (with REDUCED metadata for speed)
+    # STANDARD AI QUERY MODE (with FAST SCHEMA CACHING)
     # ==========================================================================
+    # PERFORMANCE OPTIMIZATION: 3-tier schema caching
+    # 1. Redis cache (fastest - ~1ms)
+    # 2. Datastore metadata in DB (fast - ~10ms)
+    # 3. Live database query (slow - ~500-2000ms, only on first request)
+    # ==========================================================================
+    
     operation = OperationLog.objects.create(
         datastore=datastore,
         action="query",
         prompt=question,
         llm_plan={},
-
     )
     
     try:
         config = parse_connection_string(datastore.connection_string)
         
-        # Build MINIMAL context for AI - only table names and column names
-        # (Don't send sample data or full details - this is what was making it slow!)
-        if FAST_CACHE_AVAILABLE:
-            try:
-                json_export = export_datastore_to_json(datastore, force_refresh=False)
-                full_tables_data = json_export.get("tables", [])
-                
-                # REDUCE metadata size - only send table name and column names
-                tables_data = []
-                for t in full_tables_data:
-                    minimal_table = {
-                        "table_name": t.get("table_name"),
-                        "row_count": t.get("row_count", 0),
-                        "columns": [c.get("name", c) if isinstance(c, dict) else c 
-                                   for c in t.get("columns", [])[:20]],  # Max 20 columns
-                    }
-                    tables_data.append(minimal_table)
-                
-                logger.info(f"Using MINIMAL metadata for AI ({len(tables_data)} tables, reduced size)")
-            except Exception as e:
-                logger.warning(f"JSON export failed, falling back to live query: {e}")
-                tables_data = list_tables(config, str(datastore.id))
-        else:
-            tables_data = list_tables(config, str(datastore.id))
+        # =======================================================================
+        # FAST SCHEMA RETRIEVAL (3-tier caching)
+        # =======================================================================
+        schema_cache_key = f"schema_cache:{datastore.id}"
+        cached_schema = cache.get(schema_cache_key)
         
-        # CRITICAL: Get foreign key relationships for the LLM to understand table connections
-        try:
-            from .db_connection import get_foreign_keys
-            foreign_keys = get_foreign_keys(config, str(datastore.id))
+        tables_data = []
+        relationships = []
+        schema_source = "unknown"
+        
+        if cached_schema:
+            # TIER 1: Redis cache hit (FASTEST - ~1ms)
+            tables_data = cached_schema.get("tables", [])
+            relationships = cached_schema.get("relationships", [])
+            schema_source = "redis_cache"
+            logger.info(f"⚡ Schema loaded from Redis cache ({len(tables_data)} tables)")
+        
+        elif datastore.metadata and datastore.metadata.get("tables"):
+            # TIER 2: Use stored metadata from database (FAST - ~10ms)
+            stored_tables = datastore.metadata.get("tables", [])
             
-            # Format relationships in a human-readable way for the LLM
-            relationships = []
-            for fk in foreign_keys:
-                relationships.append({
-                    "from_table": fk['table_name'],
-                    "from_column": fk['column_name'],
-                    "to_table": fk['referenced_table'],
-                    "to_column": fk['referenced_column'],
-                    "description": f"{fk['table_name']}.{fk['column_name']} → {fk['referenced_table']}.{fk['referenced_column']}",
-                })
+            # Convert to minimal format for AI
+            for t in stored_tables:
+                if isinstance(t, dict):
+                    minimal_table = {
+                        "table_name": t.get("table_name") or t.get("name"),
+                        "row_count": t.get("row_count", 0),
+                        "columns": [],
+                    }
+                    # Extract column names
+                    cols = t.get("columns", [])
+                    for c in cols[:20]:  # Max 20 columns
+                        if isinstance(c, dict):
+                            minimal_table["columns"].append(c.get("name", c.get("column_name", str(c))))
+                        else:
+                            minimal_table["columns"].append(str(c))
+                    tables_data.append(minimal_table)
             
-            logger.info(f"Found {len(relationships)} foreign key relationships for AI context")
-        except Exception as e:
-            logger.warning(f"Failed to get foreign keys: {e}")
-            relationships = []
+            # Try to get relationships from stored metadata
+            relationships = datastore.metadata.get("relationships", [])
+            schema_source = "datastore_metadata"
+            logger.info(f"📦 Schema loaded from datastore metadata ({len(tables_data)} tables)")
+            
+            # Cache in Redis for next time (1 hour TTL)
+            cache.set(schema_cache_key, {
+                "tables": tables_data,
+                "relationships": relationships,
+            }, timeout=3600)
+        
+        else:
+            # TIER 3: Fetch from live database (SLOW - only on first request)
+            logger.info(f"🔄 Schema not cached, fetching from live database...")
+            
+            if FAST_CACHE_AVAILABLE:
+                try:
+                    json_export = export_datastore_to_json(datastore, force_refresh=False)
+                    full_tables_data = json_export.get("tables", [])
+                    
+                    for t in full_tables_data:
+                        minimal_table = {
+                            "table_name": t.get("table_name"),
+                            "row_count": t.get("row_count", 0),
+                            "columns": [c.get("name", c) if isinstance(c, dict) else c 
+                                       for c in t.get("columns", [])[:20]],
+                        }
+                        tables_data.append(minimal_table)
+                except Exception as e:
+                    logger.warning(f"JSON export failed: {e}")
+                    tables_data = list_tables(config, str(datastore.id))
+            else:
+                tables_data = list_tables(config, str(datastore.id))
+            
+            # Fetch foreign keys from live database
+            try:
+                from .db_connection import get_foreign_keys
+                foreign_keys = get_foreign_keys(config, str(datastore.id))
+                
+                for fk in foreign_keys:
+                    relationships.append({
+                        "from_table": fk['table_name'],
+                        "from_column": fk['column_name'],
+                        "to_table": fk['referenced_table'],
+                        "to_column": fk['referenced_column'],
+                        "description": f"{fk['table_name']}.{fk['column_name']} → {fk['referenced_table']}.{fk['referenced_column']}",
+                    })
+            except Exception as e:
+                logger.warning(f"Failed to get foreign keys: {e}")
+            
+            schema_source = "live_database"
+            logger.info(f"💾 Schema fetched from live database ({len(tables_data)} tables, {len(relationships)} relationships)")
+            
+            # Cache in Redis for 1 hour
+            cache.set(schema_cache_key, {
+                "tables": tables_data,
+                "relationships": relationships,
+            }, timeout=3600)
+            
+            # Also update datastore metadata for persistent storage
+            try:
+                if datastore.metadata is None:
+                    datastore.metadata = {}
+                datastore.metadata["tables"] = tables_data
+                datastore.metadata["relationships"] = relationships
+                datastore.metadata["schema_cached_at"] = datetime.now().isoformat()
+                datastore.save(update_fields=["metadata"])
+                logger.info(f"✅ Schema saved to datastore metadata for future use")
+            except Exception as save_err:
+                logger.warning(f"Failed to save schema to metadata: {save_err}")
+        
+        logger.info(f"Schema source: {schema_source} | Tables: {len(tables_data)} | Relationships: {len(relationships)}")
         
         context = {
             "question": question,
@@ -951,14 +1021,15 @@ def _ask_online_datastore(datastore: DataStore, question: str, llm_provider: str
             "datastore_name": datastore.name,
             "db_type": datastore.db_type,
             "is_online": True,
-            "dml_enabled": True,  # Inform AI that DML is allowed
+            "dml_enabled": True,
             "metadata": {
                 "tables": tables_data,
-                "relationships": relationships,  # CRITICAL: FK relationships for JOINs
+                "relationships": relationships,
             },
-            "top_matches": [],  # No embeddings for online databases yet
+            "top_matches": [],
             "related": [],
-            "llm_provider": llm_provider,  # Which LLM to use for query generation
+            "llm_provider": llm_provider,
+            "schema_source": schema_source,  # Track where schema came from
         }
         
         # Get AI to generate SQL for the online database
@@ -1070,7 +1141,9 @@ def _ask_online_datastore(datastore: DataStore, question: str, llm_provider: str
             # DML was executed - invalidate any cached queries for this datastore
             # This ensures subsequent queries get fresh data
             cache.delete_pattern(f"online_query:{datastore.id}:*")
-            logger.info(f"✓ Invalidated query cache after DML for datastore: {datastore.id}")
+            # Also invalidate schema cache (structure might have changed)
+            cache.delete(f"schema_cache:{datastore.id}")
+            logger.info(f"✓ Invalidated query + schema cache after DML for datastore: {datastore.id}")
         
         return response
         
