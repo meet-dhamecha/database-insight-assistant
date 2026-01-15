@@ -375,35 +375,5 @@ urlpatterns = [
         api_views.DataModelUseRelationshipDAXView.as_view(),
         name="data-model-userelationship",
     ),
-    
-    # ==========================================================================
-    # TABLE CLASSIFICATION & METADATA (Phase 1)
-    # ==========================================================================
-    # Advanced table classification with:
-    # - Pattern-based classification (Fact, Dimension, Bridge, SCD, etc.)
-    # - Heuristic rules for schema analysis
-    # - AI-powered classification for ambiguous cases
-    # - Rich metadata management
-    
-    # Classify a single table
-    path(
-        "datastores/<uuid:id>/data-model/tables/<str:table_name>/classify/",
-        api_views.TableClassifyView.as_view(),
-        name="table-classify",
-    ),
-    
-    # Classify all tables in datastore
-    path(
-        "datastores/<uuid:id>/data-model/tables/classify-all/",
-        api_views.TableClassifyAllView.as_view(),
-        name="table-classify-all",
-    ),
-    
-    # Get/Update table metadata
-    path(
-        "datastores/<uuid:id>/data-model/tables/<str:table_name>/metadata/",
-        api_views.TableMetadataView.as_view(),
-        name="table-metadata",
-    ),
 ]
 
