@@ -1,7 +1,7 @@
 # 📊 Database Insight Assistant - Complete Project Documentation
 
-**Version:** 4.5 (Multi-Agent System + Power BI-like Dashboard Engine)  
-**Last Updated:** January 1, 2026  
+**Version:** 5.0 (Multi-Agent System + Power BI-like Dashboard Engine + Multi-LLM)  
+**Last Updated:** January 16, 2026  
 **Project Type:** Django-based AI-Powered Database Analytics Platform
 
 ---
@@ -12,6 +12,7 @@
 
 ### Core Value Proposition
 - **Multi-Agent AI Orchestration**: Intelligent routing of tasks between specialized SQL, Analyst, Reporter, and Monitor agents
+- **Multi-LLM Provider System**: Supports Gemini, Groq, HuggingFace, and OpenRouter with automatic failover
 - **Power BI-like Dashboard Engine**: AI-powered dashboard generation with DAX-like measures and time intelligence
 - **Zero Cloud Dependencies**: All data stays local; only AI queries use external LLM services
 - **Natural Language Interface**: Ask questions like "Show top 10 customers by revenue" or "Create a sales dashboard"
@@ -32,16 +33,16 @@
 | **API** | Django REST Framework |
 | **Database** | SQLite (app metadata) + User databases |
 | **Online DBs** | PostgreSQL, MySQL, SQL Server |
-| **Vector DB** | Qdrant (replaced ChromaDB) |
-| **Caching** | Redis |
+| **Vector DB** | Qdrant (high-performance vector search) |
+| **Caching** | Redis (256MB LRU cache) |
 | **Background Tasks** | Celery + Flower |
 | **Server** | Gunicorn (thread-based) |
 
 #### AI/ML Stack
 | Component | Technology |
 |-----------|------------|
-| **Multi-Agent System** | Custom orchestrator with specialized agents |
-| **LLM Providers** | Google Gemini 2.5, Groq (Llama 3.3), OpenRouter |
+| **Multi-Agent System** | Custom orchestrator with 4 specialized agents |
+| **LLM Providers** | Gemini 2.5, Groq, HuggingFace (DeepSeek), OpenRouter (Nemotron) |
 | **Embeddings** | Sentence Transformers (all-MiniLM-L6-v2) |
 | **Vector Search** | Qdrant similarity search |
 
@@ -52,67 +53,71 @@
 | **Styling** | TailwindCSS with Glassmorphism |
 | **Charts** | Chart.js 4.x |
 | **Icons** | Heroicons |
+| **Data Modeling** | D3.js (force-directed graphs) |
 
 ### Project Structure
 
 ```
 localdbai/
 ├── localdbai/                          # Django project root
-│   ├── settings.py                    # Configuration
+│   ├── settings.py                    # Configuration (13.8KB)
 │   ├── urls.py                        # URL routing
-│   ├── celery.py                      # Celery configuration
+│   ├── celery.py                      # Celery configuration (4.4KB)
 │   └── ingest/                        # Main application
-│       ├── models.py                  # DataStore, TableProfile, OperationLog, AnalyticsDashboard
-│       ├── api_views.py               # 76 API view classes (1975 lines)
-│       ├── api_urls.py                # 45+ API endpoints
-│       ├── agent_views.py             # Multi-Agent API endpoints
+│       ├── models.py                  # DataStore, TableProfile, OperationLog, AnalyticsDashboard (291 lines)
+│       ├── api_views.py               # 77 API view classes (2010 lines, 81KB)
+│       ├── api_urls.py                # 60+ API endpoints (380 lines)
+│       ├── agent_views.py             # Multi-Agent API endpoints (418 lines)
 │       ├── agent_urls.py              # Agent routing
-│       ├── tasks.py                   # 22 Celery tasks (970 lines)
+│       ├── tasks.py                   # 7 Celery tasks (970 lines)
 │       ├── serializers.py             # DRF serializers
 │       ├── signals.py                 # Django signals for cleanup
-│       └── services/                  # Business logic layer
+│       └── services/                  # Business logic layer (16 core files)
 │           ├── agents/                # Multi-Agent System (10 files)
-│           │   ├── orchestrator.py    # Central coordinator
-│           │   ├── sql_agent.py       # SQL generation specialist
-│           │   ├── analyst_agent.py   # Statistical analysis
-│           │   ├── reporter_agent.py  # Dashboard/report generation
-│           │   ├── monitor_agent.py   # Data quality monitoring
-│           │   ├── llm_providers.py   # LLM provider management
-│           │   ├── memory.py          # Conversation memory
-│           │   ├── tools.py           # Agent tools
-│           │   └── base.py            # Base agent class
+│           │   ├── orchestrator.py    # Central coordinator (18.5KB)
+│           │   ├── sql_agent.py       # SQL generation specialist (13KB)
+│           │   ├── analyst_agent.py   # Statistical analysis (9.3KB)
+│           │   ├── reporter_agent.py  # Dashboard/report generation (9.1KB)
+│           │   ├── monitor_agent.py   # Data quality monitoring (8.6KB)
+│           │   ├── llm_providers.py   # Multi-LLM provider system (27KB, 781 lines)
+│           │   ├── memory.py          # Conversation memory (10KB)
+│           │   ├── tools.py           # Agent tools (10.6KB)
+│           │   └── base.py            # Base agent class (7.6KB)
 │           ├── dashboard_engine/      # Power BI-like Engine (8 files)
-│           │   ├── dashboard_generator.py  # AI dashboard creation (1093 lines)
-│           │   ├── measure_engine.py       # DAX-like measures (799 lines)
-│           │   ├── advanced_dax_engine.py  # NEW: Advanced DAX with 40+ functions
-│           │   ├── dax_api_views.py        # NEW: DAX Builder API endpoints
-│           │   ├── cache_engine.py         # VertiPaq-like caching
-│           │   ├── dashboard_file.py       # .dbia file format
-│           │   └── api_views.py            # Dashboard API views
-│           ├── operations.py          # Core orchestration (57KB)
-│           ├── llm_client.py          # Gemini/Groq adapters
-│           ├── embedding_manager.py   # Qdrant integration
-│           ├── db_connection.py       # Online database connections
-│           ├── online_db_cache.py     # Redis mirroring
-│           ├── data_profiler.py       # Quality analysis
-│           ├── file_converter.py      # CSV/JSON/XML to SQLite
-│           ├── sandbox.py             # Safe SQL execution
-│           └── sqlite_inspector.py    # Schema introspection
-├── templates/ingest/                  # 14 HTML templates
-│   ├── index.html                     # Main UI (245KB, 4209 lines)
-│   ├── advanced_dax_builder.html      # NEW: Advanced DAX Formula Builder
-│   ├── datastore_detail.html          # Table viewer & health
-│   ├── powerbi_dashboard.html         # AI Dashboard builder
-│   ├── dashboard_builder.html         # Visual dashboard editor
-│   ├── data_modeling.html             # Relationship visualization
-│   ├── data_transformation.html       # ETL tools
-│   ├── dax_measures.html              # Measure creator
-│   ├── reports.html                   # Report exporter
-│   └── powerbi_features.html          # Feature showcase
-├── docker-compose.yml                 # 5 services orchestration
-├── Dockerfile                         # Container definition
+│           │   ├── dashboard_generator.py  # AI dashboard creation (46KB)
+│           │   ├── measure_engine.py       # DAX-like measures (28KB)
+│           │   ├── advanced_dax_engine.py  # Advanced DAX with 40+ functions (60KB, 1502 lines)
+│           │   ├── dax_api_views.py        # DAX Builder API endpoints (17KB)
+│           │   ├── cache_engine.py         # VertiPaq-like caching (28KB)
+│           │   ├── dashboard_file.py       # .dbia file format (19.5KB)
+│           │   └── api_views.py            # Dashboard API views (23KB)
+│           ├── data_modeling/         # Relationship Management (3 files)
+│           │   ├── relationship_engine.py  # Relationship detection (39KB)
+│           │   └── api_views.py            # Data model API views (21KB)
+│           ├── operations.py          # Core orchestration (67.7KB, 1595 lines)
+│           ├── llm_client.py          # Gemini client adapter (21KB)
+│           ├── embedding_manager.py   # Qdrant integration (20KB)
+│           ├── db_connection.py       # Online database connections (40KB)
+│           ├── online_db_cache.py     # Redis mirroring (26KB)
+│           ├── data_profiler.py       # Quality analysis (4.2KB)
+│           ├── file_converter.py      # CSV/JSON/XML to SQLite (7.8KB)
+│           ├── sandbox.py             # Safe SQL execution (7.2KB)
+│           └── sqlite_inspector.py    # Schema introspection (5.1KB)
+├── templates/ingest/                  # 12 HTML templates
+│   ├── index.html                     # Main UI (248KB)
+│   ├── advanced_dax_builder.html      # Advanced DAX Formula Builder (62KB)
+│   ├── datastore_detail.html          # Table viewer & health (65KB)
+│   ├── powerbi_dashboard.html         # AI Dashboard builder (73KB)
+│   ├── dashboard_builder.html         # Visual dashboard editor (29KB)
+│   ├── data_modeling.html             # Relationship visualization (170KB)
+│   ├── data_transformation.html       # ETL tools (26KB)
+│   ├── dax_measures.html              # Measure creator (30KB)
+│   ├── reports.html                   # Report exporter (37KB)
+│   └── powerbi_features.html          # Feature showcase (23KB)
+├── docker-compose.yml                 # 5 services orchestration (197 lines)
+├── Dockerfile                         # Container definition (2.2KB)
 ├── requirements.txt                   # 41 Python packages
-└── docs/                              # Documentation (59 files)
+└── docs/                              # Documentation (60+ files)
 ```
 
 ---
@@ -136,17 +141,35 @@ The heart of the application - an intelligent orchestrator that routes queries t
 - **Conversation Memory**: Context preserved across chat turns
 - **Provider Management**: Automatic LLM provider selection and failover
 
-### 2. **Power BI-like Dashboard Engine** 📊
+### 2. **Multi-LLM Provider System** 🌐 (Enhanced)
+Unified LLM management with automatic failover across 4 providers.
+
+#### Supported Providers
+| Provider | Model | Features |
+|----------|-------|----------|
+| **Gemini** | gemini-2.5-pro | Primary provider, best quality |
+| **Groq** | Llama 3.3 70B / GPT-OSS | Fast inference, FREE tier |
+| **HuggingFace** | DeepSeek-V3.2 | Open-source models |
+| **OpenRouter** | Nemotron 3 Nano | Multi-model gateway, FREE tier |
+
+#### Provider Features
+- **Automatic Failover**: If primary fails, tries backup providers
+- **Lazy Initialization**: Clients initialized only when needed
+- **Unified Interface**: Same API across all providers
+- **Smart Routing**: Complex queries → Gemini, Simple queries → Groq
+- **Streaming Support**: Real-time response streaming
+
+### 3. **Power BI-like Dashboard Engine** 📊
 Professional-grade dashboard generation inspired by Power BI.
 
-#### Dashboard Generator (1093 lines)
+#### Dashboard Generator (46KB)
 - **AI-Powered Layout**: Natural language → complete dashboard configuration
 - **Widget Types**: KPI cards, bar/line/pie/scatter charts, tables
 - **Smart Column Detection**: Auto-identifies numeric, categorical, date columns
 - **Template System**: Sales, Operations, Quality dashboard templates
 - **Slicer/Filter Support**: Interactive cross-filtering widgets
 
-#### DAX-like Measure Engine (799 lines)
+#### DAX-like Measure Engine (28KB)
 | Function Type | Examples |
 |---------------|----------|
 | **Aggregations** | SUM, AVG, COUNT, MIN, MAX, DISTINCTCOUNT |
@@ -154,12 +177,12 @@ Professional-grade dashboard generation inspired by Power BI.
 | **Statistical** | STDEV, VAR, MEDIAN, PERCENTILE |
 | **Conditional** | IF, SWITCH, CALCULATE with filters |
 
-#### VertiPaq-like Cache Engine
+#### VertiPaq-like Cache Engine (28KB)
 - In-memory DataFrame caching for fast measure evaluation
 - Table-level caching with automatic invalidation
 - Filter context propagation
 
-### 3. **Advanced DAX Formula Builder** 📐 (NEW)
+### 4. **Advanced DAX Formula Builder** 📐
 Professional DAX formula building with AI assistance and multi-LLM routing.
 
 #### Visual Formula Editor
@@ -202,7 +225,7 @@ Interactive wizard for creating time-based calculations:
 - **Automatic Fallback**: If primary LLM fails, tries alternatives
 - **Provider Status Display**: Shows which LLMs are available
 
-### 4. **Data Modeling & Relationship Management** 🔗 (NEW)
+### 5. **Data Modeling & Relationship Management** 🔗
 Power BI-style data model with interactive visual relationship diagram.
 
 #### Visual Relationship Diagram (D3.js)
@@ -235,7 +258,7 @@ Power BI-style data model with interactive visual relationship diagram.
 - **Multi-LLM Semantic**: Uses Gemini/Groq for intelligent detection
 - **Automatic Fallback**: Tries multiple providers for reliability
 
-### 5. **Database Ingestion Pipeline** 📥
+### 6. **Database Ingestion Pipeline** 📥
 
 #### Supported Formats
 | Format | Processing |
@@ -252,12 +275,12 @@ Power BI-style data model with interactive visual relationship diagram.
 3. **Indexing** → Celery background task with progress tracking
 4. **Embedding** → Schema indexed in Qdrant for semantic search
 
-### 6. **Online Database Connections** 🌐
+### 7. **Online Database Connections** 🌐
 
 | Database | Driver | Features |
 |----------|--------|----------|
 | PostgreSQL | psycopg2-binary | Full schema discovery, live queries |
-| MySQL | PyMySQL | Full support with sha256 auth |
+| MySQL | PyMySQL + cryptography | Full support with sha256/caching_sha2 auth |
 | SQL Server | pyodbc | Windows/Linux ODBC support |
 
 #### Connection Features
@@ -266,7 +289,7 @@ Power BI-style data model with interactive visual relationship diagram.
 - Redis-based mirror caching (100x speedup)
 - Background schema scanning
 
-### 7. **Celery Background Tasks** 📋
+### 8. **Celery Background Tasks** 📋
 Comprehensive async task system with real-time progress tracking.
 
 #### Task Categories
@@ -276,6 +299,7 @@ Comprehensive async task system with real-time progress tracking.
 | **Queries** | `execute_large_query_task` |
 | **Schema** | `scan_online_schema_task` |
 | **Profiling** | `profile_table_data_task` |
+| **Maintenance** | `cleanup_stale_data_task` |
 
 #### Progress Tracking
 ```python
@@ -284,7 +308,7 @@ class ProgressTracker:
     # Frontend polls /api/tasks/{id}/status/ for updates
 ```
 
-### 8. **Data Quality & Profiling** 🏥
+### 9. **Data Quality & Profiling** 🏥
 Automated data quality assessment and health scoring.
 
 - **Quality Score**: 0-100 based on completeness, duplicates, outliers
@@ -293,7 +317,7 @@ Automated data quality assessment and health scoring.
 - **Outlier Detection**: IQR-based outlier flagging
 - **Data Type Analysis**: Type consistency checks
 
-### 8. **Modern UI/UX** 🎨
+### 10. **Modern UI/UX** 🎨
 
 #### Design System
 - **Theme**: Glassmorphism with frosted glass effects
@@ -398,7 +422,7 @@ POST /api/datastores/{id}/query-async/         # Async query
 POST /api/datastores/{id}/scan-schema-async/   # Async schema scan
 ```
 
-### Advanced DAX Formula Builder (NEW)
+### Advanced DAX Formula Builder
 ```
 GET  /api/dax/functions/                       # List all DAX functions with descriptions
 GET  /api/dax/templates/                       # Get pre-built measure templates
@@ -411,7 +435,7 @@ POST /api/datastores/{id}/dax/execute/         # Execute DAX formula
 GET  /api/datastores/{id}/dax/schema/          # Get schema for formula builder
 ```
 
-### Data Modeling & Relationships (NEW)
+### Data Modeling & Relationships
 ```
 POST /api/datastores/{id}/data-model/analyze/               # AI-detect relationships
 GET  /api/datastores/{id}/data-model/relationships/         # List all relationships
@@ -503,10 +527,27 @@ class AnalyticsDashboard(models.Model):
 | Service | Image | Port | Purpose |
 |---------|-------|------|---------|
 | `web`   | Custom (Django) | 8000 | Main web application |
-| `redis` | redis:7-alpine | 6379 | Caching + Celery broker |
-| `qdrant` | qdrant/qdrant | 6333/6334 | Vector embeddings |
-| `celery-worker` | Custom (Django) | - | Background tasks |
+| `redis` | redis:7-alpine | 6379 | Caching + Celery broker (256MB LRU) |
+| `qdrant` | qdrant/qdrant:latest | 6333/6334 | Vector embeddings (REST + gRPC) |
+| `celery-worker` | Custom (Django) | - | Background tasks (solo pool, concurrency=1) |
 | `flower` | Custom (Django) | 5555 | Celery monitoring |
+
+### Worker Configuration
+```yaml
+celery-worker:
+  command: >
+    celery -A localdbai worker 
+    --pool=solo 
+    --concurrency=1 
+    --prefetch-multiplier=1 
+    --max-tasks-per-child=10 
+    --loglevel=INFO 
+    -Q default,indexing,queries
+```
+- **solo pool**: Avoids process forking issues with SQLite
+- **concurrency=1**: Processes one task at a time (prevents deadlocks)
+- **prefetch-multiplier=1**: Takes one task at a time from queue
+- **max-tasks-per-child=10**: Restarts worker after 10 tasks (memory management)
 
 ### Commands
 ```bash
@@ -542,6 +583,14 @@ GEMINI_MODEL_NAME=models/gemini-2.5-pro
 GROQ_API_KEY=your_groq_api_key
 GROQ_MODEL_NAME=llama-3.3-70b-versatile
 
+# OpenRouter (Multi-model gateway)
+OPENROUTER_API_KEY=your_openrouter_api_key
+OPENROUTER_MODEL_NAME=nvidia/nemotron-3-nano-30b-a3b:free
+
+# HuggingFace (DeepSeek and other models)
+HUGGINGFACE_API_KEY=your_huggingface_api_key
+HUGGINGFACE_MODEL_NAME=deepseek-ai/DeepSeek-V3.2
+
 # Embedding Model
 EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2
 
@@ -571,12 +620,14 @@ gunicorn>=21.2.0
 qdrant-client>=1.7.0
 sentence-transformers>=2.2.0
 google-generativeai>=0.3.0
-openai>=1.0.0  # For Groq/OpenRouter
+openai>=1.0.0              # For Groq/OpenRouter
+huggingface_hub>=0.20.0    # For HuggingFace Inference API
 
 # Database Drivers
-psycopg2-binary>=2.9.0  # PostgreSQL
-PyMySQL>=1.1.0          # MySQL
-pyodbc>=4.0.39          # SQL Server
+psycopg2-binary>=2.9.0     # PostgreSQL
+PyMySQL>=1.1.0             # MySQL
+cryptography>=41.0.0       # Required for MySQL sha256/caching_sha2 auth
+pyodbc>=4.0.39             # SQL Server
 sqlalchemy>=2.0.0
 
 # Data Processing
@@ -595,16 +646,29 @@ redis>=5.0.0
 
 | Metric | Value |
 |--------|-------|
-| **Total Python Files** | 30+ |
-| **Total Lines of Code** | ~25,000+ |
-| **API Endpoints** | 45+ |
-| **API View Classes** | 76 |
-| **Celery Tasks** | 22 |
-| **Template Pages** | 13 |
+| **Total Python Files** | 54 |
+| **Total Lines of Code** | ~30,000+ |
+| **API Endpoints** | 60+ |
+| **API View Classes** | 77 |
+| **Celery Tasks** | 7 |
+| **Template Pages** | 12 |
 | **Docker Services** | 5 |
 | **Supported File Formats** | 5 (SQLite, CSV, JSON, XML, SQL) |
 | **Supported Databases** | 4 (SQLite, PostgreSQL, MySQL, MSSQL) |
+| **Supported LLM Providers** | 4 (Gemini, Groq, HuggingFace, OpenRouter) |
+| **DAX Functions** | 40+ |
 | **Chart Types** | 5 (Bar, Line, Pie, Scatter, KPI) |
+
+### File Sizes (Key Components)
+| File | Size |
+|------|------|
+| `operations.py` | 67.7KB (1595 lines) |
+| `advanced_dax_engine.py` | 60KB (1502 lines) |
+| `dashboard_generator.py` | 46KB |
+| `db_connection.py` | 40KB |
+| `relationship_engine.py` | 39KB |
+| `llm_providers.py` | 27KB (781 lines) |
+| `api_views.py` | 81KB (2010 lines) |
 
 ---
 
@@ -614,12 +678,18 @@ redis>=5.0.0
 - Core database ingestion and storage
 - Natural language query interface
 - Multi-Agent AI System (Orchestrator, SQL, Analyst, Reporter, Monitor)
+- Multi-LLM Provider System (Gemini, Groq, HuggingFace, OpenRouter)
+- Automatic LLM failover and recovery
 - Power BI-like Dashboard Engine with AI generation
+- Advanced DAX Formula Builder with 40+ functions
 - DAX-like Measure Engine (SUM, AVG, YoY, MoM, YTD)
+- Time Intelligence Wizard
 - Qdrant vector database integration
 - Celery background tasks with progress tracking
 - Online database connections (PostgreSQL, MySQL, MSSQL)
 - Redis caching for online database mirroring
+- Data modeling with relationship detection
+- Visual relationship diagram (D3.js)
 - Unified dark/light theme system
 - Interactive data visualization with Chart.js
 - Data quality profiling and scoring
@@ -633,6 +703,7 @@ redis>=5.0.0
 - Incremental sync for online databases
 - Real-time dashboard refresh via WebSocket
 - More chart types (Heatmap, Treemap, Gauge)
+- Natural language to DAX conversion improvements
 
 ---
 
@@ -648,9 +719,12 @@ redis>=5.0.0
 | Celery | https://docs.celeryq.dev/ |
 | Gemini AI | https://ai.google.dev/ |
 | Groq | https://console.groq.com/docs |
+| OpenRouter | https://openrouter.ai/docs |
+| HuggingFace | https://huggingface.co/docs |
+| D3.js | https://d3js.org/ |
 
 ---
 
-**Last Updated**: January 1, 2026  
+**Last Updated**: January 16, 2026  
 **Project Status**: Production Ready / Active Development  
-**Version**: 4.5 (Multi-Agent + Power BI Dashboard Engine)
+**Version**: 5.0 (Multi-Agent + Power BI Dashboard Engine + Multi-LLM)
