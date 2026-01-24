@@ -2561,7 +2561,20 @@
 
                 html += `</div></div>`; // Close view-content-container and results-container
             } else {
-                html += `<p class="text-slate-500 dark:text-slate-400 mt-4">Query executed successfully. No rows returned.</p>`;
+                html += `
+                <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
+                    <div class="flex items-center gap-3">
+                        <div class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-800/50">
+                            <svg class="h-4 w-4 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-2.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="text-sm font-medium text-amber-800 dark:text-amber-200">Query executed successfully. No rows returned.</p>
+                            <p class="text-xs text-amber-600 dark:text-amber-400 mt-1">The database has no data matching your query.</p>
+                        </div>
+                    </div>
+                </div>`;
             }
 
             queryResult.innerHTML = html;
@@ -2707,6 +2720,23 @@
                         });
                     }
                 }, 0);
+            } else if (results.primary_sql && Array.isArray(results.primary_sql) && results.primary_sql.length === 0) {
+                // Handle empty array results - show a user-friendly message
+                html += `
+                <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-md dark:border-amber-800 dark:bg-amber-900/20">
+                    <div class="flex items-start gap-3">
+                        <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-800/50">
+                            <svg class="h-5 w-5 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-2.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-semibold text-amber-900 dark:text-amber-200">No Results Found</h4>
+                            <p class="mt-1 text-sm text-amber-700 dark:text-amber-300">The query executed successfully but returned no matching records.</p>
+                            <p class="mt-2 text-xs text-amber-600 dark:text-amber-400">💡 Try adjusting your query or checking if the data exists in the database.</p>
+                        </div>
+                    </div>
+                </div>`;
             } else if (results.primary_sql && typeof results.primary_sql === 'object') {
                 // Handle non-array results (like affected row counts)
                 html += `
